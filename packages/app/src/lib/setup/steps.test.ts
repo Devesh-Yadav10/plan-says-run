@@ -154,6 +154,17 @@ describe('stepValid', () => {
     );
   });
 
+  it('requires enough available days for the requested weekly runs', () => {
+    const week = { ...common.week, availableDays: ['mon', 'tue', 'thu'] } as const;
+    const draft = { ...race, week };
+    expect(stepValid(draft, 'week')).toBe(false);
+    expect(firstIncomplete(draft)).toBe('week');
+    expect(canOpen(draft, 'fitness')).toBe(false);
+    expect(stepValid(draft, 'preview')).toBe(false);
+    expect(stepValid({ ...draft, week: { ...week, runsPerWeek: 3 } }, 'week')).toBe(true);
+    expect(stepValid({ ...draft, week: { ...week, runsPerWeek: 2 } }, 'week')).toBe(true);
+  });
+
   it('needs a result (or none), weekly volume and longest run on the fitness step', () => {
     expect(stepValid(race, 'fitness')).toBe(true);
     expect(stepValid({ ...race, fitness: { ...common.fitness, result: 'none' } }, 'fitness')).toBe(
