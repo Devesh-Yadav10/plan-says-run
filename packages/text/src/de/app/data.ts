@@ -37,6 +37,7 @@ const OPERATIONS: Record<SyncedOperation, string> = {
 
 const DELETED: Record<Device, string> = {
   iPhone: 'Deine Daten wurden von diesem iPhone gelöscht.',
+  android: 'Deine Daten wurden von diesem Telefon gelöscht.',
   browser: 'Deine Daten wurden aus diesem Browser gelöscht.',
 };
 
@@ -54,8 +55,11 @@ const LEFT: Record<LeftByDelete, string> = {
 const UNREADABLE_HERE =
   'Einige gespeicherte Dateien lassen sich gerade nicht lesen. Öffne Plan Says Run neu und versuche es erneut.';
 
+const UNDONE_ON_PHONE =
+  'Etwas ist schiefgelaufen, deshalb wurde sie auf diesem Telefon rückgängig gemacht.';
 const UNDONE: Record<Device, string> = {
-  iPhone: 'Etwas ist schiefgelaufen, deshalb wurde sie auf diesem Telefon rückgängig gemacht.',
+  iPhone: UNDONE_ON_PHONE,
+  android: UNDONE_ON_PHONE,
   browser: 'Etwas ist schiefgelaufen, deshalb wurde sie rückgängig gemacht.',
 };
 

@@ -15,6 +15,7 @@ import { StatusNotes, exportNote, restoreNote } from './RestoreRow';
 import { Button } from './ui/Button';
 import { Group } from './ui/Group';
 import { Row } from './ui/Row';
+import { device } from '../lib/phone';
 import { useText } from '../lib/text';
 
 export type ServerSync = {
@@ -75,7 +76,7 @@ export function statusRow(status: SyncStatus, now: Date, { data }: Text): Status
 
 const hostOf = (address: string) => new URL(address).host;
 
-// iPhone only. An unreadable sync state leaves sync off, so it shows as not connected
+// Only in the phone app. An unreadable sync state leaves sync off, so it shows as not connected
 export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
   const text = useText();
   const words = text.data.server;
@@ -171,7 +172,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
           />
         </Group>
       ) : (
-        <Group note={words.note}>
+        <Group note={words.note(device())}>
           <Row
             title={hostOf(address)}
             {...(account !== undefined && { sub: words.signedInAs(account) })}

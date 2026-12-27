@@ -38,10 +38,17 @@ const plugin = vi.hoisted(() => ({
   addListener: vi.fn(),
 }));
 vi.mock('@plansays/capacitor-watch', () => ({ RunImport: plugin }));
-const native = vi.hoisted(() => ({ on: true }));
+const platform = vi.hoisted(() => ({ name: 'ios' }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
-  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on } };
+  return {
+    ...actual,
+    Capacitor: {
+      ...actual.Capacitor,
+      isNativePlatform: () => platform.name !== 'web',
+      getPlatform: () => platform.name,
+    },
+  };
 });
 const gatherImport = vi.hoisted(() => vi.fn());
 const noticesOf = vi.hoisted(() => vi.fn());
@@ -192,7 +199,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
-  native.on = true;
+  platform.name = 'ios';
   vi.resetAllMocks();
   window.location.hash = '';
 });
@@ -574,10 +581,18 @@ describe('useRunImport', () => {
     expect(order(store.dispatchRuns)).toBeLessThan(order(gatherImport, 1));
   });
 
+  it('calls nothing on Android, and is settled', async () => {
+    platform.name = 'android';
+    const { result: hook } = mount();
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(hook.current).toMatchObject({ active: false, settled: true });
+    for (const call of Object.values(plugin)) expect(call).not.toHaveBeenCalled();
+  });
+
   it('forgets the treadmill run of an unlinked run', async () => {
     const waiting = { ...treadmill[0], workoutId: 'w1' };
     localStorage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill: [waiting] }));
-    native.on = false;
+    platform.name = 'web';
     const { result: hook } = mount();
     expect(hook.current.pendingTreadmill).toHaveLength(1);
     act(() => hook.current.forgetTreadmill('w2'));
@@ -603,7 +618,7 @@ describe('useRunImport', () => {
         IMPORT_KEY,
         JSON.stringify({ fromWatch: [], treadmill: [waiting(was)] }),
       );
-      native.on = false;
+      platform.name = 'web';
       const { result: hook, rerender } = renderHook(
         (current: typeof before) => useRunImport(options({ chain: current })),
         { initialProps: before },
@@ -983,7 +998,7 @@ describe('useRunImport', () => {
     });
 
     it('is true from the start on the web', () => {
-      native.on = false;
+      platform.name = 'web';
       const { result: hook } = mount();
       expect(hook.current.settled).toBe(true);
       expect(gatherImport).not.toHaveBeenCalled();

@@ -51,6 +51,24 @@ jobs:
         run: npx playwright install-deps chromium
       - run: npm run e2e
 
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm run android:sync
+      - run: ./gradlew testDebugUnitTest assembleDebug
+        working-directory: packages/app/android
+
   # Publishes when CHANGELOG.md has notes for a version without a release: see docs/RELEASING.md
   release:
     needs: [checks, e2e]

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import type { ExportNote, RestoreProblem, Text } from '@plansays/text';
 import { focusOn } from '../lib/pageFocus';
+import { backupTypes } from '../lib/restore/backupTypes';
 import { readStorage } from '../lib/storage';
 import { useText } from '../lib/text';
 import { Row } from './ui/Row';
@@ -83,7 +84,7 @@ export function RestoreRow({
       <input
         ref={input}
         type="file"
-        accept="application/json,.json"
+        accept={backupTypes()}
         aria-label={words.title}
         hidden
         disabled={off}

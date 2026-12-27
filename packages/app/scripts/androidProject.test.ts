@@ -1,0 +1,176 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { OFFERED, textFor } from '@plansays/text';
+import config from '../capacitor.config';
+import { DATA_FOLDER } from '../src/lib/fileStorage';
+import { TRACKS_FOLDER } from '../src/lib/trackStore';
+
+// Vitest runs in packages/app
+const read = (path: string) => readFileSync(`android/${path}`, 'utf8');
+const xml = (path: string) =>
+  new DOMParser().parseFromString(read(`app/src/main/${path}`), 'text/xml');
+const attributes = (el: Element) =>
+  Object.fromEntries([...el.attributes].map((a) => [a.name, a.value]));
+const manifest = xml('AndroidManifest.xml');
+const application = manifest.querySelector('application');
+const activity = manifest.querySelector('activity');
+const permissions = [...manifest.querySelectorAll('uses-permission')].map((el) =>
+  el.getAttribute('android:name'),
+);
+
+it('is the app that the servers and intervals.icu know', () => {
+  expect(config.appId).toBe('run.plansays.app');
+  expect(read('app/build.gradle')).toContain('applicationId "run.plansays.app"');
+});
+
+it('runs on Android 9 and newer, its libraries too', () => {
+  expect(read('variables.gradle')).toContain('minSdkVersion = 28');
+  expect(read('app/build.gradle')).toContain('minSdkVersion rootProject.ext.minSdkVersion');
+});
+
+it('is built for the Android version of the Capacitor template', () => {
+  expect(read('variables.gradle')).toContain('compileSdkVersion = 37');
+  expect(read('variables.gradle')).toContain('targetSdkVersion = 37');
+  expect(read('app/build.gradle')).toContain('compileSdk = rootProject.ext.compileSdkVersion');
+  expect(read('app/build.gradle')).toContain('targetSdkVersion rootProject.ext.targetSdkVersion');
+});
+
+it('stays upright, as on the iPhone', () => {
+  expect(activity?.getAttribute('android:name')).toBe('.MainActivity');
+  expect(activity?.getAttribute('android:screenOrientation')).toBe('portrait');
+});
+
+it('keeps the page open when a setting of the phone changes', () => {
+  const handled = activity?.getAttribute('android:configChanges')?.split('|');
+  expect(handled).toEqual(
+    expect.arrayContaining(['uiMode', 'fontScale', 'density', 'locale', 'layoutDirection']),
+  );
+  // A new wallpaper, or another way to navigate
+  expect(handled).toContain('assetsPaths');
+});
+
+it('makes room for the keyboard', () => {
+  expect(activity?.getAttribute('android:windowSoftInputMode')).toBe('adjustResize');
+});
+
+it('asks in its own manifest only for the internet and vibration', () => {
+  expect(permissions).toContain('android.permission.INTERNET');
+  expect(['android.permission.INTERNET', 'android.permission.VIBRATE']).toEqual(
+    expect.arrayContaining(permissions),
+  );
+});
+
+it("asks in the plugin's manifest only for the home network, where a server can be", () => {
+  const plugin = new DOMParser().parseFromString(
+    readFileSync('../capacitor-watch/android/src/main/AndroidManifest.xml', 'utf8'),
+    'text/xml',
+  );
+  const asked = [...plugin.querySelectorAll('uses-permission, uses-permission-sdk-23')];
+  expect(asked.map((el) => [el.tagName, el.getAttribute('android:name')])).toEqual([
+    ['uses-permission', 'android.permission.ACCESS_LOCAL_NETWORK'],
+  ]);
+});
+
+it('allows no connection without encryption', () => {
+  expect(read('app/src/main/AndroidManifest.xml')).not.toContain('usesCleartextTraffic');
+  expect(read('app/src/main/res/xml/network_security_config.xml')).not.toContain('cleartext');
+  expect(config.server?.cleartext).toBeUndefined();
+});
+
+it("trusts a runner's own certificates only in a debug build", () => {
+  expect(application?.getAttribute('android:networkSecurityConfig')).toBe(
+    '@xml/network_security_config',
+  );
+  const trusted = [...xml('res/xml/network_security_config.xml').querySelectorAll('certificates')];
+  expect(trusted.map((el) => el.getAttribute('src'))).toEqual(['user']);
+  expect(trusted[0]?.closest('debug-overrides')).not.toBeNull();
+});
+
+it('lets no other app put a screen into its task', () => {
+  // On Android 9 and 10 any app can name another one's task as its own
+  expect(activity?.getAttribute('android:taskAffinity')).toBe('');
+});
+
+it('is built only with the Gradle that Gradle published', () => {
+  const properties = read('gradle/wrapper/gradle-wrapper.properties');
+  expect(properties).toContain('gradle-9.8.2-all.zip');
+  expect(properties).toContain(
+    'distributionSha256Sum=a1bb7e9651ef09e4cd9a62d471564e0ee23b5757e5f21fd7358d7cfc21018fdf',
+  );
+});
+
+it('comes back from a sign-in to the addresses the servers and intervals.icu know', () => {
+  // Another launch mode would open a second app beside the one that waits
+  expect(activity?.getAttribute('android:launchMode')).toBe('singleTask');
+  const filter = manifest.querySelector('data')?.closest('intent-filter');
+  const names = (tag: string) =>
+    [...(filter?.querySelectorAll(tag) ?? [])].map((el) => el.getAttribute('android:name'));
+  expect(names('action')).toEqual(['android.intent.action.VIEW']);
+  expect(names('category')).toEqual([
+    'android.intent.category.DEFAULT',
+    'android.intent.category.BROWSABLE',
+  ]);
+  const data = [...manifest.querySelectorAll('data')].map(attributes);
+  expect(data).toEqual([
+    { 'android:scheme': 'run.plansays.app', 'android:host': 'connected' },
+    { 'android:scheme': 'run.plansays.app', 'android:host': 'intervals' },
+  ]);
+});
+
+// Without a rule of its own, a kind of backup takes everything, the keys too
+describe('a backup', () => {
+  const rules = (parent: Element | null) => [...(parent?.children ?? [])].map(attributes);
+  const training = { domain: 'file', path: DATA_FOLDER };
+  const tracks = { domain: 'file', path: TRACKS_FOLDER };
+
+  it('is made by the rules, and never put into an older version of the app', () => {
+    expect(application?.getAttribute('android:allowBackup')).toBe('true');
+    expect(application?.getAttribute('android:dataExtractionRules')).toBe(
+      '@xml/data_extraction_rules',
+    );
+    expect(application?.getAttribute('android:fullBackupContent')).toBe('@xml/backup_rules');
+    expect(application?.hasAttribute('android:restoreAnyVersion')).toBe(false);
+  });
+
+  it('in the cloud holds only the training, and only when it is encrypted', () => {
+    const cloud = xml('res/xml/data_extraction_rules.xml').querySelector('cloud-backup');
+    expect(cloud?.getAttribute('disableIfNoEncryptionCapabilities')).toBe('true');
+    expect(rules(cloud)).toEqual([training]);
+  });
+
+  it('from phone to phone holds the training and the tracks', () => {
+    const transfer = xml('res/xml/data_extraction_rules.xml').querySelector('device-transfer');
+    expect(rules(transfer)).toEqual([training, tracks]);
+  });
+
+  it('holds the same on Android 11 and older', () => {
+    const all = rules(xml('res/xml/backup_rules.xml').documentElement);
+    expect(all).toEqual([
+      { ...training, requireFlags: 'clientSideEncryption' },
+      { ...training, requireFlags: 'deviceToDeviceTransfer' },
+      { ...tracks, requireFlags: 'deviceToDeviceTransfer' },
+    ]);
+  });
+});
+
+it('launches in the colours of the loading screen in index.html', () => {
+  const page = readFileSync('index.html', 'utf8');
+  const colours = (name: string) => [...page.matchAll(new RegExp(`${name}: (#\\w+);`, 'g'))];
+  const [light, dark] = colours('--splash-bg').map(([, colour]) => colour?.toUpperCase());
+  const launch = (folder: string) =>
+    xml(`res/${folder}/colors.xml`).querySelector('[name="launch_background"]')?.textContent;
+  expect(launch('values')).toBe(light);
+  expect(launch('values-night')).toBe(dark);
+});
+
+it('has nothing of the template that the app does not use', () => {
+  expect(read('build.gradle') + read('app/build.gradle')).not.toMatch(/google-services|signing/);
+  expect(manifest.querySelector('provider')).toBeNull();
+  expect(existsSync('android/app/src/main/res/drawable/splash.png')).toBe(false);
+});
+
+it.each(OFFERED)('says without any web view what the page for an old one says: %s', (language) => {
+  const folder = language === 'en' ? 'values' : `values-${language}`;
+  // Capacitor shows this text of its own when Android has no web view to give
+  const text = xml(`res/${folder}/strings.xml`).querySelector('[name="no_webview_text"]');
+  expect(text?.textContent).toBe(textFor(language).shell.oldWebView);
+});

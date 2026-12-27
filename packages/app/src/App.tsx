@@ -8,7 +8,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { ComponentProps } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { RunImport, WatchScheduler } from '@plansays/capacitor-watch';
 import type { WatchStatus } from '@plansays/capacitor-watch';
 import {
@@ -77,6 +76,7 @@ import { useBackfill } from './lib/import/useBackfill';
 import { useHealthHistory } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
 import { goBack, leaveSetup, replaceHash } from './lib/navigation';
+import { device, phone } from './lib/phone';
 import type { Loaded } from './lib/planSource';
 import { newId } from './lib/planStore';
 import type { DismissArgs, Propose } from './lib/planStore';
@@ -265,12 +265,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A write that failed after a save reported success; stays until relaunch
   const [writeFailed, setWriteFailed] = useState(false);
   const [indoor, setIndoor] = useState<readonly string[]>(() => loadIndoor(readStorage));
-  // iPhone only, once per install. A restore from the welcome marks it done and restarts, so it
-  // stays until then
+  // On a phone that has it, once per install. A restore from the welcome marks it done and
+  // restarts, so it stays until then
   const [welcoming, setWelcoming] = useState(
-    () => Capacitor.getPlatform() === 'ios' && !unreadable && !isWelcomed(readStorage),
+    () => phone().welcome && !unreadable && !isWelcomed(readStorage),
   );
-  // How the welcome starts; undefined while the Watch and Health permissions are read
+  // How the welcome starts on the iPhone; undefined while the Watch and Health permissions are read
   const [welcomeStart, setWelcomeStart] = useState<{
     watchSupported: boolean;
     // With WorkoutKit, also when no Watch is paired
@@ -309,7 +309,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const localeRef = useRef(locale);
   localeRef.current = locale;
   const localeNow = useCallback(() => localeRef.current, []);
-  const native = Capacitor.isNativePlatform();
+  const { native, appleWatch, calendar: hasCalendar } = phone();
   const noPage =
     (loadedPlan === undefined && needsPlan(route)) || (unreadable && route.name === 'setup');
   // Read again when the chain changes, as a switch adds an entry
@@ -512,7 +512,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A failed read counts as not asked, so page 1 shows and its ask goes to iOS. Nothing shows until
   // both are read, so a read that never answers must not keep the launch screen
   useEffect(() => {
-    if (!welcoming) return;
+    if (!welcoming || !appleWatch) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const expired = new Promise<never>((_, reject) => {
       timer = setTimeout(
@@ -597,10 +597,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A plan picked in the developer view would take the place of one that could not be read
   const developer = !__DEMO__ && !unreadable && !planUnread;
   // Pages this device doesn't have; it shows Settings
-  const onIPhone = Capacitor.getPlatform() === 'ios';
   const noSettingsPage =
     (route.name === 'settingsServer' && !native) ||
-    (route.name === 'settingsCalendar' && !onIPhone) ||
+    (route.name === 'settingsCalendar' && !hasCalendar) ||
     (route.name === 'settingsGarmin' && !garmin.available) ||
     (route.name === 'settingsDeveloper' && !developer);
   useEffect(() => {
@@ -684,18 +683,24 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
 
   if (welcoming) {
     // Nothing until both answers are known, so page 1 does not flash before it is skipped
-    if (welcomeStart === undefined) return null;
-    const { watchSupported, schedules, permissionsAsked } = welcomeStart;
+    if (appleWatch && welcomeStart === undefined) return null;
+    const page1 = welcomeStart
+      ? {
+          watchSupported: welcomeStart.watchSupported,
+          permissionsAsked: welcomeStart.permissionsAsked,
+          // As the Watch sheet's Continue: the Watch if one is paired, then Health; without WorkoutKit
+          // only Health
+          onAllow: welcomeStart.schedules
+            ? () => askPermission().then(refreshHistory)
+            : askReadBack,
+          onNotNow: notNow,
+        }
+      : { garmin };
     return (
       <UnitContext.Provider value={unit}>
         <main className="shell">
           <Welcome
-            watchSupported={watchSupported}
-            permissionsAsked={permissionsAsked}
-            // As the Watch sheet's Continue: the Watch if one is paired, then Health; without WorkoutKit
-            // only Health
-            onAllow={schedules ? () => askPermission().then(refreshHistory) : askReadBack}
-            onNotNow={notNow}
+            {...page1}
             server={{ ...server, flow: connectFlow }}
             // On disk before Today shows, so a relaunch straight after does not welcome again
             onDone={() => {
@@ -930,7 +935,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // be read
   const noPlanNotice = ((): string | undefined => {
     if (!deleted) return loaded.invalid ? words.planUnreadable : undefined;
-    const said = words.deleted(native ? 'iPhone' : 'browser', LEFT_BY_DELETE[deleted]);
+    const said = words.deleted(device(), LEFT_BY_DELETE[deleted]);
     const { removal } = garmin;
     // The runs at intervals.icu are removed after the launch
     const runs = removal === 'pending' ? undefined : garminRemovalText(removal, text.garmin);
@@ -981,9 +986,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     // Each text once. The list only grows, so a notice keeps its place
     ...[
       ...new Set(
-        refused.map(({ change, reason }) =>
-          words.refused(change, reason, context, native ? 'iPhone' : 'browser'),
-        ),
+        refused.map(({ change, reason }) => words.refused(change, reason, context, device())),
       ),
     ].map((shown, i) => notice(`refused-${i}`, shown)),
   ];
@@ -1221,6 +1224,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           <Settings
             date={date}
             native={native}
+            device={device()}
+            appleWatch={appleWatch}
             plan={plan}
             today={today}
             pendingIds={pendingIds}
@@ -1235,7 +1240,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               turnOn();
             }}
             onWatchOff={turnOff}
-            calendar={onIPhone ? calendar : undefined}
+            calendar={hasCalendar ? calendar : undefined}
             garmin={garmin.available ? garmin : undefined}
             health={{
               access: historyAccess,
@@ -1270,7 +1275,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             }
           />
         )}
-        {route.name === 'settingsCalendar' && onIPhone && (
+        {route.name === 'settingsCalendar' && hasCalendar && (
           <SettingsCalendar
             date={date}
             calendar={calendar}

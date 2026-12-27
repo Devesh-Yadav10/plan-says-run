@@ -1,5 +1,6 @@
 /// <reference types="node" />
-// Writes brand/logo.svg and the icons from the master drawing in iconSvg(), the PNGs with Playwright's Chromium.
+// Writes brand/logo.svg and the icons from the master drawing in iconSvg() and iconVector(), the PNGs with
+// Playwright's Chromium.
 // Run with Node 24: npm run icons -w @plansays/app
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,6 +25,12 @@ export interface IconOptions {
   size?: number;
 }
 
+const TRACK = 'M53 31H37A19 19 0 0 0 37 69H63A19 19 0 0 0 81.44 54.6';
+const TRACK_WIDTH = 12.5;
+const TRACK_END = { x: 81.44, y: 54.6, r: TRACK_WIDTH / 2 };
+const TRACK_CORNER = 'M53 24.75H62.3L57.9 37.25H53ZM52 24.8H54V37.2H52Z';
+const STRAIGHT = 'M66.1 24.75H90A6.25 6.25 0 0 1 90 37.25H61.7Z';
+
 // The master drawing, on a 100 by 100 grid. index.html has a copy of its paths
 export function iconSvg({
   background,
@@ -42,16 +49,70 @@ export function iconSvg({
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${GRID} ${GRID}"${box}>${rect}` +
     '<g transform="translate(50 50) scale(0.9) translate(-54 -50)">' +
-    `<path d="M53 31H37A19 19 0 0 0 37 69H63A19 19 0 0 0 81.44 54.6" fill="none" stroke="${track}" stroke-width="12.5"/>` +
-    `<circle cx="81.44" cy="54.6" r="6.25" fill="${track}"/>` +
-    `<path d="M53 24.75H62.3L57.9 37.25H53ZM52 24.8H54V37.2H52Z" fill="${track}"/>` +
-    `<path d="M66.1 24.75H90A6.25 6.25 0 0 1 90 37.25H61.7Z" fill="${straight}"${shift}/>` +
+    `<path d="${TRACK}" fill="none" stroke="${track}" stroke-width="${TRACK_WIDTH}"/>` +
+    `<circle cx="${TRACK_END.x}" cy="${TRACK_END.y}" r="${TRACK_END.r}" fill="${track}"/>` +
+    `<path d="${TRACK_CORNER}" fill="${track}"/>` +
+    `<path d="${STRAIGHT}" fill="${straight}"${shift}/>` +
     '</g></svg>'
+  );
+}
+
+const round = (n: number) => Number(n.toFixed(4));
+
+// The same drawing for Android, which has no SVG. In dp: size of the whole, with the grid of the logo
+// in its middle
+export function iconVector({
+  track,
+  straight,
+  size,
+  logo,
+}: Pick<IconOptions, 'track' | 'straight'> & { size: number; logo: number }): string {
+  const unit = logo / GRID;
+  const margin = (size - logo) / 2;
+  // translate(50 50) scale(0.9) translate(-54 -50) of iconSvg, as Android scales first and then moves
+  const place = [
+    `android:scaleX="${round(0.9 * unit)}"`,
+    `android:scaleY="${round(0.9 * unit)}"`,
+    `android:translateX="${round(1.4 * unit + margin)}"`,
+    `android:translateY="${round(5 * unit + margin)}"`,
+  ].join(' ');
+  const { x, y, r } = TRACK_END;
+  const circle = `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+  const fill = (path: string, colour: string) =>
+    `    <path android:pathData="${path}" android:fillColor="${colour}" />\n`;
+  return (
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n' +
+    `    android:width="${size}dp" android:height="${size}dp"\n` +
+    `    android:viewportWidth="${size}" android:viewportHeight="${size}">\n` +
+    `  <group ${place}>\n` +
+    `    <path android:pathData="${TRACK}" android:strokeColor="${track}" android:strokeWidth="${TRACK_WIDTH}" />\n` +
+    fill(circle, track) +
+    fill(TRACK_CORNER, track) +
+    fill(STRAIGHT, straight) +
+    '  </group>\n</vector>\n'
   );
 }
 
 const plain = { track: WHITE, straight: ORANGE };
 const standard = { ...plain, background: BACKGROUND };
+
+// Of the 108 dp of an adaptive icon a launcher shows the middle 72, and surely a circle of 66
+const adaptive = { size: 108, logo: 72 };
+// Android gives the drawing of its launch screen 288 dp. The logo is as large as in index.html
+const launch = (ink: string) => iconVector({ track: ink, straight: ink, size: 288, logo: 200 });
+
+// By path in the res folder of the Android app
+export const androidIcons: Record<string, string> = {
+  'drawable/ic_launcher_foreground.xml': iconVector({ ...plain, ...adaptive }),
+  // Android gives it its own colour
+  'drawable/ic_launcher_monochrome.xml': iconVector({
+    track: WHITE,
+    straight: WHITE,
+    ...adaptive,
+  }),
+  'drawable/launch_logo.xml': launch(INK),
+  'drawable-night/launch_logo.xml': launch(WHITE),
+};
 
 async function render(
   page: Page,
@@ -98,6 +159,8 @@ async function main(): Promise<void> {
     ] as const)
       writeFileSync(join(LAUNCH_LOGO, name), iconSvg({ track: ink, straight: ink, size: 200 }));
     writeFileSync(join(APP, 'brand/logo.svg'), iconSvg(plain));
+    for (const [path, vector] of Object.entries(androidIcons))
+      writeFileSync(join(APP, 'android/app/src/main/res', path), vector);
   } finally {
     await browser.close();
   }

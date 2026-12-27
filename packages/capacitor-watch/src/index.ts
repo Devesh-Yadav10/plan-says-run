@@ -141,7 +141,7 @@ export const RunImport = registerPlugin<RunImportPlugin>('RunImport');
 export type Theme = 'system' | 'light' | 'dark';
 // The colour of the clock and the icons beside it; default follows the theme
 export type StatusBarStyle = 'default' | 'light' | 'dark';
-// What iOS says without the app. chosen: the language chosen in Settings, absent when the phone
+// What the phone says without the app. chosen: the language chosen in Settings, absent when the phone
 // decides; body holds {time} and {day}, written in timeFormat and dayFormat, DateFormatter
 // patterns
 export interface NativeLanguage {
@@ -151,16 +151,18 @@ export interface NativeLanguage {
 }
 export interface AppSettingsPlugin {
   setTheme(options: { theme: Theme }): Promise<void>;
-  // Kept until the next call. The page gets chosen as window.plansaysPhone at the next launch
+  // Kept until the next call. The page gets chosen as window.plansaysPhone at the next launch, on
+  // Android also when it reloads
   setLanguage(options: NativeLanguage): Promise<void>;
   setStatusBar(options: { style: StatusBarStyle }): Promise<void>;
-  // A light haptic tap
+  // A light haptic tap. Android gives none when the vibration of touches is off
   tap(): Promise<void>;
   // The phone's region setting, such as US; absent when it has none
   region(): Promise<{ region?: string }>;
-  // Opens the share sheet for a file in the app's caches (path: a file:// URI); resolves once the
-  // sheet has closed; completed is whether the runner shared or saved it. Rejects with
-  // 'invalidFile' for any other path and 'failed' when the sheet cannot open or reports an error
+  // Opens the share sheet, on Android the dialog that saves a file, for a file in the app's caches
+  // (path: a file:// URI). Resolves once that has closed, on Android with the file written;
+  // completed is whether the runner shared or saved it. Rejects with 'invalidFile' for any other
+  // path and 'failed' when it cannot open or reports an error, or the file could not be written
   shareFile(options: { path: string }): Promise<{ completed: boolean }>;
 }
 

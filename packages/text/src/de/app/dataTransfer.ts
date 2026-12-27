@@ -29,7 +29,7 @@ const RESTORE_PROBLEMS: Record<Exclude<RestoreProblem, 'unreadableHere'>, string
     'Diese Datei stammt aus einer neueren Version von Plan Says Run. Aktualisiere zuerst die App.',
   failed: 'Das Wiederherstellen hat nicht geklappt. Es wurde nichts geändert.',
   tooBig:
-    'Diese Datei ist zu groß für den Speicher dieses Browsers. Stelle sie auf einem iPhone wieder her.',
+    'Diese Datei ist zu groß für den Speicher dieses Browsers. Stelle sie in der Telefon-App wieder her.',
 };
 
 const plural = pluralIn('de');
@@ -122,6 +122,7 @@ export const removeText: Text['data']['remove'] = {
     'Einige deiner Daten ließen sich nicht lesen, sind aber noch da. Bevor du sie löschst, schließe Plan Says Run und öffne es wieder.',
   from: {
     iPhone: 'Wird von diesem iPhone gelöscht',
+    android: 'Wird von diesem Telefon gelöscht',
     browser: 'Wird aus diesem Browser gelöscht',
   },
   what: 'Deine Pläne, deine Läufe, dein Formverlauf und deine Einstellungen',
@@ -131,6 +132,7 @@ export const removeText: Text['data']['remove'] = {
   kept: 'Wird nicht gelöscht',
   keptWhat: {
     iPhone: 'Läufe in Apple Health, von dir exportierte Dateien und iPhone-Backups',
+    android: 'Von dir exportierte Dateien und Android-Backups',
     browser: 'Von dir exportierte Dateien',
   },
   disconnects: (host) =>

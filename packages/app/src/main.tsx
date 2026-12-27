@@ -21,6 +21,7 @@ import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LanguageProvider } from './components/LanguageProvider';
 import { SplashEnd } from './components/SplashEnd';
+import { followAndroidBack } from './lib/androidBack';
 import { localToday } from './lib/dates';
 import { clearExports } from './lib/export/saveFile';
 import { watchOtherTabs } from './lib/otherTabs';
@@ -31,7 +32,7 @@ import { initStorage, readStorage, readWriteStorage, trackStore } from './lib/st
 import { checkStoredFormat, secureStoredFormat } from './lib/storedFormat';
 import type { StoredFormat } from './lib/storedFormat';
 import { watchTextSize } from './lib/textSize';
-import { applyTheme, loadTheme } from './lib/theme';
+import { applyTheme, handOverTheme, loadTheme } from './lib/theme';
 import { errorName } from './lib/wipe/launch';
 import type { Wiped } from './lib/wipe/launch';
 import { NewerData, OldData } from './screens/OldData';
@@ -59,8 +60,11 @@ async function start() {
   // number changes on screen
   const region = readRegion();
   const { restored, wiped } = await initStorage();
-  // iOS keeps its own copy of the theme
+  // The phone keeps its own copy of the theme. A backup of an Android phone leaves that one out
   if (restored) applyTheme(loadTheme(readStorage));
+  else if (Capacitor.getPlatform() === 'android' && readStorage.loaded()) {
+    handOverTheme(loadTheme(readStorage));
+  }
   if (__SERVED__) {
     const { loadTraining } = await import('./served/launch');
     // The sign-in page takes the place of this one
@@ -88,6 +92,7 @@ async function start() {
   }
   watchStatusBar();
   watchTextSize();
+  followAndroidBack();
   createRoot(root).render(
     <StrictMode>
       <LanguageProvider region={region()}>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Plan Says Run</string>
+    <!-- Capacitor shows it when Android has no web view. From packages/text, here and in values-de and values-hu -->
+    <string name="no_webview_text">Update Chrome and Android System WebView in the Play Store, then open Plan Says Run again.</string>
+</resources>

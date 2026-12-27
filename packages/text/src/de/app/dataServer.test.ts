@@ -10,8 +10,11 @@ const named = { ...race, race: { ...race.race, name: 'Rund um Wien' } };
 const base = RUNNERS.baseOpenEnded as PlanRequest;
 
 it('says what a connected server does, and whose it is', () => {
-  expect(server.note).toBe(
+  expect(server.note('iPhone')).toBe(
     'Synchronisiert wird beim Öffnen von Plan Says Run und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
+  );
+  expect(server.note('android')).toBe(
+    'Synchronisiert wird beim Öffnen von Plan Says Run und nach jeder Änderung. Design, Sprache, Textgröße und die Verbindung zur Uhr bleiben auf diesem Telefon.',
   );
   expect(server.signedInAs('Ana')).toBe('Angemeldet als „Ana“');
 });
@@ -116,6 +119,8 @@ it('says why a connect failed', () => {
   expect(server.connect.problem).toEqual({
     badAddress:
       'Gib die Adresse mit https:// am Anfang ein (http:// nur für localhost oder 127.0.0.1).',
+    noLocalNetwork:
+      'Android lässt Plan Says Run nicht auf Geräte in deinem Heimnetz zugreifen. Erlaube der App in den Android-Einstellungen „Geräte in der Nähe“ und verbinde deinen Server dann neu.',
     noServer:
       'Unter dieser Adresse hat kein Plan-Says-Run-Server geantwortet. Prüfe sie und versuche es erneut.',
     noSignIn: 'Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.',
@@ -130,6 +135,8 @@ it('says why a connect failed', () => {
       'Einige gespeicherte Dateien lassen sich gerade nicht lesen. Öffne Plan Says Run neu und versuche es erneut.',
     unknown: 'Das Verbinden hat nicht geklappt. Versuche es erneut.',
     offline: 'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.',
+    offlineOrOld:
+      'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut. Wenn darauf eine Version vor 1.2.0 läuft, aktualisiere ihn zuerst.',
     unauthorized: 'Dein Server hat die Anmeldung nicht akzeptiert. Verbinde ihn neu.',
     invalid: 'Dein Server hat eine Antwort geschickt, die Plan Says Run nicht lesen kann.',
     updateApp: 'Aktualisiere Plan Says Run, um diesen Server zu verbinden.',
@@ -157,7 +164,7 @@ it('says what a disconnect does', () => {
 });
 
 describe('which training to keep', () => {
-  const { has, ...words } = server.keepWhich;
+  const { has, note, ...words } = server.keepWhich;
 
   it('says what keeping each side replaces', () => {
     expect(words).toEqual({
@@ -174,8 +181,13 @@ describe('which training to keep', () => {
         },
       },
       working: 'Moment …',
-      note: 'Was du nicht behältst, wird vorher über das Teilen-Menü als Exportdatei gesichert.',
     });
+    expect(note('iPhone')).toBe(
+      'Was du nicht behältst, wird vorher über das Teilen-Menü als Exportdatei gesichert.',
+    );
+    expect(note('android')).toBe(
+      'Was du nicht behältst, wird vorher als Exportdatei gesichert. Du wählst, wo.',
+    );
   });
 
   it('says what each side has', () => {

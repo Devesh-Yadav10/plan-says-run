@@ -47,6 +47,7 @@ describe('ConnectSheet', () => {
       getKey: vi.fn(),
       setKey: vi.fn(),
       deleteKey: vi.fn(),
+      allowLocalNetwork: vi.fn(),
     };
     const client: Client = {
       probe: () => Promise.resolve('other'),

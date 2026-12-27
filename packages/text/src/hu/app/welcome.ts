@@ -2,7 +2,7 @@ import type { Text } from '../../text.js';
 
 const WHAT_EACH_NEEDS = 'Itt látod, melyikhez mire van szükség az iPhone-odon.';
 
-// The first launch, iPhone only
+// The first launch on a phone. how, without: iPhone only, except the title and the privacy line of how
 export const WELCOME: Text['welcome'] = {
   how: {
     eyebrow: 'Üdvözlünk',
@@ -32,6 +32,24 @@ export const WELCOME: Text['welcome'] = {
         : 'Az iOS most engedélyt kér az Egészséghez.',
   },
 
+  android: {
+    part: {
+      plan: {
+        title: 'A terved',
+        text: 'Válassz célt, és a Plan Says Run összeállítja a heteket.',
+      },
+      watch: {
+        title: 'Az órádon',
+        text: 'A futásaid a Garmin, COROS vagy Suunto órádra kerülnek, lépésről lépésre, a tempóikkal együtt. A Suunto támogatása kísérleti.',
+      },
+      afterRun: {
+        title: 'Futás után',
+        text: 'Jelöld teljesítettként, és a terved ahhoz igazodik, hogyan sikerült.',
+      },
+    },
+    connect: 'Óra csatlakoztatása',
+  },
+
   without: {
     title: 'Folytatod hozzáférés nélkül?',
     allow: 'Hozzáférés engedélyezése',
@@ -54,10 +72,13 @@ export const WELCOME: Text['welcome'] = {
     title: 'Hol tároljuk az edzésadataidat?',
     why: 'Később módosíthatod a Beállításokban.',
     label: 'Az edzésadataid helye',
-    option: {
+    option: (device) => ({
       phone: {
         label: 'Csak ezen a telefonon',
-        detail: 'Tiszta lappal indulsz. Az edzésadataidat ez az iPhone tárolja.',
+        detail:
+          device === 'android'
+            ? 'Tiszta lappal indulsz. Az edzésadataidat ez a telefon tárolja.'
+            : 'Tiszta lappal indulsz. Az edzésadataidat ez az iPhone tárolja.',
       },
       server: {
         label: 'A saját Plan Says Run-szerveremen',
@@ -67,7 +88,7 @@ export const WELCOME: Text['welcome'] = {
         label: 'Visszaállítás fájlból',
         detail: 'Állítsd vissza egy másik telefon Plan Says Run-exportját.',
       },
-    },
+    }),
     pickFile: 'Válaszd ki a visszaállítandó fájlt',
   },
 };

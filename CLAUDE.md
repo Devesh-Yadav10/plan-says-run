@@ -33,8 +33,10 @@ packages/text/     All text the app shows, one entry per sentence: pure TypeScri
 packages/text/cli/          Plan preview CLI
 packages/app/      Web app: React + Vite (`@plansays/app`), phone layout
 packages/app/ios/  iOS shell from Capacitor (Swift Package Manager); generated, not linted
+packages/app/android/  Android shell from Capacitor, from Android 9; generated, not linted
 packages/site/     Website plansays.run: plain HTML and CSS (`@plansays/site`)
 packages/capacitor-watch/  Swift plugin that schedules workouts on the Apple Watch (WorkoutKit)
+packages/capacitor-watch/android/  Kotlin part of the same plugin: settings, saving files and sign-in on Android
 docs/              Product, design, research, benchmark and features documents (committed)
 docs/superpowers/  Specs and plans (working documents, gitignored)
 design/mockups/    Design canvas sources (committed)
@@ -64,11 +66,13 @@ npm run build         # build every workspace (Node 24)
 npm run build:demo -w @plansays/app  # build the public browser demo into packages/app/dist-demo
 npm run e2e:demo -w @plansays/app    # browser tests of the demo only; npm run e2e runs them too
 npm run preview -- <request.json>  # print a plan as a table (add --why for reasons)
-npm run icons -w @plansays/app  # make the logo, app icons, browser icons and launch logo from scripts/makeIcons.ts (Node 24)
+npm run icons -w @plansays/app  # make the logo, app icons of both phones, browser icons and launch logo from scripts/makeIcons.ts (Node 24)
 npm run readme:image -w @plansays/app  # make the picture at the top of the README from the demo (Node 24)
 npm run dev -w @plansays/site  # website dev server (Vite)
 npm run site:images -w @plansays/app  # make the website's pictures from the demo, after readme:image (Node 24)
 npm run ios:sync      # build the web app and copy it into the iOS project (Node 24)
+npm run android:sync  # build the web app and copy it into the Android project (Node 24)
+(cd packages/app/android && ./gradlew testDebugUnitTest assembleDebug)  # Kotlin tests and the debug app, after android:sync (JDK 21 and the Android SDK)
 npm run ios:simtest [-- <TestClass>]  # simulator UI tests with seeded Health data (booted iPhone simulator, Node 24; a full run also needs Docker running)
                                         # a full run takes about 10 minutes on 2 simulators; the script creates the second and shuts it down (SIMTEST_SIMULATORS=1 for one)
                                         # always use the script (it does the fresh installs, the plan and the seeder install)

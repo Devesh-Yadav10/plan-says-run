@@ -22,12 +22,14 @@ export const Sheet: FC<{
   const closing = pull?.phase === 'closing';
   const locked = onClose === undefined;
   const dismiss = () => {
-    if (!closing) onClose?.();
+    if (closing || locked) return false;
+    onClose();
+    return true;
   };
   const latest = useRef({ onClose, dismiss });
   latest.current = { onClose, dismiss };
 
-  useEffect(showSheet, []);
+  useEffect(() => showSheet(() => latest.current.dismiss()), []);
 
   useEffect(() => {
     const opener = document.activeElement;

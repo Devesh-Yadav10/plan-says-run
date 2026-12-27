@@ -1,16 +1,22 @@
 import { textFor } from '@plansays/text';
 import type { Page } from '@playwright/test';
 import { expect, test } from './test';
-import { DATA, expectFits, open } from './textFit';
+import { DATA, expectFits, open, setTextSize } from './textFit';
 
 test.use({ timezoneId: 'Europe/Berlin', reducedMotion: 'reduce' });
 // In the middle of the plan
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-15T12:00:00+01:00')));
 
-// The app as on an iPhone that holds these files and this Keychain entry
-const asIPhone = (page: Page, language: string, data: Record<string, unknown>, key?: string) =>
+// The app as on a phone that holds these files and this key
+const asPhone = (
+  page: Page,
+  platform: 'ios' | 'android',
+  language: string,
+  data: Record<string, unknown>,
+  key?: string,
+) =>
   page.addInitScript(
-    ({ spoken, stored, key }) => {
+    ({ platform, spoken, stored, key }) => {
       const files = new Map(stored);
       const keychain = { key };
       type Options = { path?: string; data?: string; from?: string; to?: string; key?: string };
@@ -47,9 +53,9 @@ const asIPhone = (page: Page, language: string, data: Record<string, unknown>, k
       };
       Object.assign(window, {
         keychain,
-        plansaysSkipWelcome: true,
+        plansaysSkipWelcome: platform === 'ios',
         plansaysPhone: { languages: [spoken] },
-        CapacitorCustomPlatform: { name: 'ios', plugins: {} },
+        CapacitorCustomPlatform: { name: platform, plugins: {} },
         Capacitor: {
           nativePromise: async (_plugin: string, method: string, options: Options) =>
             does[method]?.(options) ?? {},
@@ -61,6 +67,7 @@ const asIPhone = (page: Page, language: string, data: Record<string, unknown>, k
       });
     },
     {
+      platform,
       spoken: language,
       stored: Object.entries(data).map(([name, value]): [string, string] => [
         `plansays/${name}.json`,
@@ -148,7 +155,7 @@ const heldKey = (page: Page) =>
 
 test('planned runs go to intervals.icu and leave it again on disconnect', async ({ page }) => {
   const site = await intervals(page);
-  await asIPhone(page, 'en', DATA);
+  await asPhone(page, 'ios', 'en', DATA);
   await open(page, '/settings/developer');
   await page.getByLabel('intervals.icu API key').fill('a-test-key');
   await page.getByRole('button', { name: 'Connect with this key' }).click();
@@ -194,8 +201,9 @@ for (const language of ['en', 'hu', 'de'] as const)
     await page.setViewportSize({ width: 375, height: 812 });
     const site = await intervals(page);
     site.threshold = 3.5;
-    await asIPhone(
+    await asPhone(
       page,
+      'ios',
       language,
       { ...DATA, 'plansays.intervals': { name: 'Internationaler Lauffreund', settings: false } },
       JSON.stringify({ kind: 'token', value: 'a-test-token' }),
@@ -242,4 +250,71 @@ for (const language of ['en', 'hu', 'de'] as const)
     await expectFits(page);
     await page.getByRole('button', { name: garmin.disconnect.anyway }).click();
     await says(garmin.removal.left);
+  });
+
+for (const language of ['en', 'hu', 'de'] as const)
+  test(`the welcome on Android fits, with its sheet: ${language}`, async ({ page }) => {
+    const { welcome, garmin, shared } = textFor(language);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await asPhone(page, 'android', language, {});
+    await open(page, '/');
+    await expect(page.getByRole('heading', { name: welcome.how.title })).toBeVisible();
+    await expectFits(page);
+    await setTextSize(page, 16);
+    await page.screenshot({ path: test.info().outputPath('page-1.png') });
+    await page.getByRole('button', { name: welcome.android.connect }).click();
+    const sheet = page.getByRole('dialog', { name: welcome.android.connect });
+    await expect(sheet.getByText(garmin.offer)).toBeVisible();
+    await expectFits(page);
+    await setTextSize(page, 16);
+    await page.screenshot({ path: test.info().outputPath('sheet.png') });
+    await sheet.getByRole('button', { name: shared.cancel }).click();
+    await page.getByRole('button', { name: shared.notNow }).click();
+    await expect(page.getByRole('heading', { name: welcome.where.title })).toBeVisible();
+  });
+
+for (const platform of ['android', 'ios'] as const)
+  test(`the welcome opens each page at its top, with coloured icons: ${platform}`, async ({
+    page,
+  }) => {
+    const { welcome, shared } = textFor('en');
+    await page.setViewportSize({ width: 430, height: 932 });
+    await asPhone(page, platform, 'en', {});
+    await page.addInitScript(() => {
+      window.plansaysSkipWelcome = false;
+      document.addEventListener('DOMContentLoaded', () =>
+        document.documentElement.style.setProperty('--safe-top', '52px'),
+      );
+    });
+    await open(page, '/');
+    const first = page.getByRole('heading', { name: welcome.how.title });
+    await expect(first).toBeVisible();
+
+    const colours = await page
+      .locator('.welcome-icon')
+      .evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).backgroundColor));
+    expect(new Set(colours).size).toBe(3);
+
+    const hidden = () =>
+      page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    expect(await hidden()).toBe(0);
+
+    // Too low for either page
+    await page.setViewportSize({ width: 375, height: 420 });
+    const toEnd = () => page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const scrolled = () => page.evaluate(() => window.scrollY);
+    await toEnd();
+    expect(await scrolled()).toBeGreaterThan(0);
+    await page.getByRole('button', { name: shared.notNow }).click();
+    if (platform === 'ios') {
+      await page.getByRole('dialog').getByRole('button', { name: shared.notNow }).click();
+    }
+    await expect(page.getByRole('heading', { name: welcome.where.title })).toBeVisible();
+    expect(await scrolled()).toBe(0);
+
+    await toEnd();
+    expect(await scrolled()).toBeGreaterThan(0);
+    await page.getByRole('button', { name: shared.back }).dispatchEvent('click');
+    await expect(first).toBeVisible();
+    expect(await scrolled()).toBe(0);
   });

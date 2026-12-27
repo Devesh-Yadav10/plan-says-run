@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { textFor } from '@plansays/text';
@@ -26,6 +27,12 @@ describe('RestoreRow', () => {
     expect(input().hidden).toBe(true);
   });
 
+  it('also takes files without a type on Android, as Android 9 gives a JSON file none', () => {
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+    draw();
+    expect(input().accept).toBe('application/json,application/octet-stream');
+  });
+
   it('opens the file picker from the button, and the input is not a second keyboard stop', () => {
     draw();
     const click = vi.spyOn(input(), 'click');
@@ -50,7 +57,7 @@ describe('RestoreRow', () => {
     ['older', "This file is from an earlier test version of Plan Says Run and can't be restored."],
     ['newer', 'This file is from a newer Plan Says Run. Update the app first.'],
     ['failed', "Couldn't restore. Nothing was changed."],
-    ['tooBig', "This file is too big for this browser's storage. Restore it on an iPhone."],
+    ['tooBig', "This file is too big for this browser's storage. Restore it in the phone app."],
     [
       'unreadableHere',
       "Some stored files can't be read right now. Reopen Plan Says Run and try again.",

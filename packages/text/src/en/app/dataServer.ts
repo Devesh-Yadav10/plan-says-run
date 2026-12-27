@@ -1,5 +1,5 @@
 import type { DistanceUnit, IsoDate, PlanKind, PlanRequest } from '@plansays/engine';
-import type { ConnectProblem, SyncedChange } from '../../codes.js';
+import type { ConnectProblem, Device, SyncedChange } from '../../codes.js';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import type { ChangeContext } from '../changes.js';
@@ -15,8 +15,12 @@ type Side = {
 
 const WHICH_TO_KEEP = 'Which training to keep?';
 
+const OFFLINE = "Your server couldn't be reached. Check your connection and try again.";
+
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress: 'Enter the address starting with https:// (http:// only for localhost or 127.0.0.1).',
+  noLocalNetwork:
+    "Android doesn't let Plan Says Run reach devices on your home network. Allow Nearby devices for the app in Android's settings, then connect again.",
   noServer: 'No Plan Says Run server answered at this address. Check it and try again.',
   noSignIn: "The sign-in didn't finish. Try again.",
   keyNotSaved: "Plan Says Run couldn't save the sign-in on this phone. Try again.",
@@ -25,7 +29,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   busy: 'Plan Says Run is already connecting. Wait for it to finish.',
   unknown: "Couldn't connect. Try again.",
   // The answers of the server
-  offline: "Your server couldn't be reached. Check your connection and try again.",
+  offline: OFFLINE,
+  offlineOrOld: `${OFFLINE} If it runs a version before 1.2.0, update it first.`,
   unauthorized: "Your server didn't accept the sign-in. Connect again.",
   invalid: "Your server sent an answer Plan Says Run can't read.",
   updateApp: 'Update Plan Says Run to connect to this server.',
@@ -35,6 +40,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
 };
 
 const NEWER_SERVER = 'Your server has a newer Plan Says Run.';
+
+const WHEN_SYNCED = 'Syncs when Plan Says Run opens and after each change.';
 
 const NEW_PLANS: Record<Exclude<PlanKind, 'race'>, string> = {
   runWalk: 'a new run/walk plan',
@@ -65,7 +72,10 @@ export function serverText(
         });
 
   return {
-    note: 'Syncs when Plan Says Run opens and after each change. Theme, language, text size and Watch settings stay on this phone.',
+    note: (device: Device): string =>
+      device === 'android'
+        ? `${WHEN_SYNCED} Theme, language, text size and the watch connection stay on this phone.`
+        : `${WHEN_SYNCED} Theme, language, text size and Watch settings stay on this phone.`,
     signedInAs: (account: string) => `Signed in as ${account}`,
 
     status: {
@@ -223,7 +233,11 @@ export function serverText(
         ].join(' · ');
       },
       working: 'Working…',
-      note: "The one you don't keep is saved as an export file first, through the share sheet.",
+      // Android has a dialog that asks where to save it
+      note: (device: Device): string =>
+        device === 'android'
+          ? "The one you don't keep is saved as an export file first. You choose where."
+          : "The one you don't keep is saved as an export file first, through the share sheet.",
     },
 
     // A change that the server's plan makes different. text.adjust.proposal.recheck: in its preview

@@ -37,6 +37,7 @@ const OPERATIONS: Record<SyncedOperation, string> = {
 
 const DELETED: Record<Device, string> = {
   iPhone: 'Your data is deleted from this iPhone.',
+  android: 'Your data is deleted from this phone.',
   browser: 'Your data is deleted from this browser.',
 };
 
@@ -50,8 +51,10 @@ const LEFT: Record<LeftByDelete, string> = {
 };
 
 // A change that was made here first
+const UNDONE_ON_PHONE = 'Something went wrong, so it was undone on this phone.';
 const UNDONE: Record<Device, string> = {
-  iPhone: 'Something went wrong, so it was undone on this phone.',
+  iPhone: UNDONE_ON_PHONE,
+  android: UNDONE_ON_PHONE,
   browser: 'Something went wrong, so it was undone.',
 };
 

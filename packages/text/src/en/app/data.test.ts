@@ -77,6 +77,7 @@ it('speaks of no phone when a change made in a browser is undone', () => {
 
 it.each([
   ['iPhone', undefined, 'Your data is deleted from this iPhone.'],
+  ['android', undefined, 'Your data is deleted from this phone.'],
   ['browser', undefined, 'Your data is deleted from this browser.'],
   [
     'iPhone',
@@ -136,6 +137,7 @@ it('says that the stored data is of another version', () => {
   expect(older.body('browser')).toBe(
     "Earlier test versions saved plans in a way this version can't read. Delete the data on this device and set up again.",
   );
+  expect(older.body('android')).toBe(older.body('browser'));
   expect(older.body('iPhone')).toBe(
     "Earlier test versions saved plans in a way this version can't read. Delete the data on this device and set up again. Your runs can be read from Health again.",
   );

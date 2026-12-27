@@ -2,12 +2,16 @@
 
 Everything the app does today.
 
-Most of it works in any browser as well as on the iPhone. Where something needs more, the line says
-so:
+Most of it works in any browser as well as in the app on an iPhone or an Android phone. Where
+something needs more, the line says so:
 
-- **iPhone:** needs the iPhone app. With a server, you see the result in a browser too.
+- **iPhone:** needs the iPhone app. With a server, you see the result in a browser and on an Android
+  phone too.
+- **iPhone or Android:** needs the app on one of these phones, as a browser can't do it.
 - **Apple Watch:** needs the iPhone app and an Apple Watch.
 - **Server:** needs [your own server](SELF_HOSTING.md), which is optional.
+
+Neither phone app can be downloaded yet. For now you [build it yourself](SELF_HOSTING.md).
 
 ## Getting a plan
 
@@ -74,13 +78,13 @@ All of this needs an **Apple Watch**.
 
 ## Garmin, COROS and Suunto
 
-This needs the **iPhone app** and a free account at [intervals.icu](https://intervals.icu), which passes
-your runs on. Suunto is experimental.
+This needs the app on an **iPhone or Android** phone, and a free account at
+[intervals.icu](https://intervals.icu), which passes your runs on. Suunto is experimental.
 
 - **Two steps to connect.** First link your watch at intervals.icu: under Settings,
   [Connections](https://intervals.icu/settings/connections), tick "Upload planned workouts" for Garmin,
   COROS or Suunto and allow it. Then connect intervals.icu in Plan Says Run, under Settings, Garmin,
-  COROS and Suunto.
+  COROS and Suunto. On Android, the welcome offers this too.
 - **Planned runs on your watch.** intervals.icu gets the next 14 days of runs, step by step with their
   paces, and passes them on. Garmin gets the runs of the next seven days. A Suunto watch may show the
   steps without their pace ranges. Races aren't sent.
@@ -128,10 +132,10 @@ your runs on. Suunto is experimental.
 
 ## Your own server
 
-- **In sync.** Your iPhone and your browsers show the same training. Changes you make on the phone
-  without a connection wait and are sent later.
-- **The app in any browser.** Follow and change your plan on a computer or an Android phone. A browser
-  can't import runs or send them to a watch.
+- **In sync (iPhone or Android).** Your phone and your browsers show the same training. Changes
+  you make on the phone without a connection wait and are sent later.
+- **The app in any browser.** Follow and change your plan on a computer or any phone. A browser can't
+  import runs or send them to a watch.
 - **Room for others.** Invite other runners with a link. Each has their own account and training.
 
 How to set it up, and who can see what: [Run your own server](SELF_HOSTING.md).

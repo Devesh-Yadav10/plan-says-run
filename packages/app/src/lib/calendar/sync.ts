@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core';
 import type { CalendarSyncPlugin, NativeCalendarEvent } from '@plansays/capacitor-watch';
 import type { DistanceUnit } from '@plansays/engine';
 import { calendarWords } from '@plansays/text';
@@ -6,6 +5,7 @@ import type { Text } from '@plansays/text';
 import { boundedTime, calendarEntries } from '@plansays/training';
 import type { TrainingDocument } from '@plansays/training';
 import { createNewestQueue } from '../newestQueue';
+import { phone } from '../phone';
 import type { PlanStorage } from '../planStore';
 import { errorName } from '../wipe/launch';
 
@@ -18,8 +18,7 @@ export const isCalendarOn = (storage: Read): boolean => storage.getItem(ON_KEY) 
 export const isRemovalPending = (storage: Read): boolean => storage.getItem(REMOVE_KEY) !== null;
 // Whether there may be a calendar to remove, also when that can't be read
 export const mayHaveCalendar = (storage: Read & { loaded(): boolean }): boolean =>
-  Capacitor.getPlatform() === 'ios' &&
-  (!storage.loaded() || isCalendarOn(storage) || isRemovalPending(storage));
+  phone().calendar && (!storage.loaded() || isCalendarOn(storage) || isRemovalPending(storage));
 
 // Why the calendar can't be used. restricted: Screen Time or a managed iPhone blocks it, so the runner
 // may not be able to allow it

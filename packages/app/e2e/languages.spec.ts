@@ -200,7 +200,7 @@ const SCREENS: Record<string, readonly Screen[]> = {
     ],
     ...[hard, strength, race].map(workout),
   ].map(timed),
-  // The server and which training to keep are only on the iPhone: KeepWhichSheet.test.tsx
+  // The server and which training to keep are only in the phone app: KeepWhichSheet.test.tsx
   sheets: [
     sheet('Adjust', '/plan', adjust()),
     sheet('Race time', '/plan', adjust('raceTime')),

@@ -11,7 +11,7 @@ export const FORMATS: Record<Language, { dayFormat: string; timeFormat: string }
   de: { dayFormat: 'EEEE, d. MMMM', timeFormat: 'HH:mm' },
 };
 
-// Gives iOS the words it needs before the app runs, or without it
+// Gives the phone the words it needs before the app runs, or without it
 export function handOverLanguage(choice: LanguageChoice, text: Text): void {
   if (!Capacitor.isNativePlatform()) return;
   const { title, body } = text.health.notification.missedRuns;
@@ -19,5 +19,5 @@ export function handOverLanguage(choice: LanguageChoice, text: Text): void {
     language: text.language,
     ...(choice !== 'device' && { chosen: choice }),
     missedRuns: { title, body: body('{time}', '{day}'), ...FORMATS[text.language] },
-  }).catch((e: unknown) => console.error('Could not give iOS the language', e));
+  }).catch((e: unknown) => console.error('Could not give the phone the language', e));
 }

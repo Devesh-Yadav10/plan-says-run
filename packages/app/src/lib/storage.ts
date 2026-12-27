@@ -195,8 +195,11 @@ export async function unblockSaving(): Promise<Unblocked> {
   return 'saved';
 }
 
+// While a restore or delete runs, or once it worked, until the restart
+export const storageOnHold = (): boolean => held !== undefined;
+
 // Nothing is saved while a restore or delete holds the storage, or before the format is marked
-export const storageHeld = (): boolean => held !== undefined || blocked !== undefined;
+export const storageHeld = (): boolean => storageOnHold() || blocked !== undefined;
 
 export const writeStorage = {
   setItem(key: string, value: string): boolean {

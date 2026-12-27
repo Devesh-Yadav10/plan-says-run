@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@plansays/engine';
 import type { Theme } from '@plansays/capacitor-watch';
 import { LANGUAGE_NAMES } from '@plansays/text';
-import type { Text, WatchRefusal } from '@plansays/text';
+import type { Device, Text, WatchRefusal } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
 import { LanguageSheet } from '../components/LanguageSheet';
 import { statusRow } from '../components/ServerGroup';
@@ -185,6 +185,8 @@ function ServerValue({ server }: { server: ServerSync }) {
 export type SettingsProps = {
   date: IsoDate;
   native: boolean;
+  device: Device;
+  appleWatch: boolean;
   plan: Plan | undefined;
   today: IsoDate;
   // The sessions of treadmill runs waiting for their speeds
@@ -198,7 +200,7 @@ export type SettingsProps = {
   onWatchOn(): void;
   onWatchOff(): void;
   calendar?: CalendarSwitch | undefined; // only on the iPhone
-  garmin?: GarminSync | undefined; // only on the iPhone, in a build that can connect
+  garmin?: GarminSync | undefined; // only in the phone app
   health: {
     access: HistoryAccess | undefined;
     readBackAsked: boolean | undefined;
@@ -218,6 +220,8 @@ export type SettingsProps = {
 export function Settings({
   date,
   native,
+  device,
+  appleWatch,
   plan,
   today,
   pendingIds,
@@ -289,13 +293,15 @@ export function Settings({
         />
       </Group>
       {native && (
-        <Group label={words.group.watchAndHealth}>
-          <WatchSetting
-            watch={watch}
-            clearFailed={clearFailed}
-            onWatchOn={onWatchOn}
-            onWatchOff={onWatchOff}
-          />
+        <Group label={appleWatch ? words.group.watchAndHealth : words.group.watch}>
+          {appleWatch && (
+            <WatchSetting
+              watch={watch}
+              clearFailed={clearFailed}
+              onWatchOn={onWatchOn}
+              onWatchOff={onWatchOff}
+            />
+          )}
           {showHealth && (
             <Row
               title={healthWords.title}
@@ -340,7 +346,7 @@ export function Settings({
           }
           value={
             language === 'device' ? (
-              words.language.sameAs[native ? 'iPhone' : 'browser']
+              words.language.sameAs[device]
             ) : (
               <span lang={language}>{LANGUAGE_NAMES[language]}</span>
             )
@@ -380,7 +386,7 @@ export function Settings({
       )}
       {languageOpen && (
         <LanguageSheet
-          native={native}
+          device={device}
           choice={language}
           onChange={onLanguage}
           onClose={() => setLanguageOpen(false)}

@@ -18,6 +18,7 @@
     "preview": "npm run build -w @plansays/text && node packages/text/dist/cli/preview.js",
     "text:review": "npm run build -w @plansays/text && node packages/text/dist/cli/review.js",
     "ios:sync": "npm run build -w @plansays/engine && npm run ios:sync -w @plansays/app",
+    "android:sync": "npm run build -w @plansays/text && npm run android:sync -w @plansays/app",
     "ios:simtest": "bash scripts/ios-simtest.sh"
   }
 }

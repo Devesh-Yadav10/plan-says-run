@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
-import { cameFromHash, goBack, isPlainClick, placeOf } from '../lib/navigation';
+import { cameFromHash, goBack, isPlainClick, placeOf, showBack } from '../lib/navigation';
 import { parseHash } from '../lib/route';
 import { useText } from '../lib/text';
 
@@ -16,6 +17,7 @@ export function BackLink({
   className: string;
 } & ({ label: string; children?: undefined } | { label?: string; children: ReactNode })) {
   const { shared } = useText();
+  useEffect(() => showBack(() => goBack(href)), [href]);
   const from = cameFromHash();
   const target = from ?? href;
   const { route } = parseHash(target);

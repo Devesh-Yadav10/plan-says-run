@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { RunImport, WatchScheduler } from '@plansays/capacitor-watch';
 import type { WatchStatus } from '@plansays/capacitor-watch';
 import type { DistanceUnit, Plan } from '@plansays/engine';
 import type { WatchErrorCode } from '@plansays/text';
 import { localToday } from '../dates';
+import { phone } from '../phone';
 import { readWriteStorage } from '../storage';
 import { useText } from '../text';
 import { CLEAR_KEY, createWatchSync, saveSyncResult, watchErrorCode } from './sync';
@@ -58,9 +58,9 @@ export function useWatchSync(
   turnOff(): void;
   turnOn(): void;
 } {
-  const native = Capacitor.isNativePlatform();
+  const { appleWatch } = phone();
   const [state, setState] = useState<WatchState>(() =>
-    native && isWatchOff() ? { kind: 'off' } : { kind: 'idle' },
+    appleWatch && isWatchOff() ? { kind: 'off' } : { kind: 'idle' },
   );
   const [clearFailed, setClearFailed] = useState(false);
   // A sync started by an older trigger still sends the newest plan
@@ -161,22 +161,22 @@ export function useWatchSync(
   const check = useCallback(() => {
     // Without a plan the watch is not filled, so a mark left by a delete is acted on too
     const noPlan = latest.current.plans === undefined;
-    if (native && (isWatchOff() || noPlan) && readWriteStorage.getItem(CLEAR_KEY) !== null) {
+    if (appleWatch && (isWatchOff() || noPlan) && readWriteStorage.getItem(CLEAR_KEY) !== null) {
       void clearWatch();
     }
     // With the loop off the status only says whether a watch is paired
-    if (native) {
+    if (appleWatch) {
       void settle(async () => ({
         ...(await WatchScheduler.status()),
         askReadBack: !isWatchOff() && (await askReadBack()),
       }));
     }
-  }, [native, settle, clearWatch]);
+  }, [appleWatch, settle, clearWatch]);
 
   // The native side imports runs unless told the loop is off and Progress does not need them
   useEffect(() => {
-    if (native && isWatchOff() && keepReading !== undefined) setReadBack(keepReading);
-  }, [native, keepReading]);
+    if (appleWatch && isWatchOff() && keepReading !== undefined) setReadBack(keepReading);
+  }, [appleWatch, keepReading]);
 
   // Sync whenever the plans, the treadmill choice, the skipped sessions, the unit or the language
   // of the names change

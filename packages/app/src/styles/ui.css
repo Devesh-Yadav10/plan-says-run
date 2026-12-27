@@ -551,8 +551,7 @@ label.row-title {
 
 /* Scrolled to when it fills */
 .status-notes {
-  scroll-margin: calc(var(--space-6) + env(safe-area-inset-top)) 0
-    calc(var(--space-6) + env(safe-area-inset-bottom));
+  scroll-margin: calc(var(--space-6) + var(--safe-top)) 0 calc(var(--space-6) + var(--safe-bottom));
 }
 
 .group-note {
@@ -821,7 +820,7 @@ label.row-title {
 
 .tabbar {
   position: fixed;
-  bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+  bottom: calc(var(--space-2) + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 2 * var(--space-12));

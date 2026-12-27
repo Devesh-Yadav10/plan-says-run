@@ -1,7 +1,7 @@
 .setup {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - var(--space-6));
+  min-height: calc(100vh - var(--space-6) - var(--safe-top));
   margin-bottom: calc(-1 * (var(--space-12) + var(--space-8)));
 }
 
@@ -58,7 +58,7 @@
   position: sticky;
   bottom: 0;
   margin-top: auto;
-  padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--space-8) + var(--safe-bottom));
   background: var(--bg);
 }
 
@@ -76,7 +76,7 @@
 /* As high as the footer with its fade */
 .setup-body .status-notes {
   scroll-margin-bottom: calc(
-    24px + max(52px, 22 * var(--u) + 16px) + var(--space-8) + env(safe-area-inset-bottom)
+    24px + max(52px, 22 * var(--u) + 16px) + var(--space-8) + var(--safe-bottom)
   );
 }
 
@@ -466,7 +466,7 @@ legend.setup-label {
   font-weight: 400;
 }
 
-/* Welcome: each part of Plan Says Run keeps its colour, on page 1 and in its Not now sheet */
+/* Welcome: each part of Plan Says Run keeps its colour, on page 1 and in the iPhone's Not now sheet */
 :is(.welcome-icon, .welcome-without) {
   &[data-part='plan'] {
     --part: var(--effort-2);
@@ -476,12 +476,13 @@ legend.setup-label {
     --part: var(--effort-3);
   }
 
-  &[data-part='health'] {
+  &:is([data-part='health'], [data-part='afterRun']) {
     --part: var(--effort-4);
   }
 }
 
-.welcome-icon {
+/* Over the grey of .row-icon, which comes later */
+.row-icon.welcome-icon {
   color: var(--on-fill);
   background: var(--part);
 }

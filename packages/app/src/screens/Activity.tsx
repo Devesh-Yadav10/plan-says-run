@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { Capacitor } from '@capacitor/core';
 import type { ComponentProps, FC } from 'react';
 import { periodVolume } from '@plansays/engine';
 import type {
@@ -21,6 +20,7 @@ import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import type { ProgressView } from '../components/VolumeSection';
+import { phone } from '../lib/phone';
 import { monthLine } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
@@ -43,9 +43,7 @@ function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate 
           { label: progress.figure.time, value: format.totalTimeParts(total.movingS) },
         ]}
       />
-      <p className="activity-note">
-        {progress.since(total.start, Capacitor.getPlatform() === 'ios')}
-      </p>
+      <p className="activity-note">{progress.since(total.start, phone().health)}</p>
     </Panel>
   );
 }

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import type { DistanceUnit } from '@plansays/engine';
 import type { GarminConnectProblem } from '@plansays/text';
 import type { TrainingDocument } from '@plansays/training';
 import type { UnreadTraining } from '../calendar/useCalendarSync';
 import { localToday } from '../dates';
+import { phone } from '../phone';
 import { readWriteStorage, storageHeld } from '../storage';
 import { ServerConnect } from '../sync/serverConnect';
 import { useText } from '../text';
@@ -30,7 +30,7 @@ export type GarminState =
   | Exclude<SyncResult, { kind: 'on' }>;
 
 export type GarminSync = {
-  available: boolean; // only on the iPhone
+  available: boolean; // only in the phone app, iPhone or Android
   name: string | undefined; // the athlete's, while connected
   state: GarminState;
   // How removing the workouts after disconnecting stands; undefined when done. notKept: the disconnect
@@ -62,7 +62,7 @@ export function useIntervalsSync(
   waiting: readonly string[],
   unit: DistanceUnit,
 ): GarminSync {
-  const onIPhone = Capacitor.getPlatform() === 'ios';
+  const available = phone().watchServices;
   const text = useText();
   // unread: nothing is sent then
   const chain = typeof doc === 'string' ? ('unread' as const) : doc.chain;
@@ -83,10 +83,10 @@ export function useIntervalsSync(
       },
     }),
   );
-  const [connection, setConnection] = useState(() => (onIPhone ? sync.connection() : undefined));
+  const [connection, setConnection] = useState(() => (available ? sync.connection() : undefined));
   const [state, setState] = useState<GarminState>({ kind: connection ? 'updating' : 'off' });
   const [removal, setRemoval] = useState<GarminSync['removal']>(() =>
-    onIPhone && sync.areRunsLeft() ? 'pending' : undefined,
+    available && sync.areRunsLeft() ? 'pending' : undefined,
   );
   const [connecting, setConnecting] = useState(false);
   const [problem, setProblem] = useState<GarminConnectProblem>();
@@ -140,7 +140,7 @@ export function useIntervalsSync(
   const check = useCallback(
     (changed: boolean) => {
       // A delete is under way: the next launch removes the workouts
-      if (!onIPhone || busy.current || storageHeld()) return;
+      if (!available || busy.current || storageHeld()) return;
       if (sync.connection() !== undefined) {
         if (changed) setState({ kind: 'updating' });
         return void update();
@@ -148,7 +148,7 @@ export function useIntervalsSync(
       if (sync.keepOff()) setRemoval((was) => (was === 'notKept' ? undefined : was));
       if (sync.isRemovalPending()) void remove();
     },
-    [onIPhone, sync, update, remove],
+    [available, sync, update, remove],
   );
 
   // Also when nothing changed: the runner can have changed a workout there
@@ -172,7 +172,7 @@ export function useIntervalsSync(
   // One at a time. ask: gets an access and keeps it in the Keychain
   const connectWith = useCallback(
     async (ask: () => Promise<IntervalsConnectResult>) => {
-      if (!onIPhone || busy.current) return;
+      if (!available || busy.current) return;
       busy.current = true;
       setConnecting(true);
       setProblem(undefined);
@@ -206,11 +206,11 @@ export function useIntervalsSync(
       }
       check(false);
     },
-    [onIPhone, sync, access, check, remove],
+    [available, sync, access, check, remove],
   );
 
   return {
-    available: onIPhone,
+    available,
     name: connection?.name,
     state,
     removal,
@@ -233,7 +233,7 @@ export function useIntervalsSync(
         return { kind: 'connected', connection: { name: '', settings: true, id: 'key' } };
       }),
     disconnect() {
-      if (!onIPhone || busy.current) return;
+      if (!available || busy.current) return;
       clearTimeout(look.current);
       wroteAt.current = undefined;
       fineAt.current = undefined;

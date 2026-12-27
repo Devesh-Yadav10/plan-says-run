@@ -9,6 +9,12 @@ export function loadTheme(storage: Pick<typeof readStorage, 'getItem'>): Theme {
   return stored === 'light' || stored === 'dark' ? stored : 'system';
 }
 
+export function handOverTheme(theme: Theme): void {
+  AppSettings.setTheme({ theme }).catch((e: unknown) =>
+    console.error('Could not give the phone the theme', e),
+  );
+}
+
 // Returns whether the choice was kept
 export function applyTheme(
   theme: Theme,
@@ -23,10 +29,6 @@ export function applyTheme(
       : writeStorage.setItem(THEME_KEY, theme);
   if (theme === 'system') delete deps.root.dataset.theme;
   else deps.root.dataset.theme = theme;
-  if (deps.native) {
-    AppSettings.setTheme({ theme }).catch((e: unknown) =>
-      console.error('Could not set the iOS window theme', e),
-    );
-  }
+  if (deps.native) handOverTheme(theme);
   return kept;
 }

@@ -48,9 +48,15 @@ export async function clearExports(): Promise<void> {
   await removeFolder(OLD_EXPORT_FOLDER);
 }
 
+let saving = false;
+
+// From the first write until the runner has saved the file, or closed the dialog
+export const isSaving = (): boolean => saving;
+
 async function shareNatively(file: ExportFile, chunks: AsyncIterable<string>): Promise<boolean> {
-  await removeFolder();
+  saving = true;
   try {
+    await removeFolder();
     const path = `${EXPORT_FOLDER}/${file.name}`;
     let first = true;
     for await (const data of pieces(chunks)) {
@@ -61,10 +67,11 @@ async function shareNatively(file: ExportFile, chunks: AsyncIterable<string>): P
     }
     const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache });
     const { completed } = await AppSettings.shareFile({ path: uri });
-    if (typeof completed !== 'boolean') throw new Error('The share sheet gave no answer');
+    if (typeof completed !== 'boolean') throw new Error('The phone gave no answer to the save');
     return completed;
   } finally {
     await removeFolder();
+    saving = false;
   }
 }
 
@@ -80,10 +87,10 @@ async function download(file: ExportFile, chunks: AsyncIterable<string>): Promis
   return true;
 }
 
-// Native: the share sheet, where the runner picks where the file goes. Web: a download.
-// Resolves when the sheet closes: true when the runner completed the share, false when they closed
-// it without; rejects when it cannot open or fails. The web download has no cancel signal: it
-// always resolves true.
+// Native: the share sheet of iOS or the save dialog of Android, where the runner picks where the
+// file goes. Web: a download. Resolves when that has closed: true when the runner shared or saved
+// the file, false when they closed it without; rejects when it cannot open or fails. The web
+// download has no cancel signal: it always resolves true.
 export function saveFile(file: ExportFile, chunks: AsyncIterable<string>): Promise<boolean> {
   return Capacitor.isNativePlatform() ? shareNatively(file, chunks) : download(file, chunks);
 }

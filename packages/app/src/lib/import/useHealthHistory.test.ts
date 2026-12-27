@@ -9,10 +9,17 @@ const plugin = vi.hoisted(() => ({
   setEnabled: vi.fn(),
 }));
 vi.mock('@plansays/capacitor-watch', () => ({ RunImport: plugin }));
-const native = vi.hoisted(() => ({ on: true }));
+const platform = vi.hoisted(() => ({ name: 'ios' }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
-  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on } };
+  return {
+    ...actual,
+    Capacitor: {
+      ...actual.Capacitor,
+      isNativePlatform: () => platform.name !== 'web',
+      getPlatform: () => platform.name,
+    },
+  };
 });
 
 beforeEach(() => {
@@ -25,17 +32,18 @@ beforeEach(() => {
   plugin.setEnabled.mockResolvedValue(undefined);
 });
 afterEach(() => {
-  native.on = true;
+  platform.name = 'ios';
   vi.resetAllMocks();
   vi.restoreAllMocks();
 });
 
 describe('useHealthHistory', () => {
-  it('is unavailable on the web without asking the plugin', () => {
-    native.on = false;
+  it.each(['web', 'android'])('is unavailable on %s without asking the plugin', (name) => {
+    platform.name = name;
     const { result } = renderHook(() => useHealthHistory());
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(result.current.access).toBe('unavailable');
-    expect(plugin.status).not.toHaveBeenCalled();
+    for (const call of Object.values(plugin)) expect(call).not.toHaveBeenCalled();
   });
 
   it('is unknown until the status is read', async () => {
@@ -132,12 +140,5 @@ describe('useHealthHistory', () => {
     plugin.status.mockResolvedValue({ available: true, asked: false, historyAsked: true });
     document.dispatchEvent(new Event('visibilitychange'));
     await waitFor(() => expect(result.current.access).toBe('asked'));
-  });
-
-  it('does not listen for the app coming back on the web', () => {
-    native.on = false;
-    renderHook(() => useHealthHistory());
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(plugin.status).not.toHaveBeenCalled();
   });
 });

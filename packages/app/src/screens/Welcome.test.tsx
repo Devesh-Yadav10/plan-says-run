@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerSync } from '../components/ServerGroup';
 import exampleJson from '../lib/export/example-export.json';
+import { pressBack } from '../lib/navigation';
 import { runRestore } from '../lib/restore/run';
 import { holdStorage } from '../lib/storage';
 import type { StorageHold } from '../lib/storage';
@@ -302,6 +303,16 @@ describe('Welcome, where your training lives', () => {
     cleanup();
     show({ permissionsAsked: true });
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+  });
+
+  it("Android's Back does what the button does, and nothing on page 1", async () => {
+    show();
+    expect(pressBack()).toBe(false);
+    await toServerPage();
+    // The button is registered in an effect, which can run after the page is found
+    await waitFor(() => act(() => expect(pressBack()).toBe(true)));
+    await heading('How Plan Says Run works');
+    expect(pressBack()).toBe(false);
   });
 
   it('restoring a file marks the welcome done before the app restarts', async () => {

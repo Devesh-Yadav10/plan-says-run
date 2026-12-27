@@ -1,10 +1,13 @@
-import type { TrainingPlace } from '../../codes.js';
+import type { Device, TrainingPlace } from '../../codes.js';
 import type { Rich } from '../../rich.js';
 
-const PLACES: Record<TrainingPlace, { label: string; detail: string }> = {
+const places = (device: Device): Record<TrainingPlace, { label: string; detail: string }> => ({
   phone: {
     label: 'This phone only',
-    detail: 'Start fresh. Your training is kept on this iPhone.',
+    detail:
+      device === 'android'
+        ? 'Start fresh. Your training is kept on this phone.'
+        : 'Start fresh. Your training is kept on this iPhone.',
   },
   server: {
     label: 'My Plan Says Run server',
@@ -14,7 +17,7 @@ const PLACES: Record<TrainingPlace, { label: string; detail: string }> = {
     label: 'A file from before',
     detail: 'Restore an export from Plan Says Run on another phone.',
   },
-};
+});
 
 const WITHOUT_WATCH: Rich<'strong'> = [
   { mark: 'strong', text: 'Without the Watch,' },
@@ -26,7 +29,8 @@ const WITHOUT_HEALTH: Rich<'strong'> = [
   " finished runs don't come back, so your plan can't adjust itself. You log runs by hand.",
 ];
 
-// The first launch, iPhone only. watch: whether this phone can have an Apple Watch
+// The first launch on a phone. how, without: iPhone only, except the title and the privacy line of how.
+// watch: whether this phone can have an Apple Watch
 export const WELCOME = {
   how: {
     eyebrow: 'Welcome',
@@ -58,6 +62,25 @@ export const WELCOME = {
       watch ? 'iOS asks next: first for the Watch, then for Health.' : 'iOS asks next for Health.',
   },
 
+  // Page 1 on Android. The title and the privacy line are those of how
+  android: {
+    part: {
+      plan: {
+        title: 'Your plan',
+        text: 'Pick a goal and Plan Says Run builds the weeks.',
+      },
+      watch: {
+        title: 'On your watch',
+        text: 'Your runs go to your Garmin, COROS or Suunto, step by step with their paces. Suunto is experimental.',
+      },
+      afterRun: {
+        title: 'After a run',
+        text: 'Mark it as done, and your plan follows how it went.',
+      },
+    },
+    connect: 'Connect your watch',
+  },
+
   // Before going on without the Watch and Health
   without: {
     title: 'Continue without access?',
@@ -75,7 +98,7 @@ export const WELCOME = {
     title: 'Where should your training live?',
     why: 'You can change this later in Settings.',
     label: 'Where your training lives',
-    option: PLACES,
+    option: places,
     pickFile: 'Choose a file to restore',
   },
 };

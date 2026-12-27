@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { CalendarSync } from '@plansays/capacitor-watch';
 import type { DistanceUnit } from '@plansays/engine';
 import type { TrainingDocument } from '@plansays/training';
+import { phone } from '../phone';
 import { readWriteStorage, storageHeld } from '../storage';
 import { useText } from '../text';
 import { calendarErrorLabel, calendarEvents, createCalendarSync, isCalendarOn } from './sync';
@@ -39,7 +39,7 @@ export function useCalendarSync(
   doc: TrainingDocument | UnreadTraining,
   unit: DistanceUnit,
 ): CalendarSwitch {
-  const onIPhone = Capacitor.getPlatform() === 'ios';
+  const hasCalendar = phone().calendar;
   const text = useText();
   const latest = useRef({ doc, unit, text });
   latest.current = { doc, unit, text };
@@ -54,7 +54,7 @@ export function useCalendarSync(
     }),
   );
   const [state, setState] = useState<CalendarState>(() =>
-    onIPhone && calendar.isOn() ? 'on' : 'off',
+    hasCalendar && calendar.isOn() ? 'on' : 'off',
   );
   const [removeFailed, setRemoveFailed] = useState<CalendarFailure>();
   const [notKept, setNotKept] = useState<CalendarSwitch['notKept']>();
@@ -110,12 +110,12 @@ export function useCalendarSync(
   }, [calendar]);
 
   const check = useCallback(() => {
-    if (!onIPhone) return;
+    if (!hasCalendar) return;
     if (calendar.isOn()) return void update();
     const kept = calendar.keepOff();
     setNotKept((was) => (was === 'on' ? was : kept ? undefined : 'off'));
     if (calendar.isRemovalPending()) void remove();
-  }, [onIPhone, calendar, update, remove]);
+  }, [hasCalendar, calendar, update, remove]);
 
   // Also when nothing changed: the runner can have changed an entry in the calendar
   useEffect(() => check(), [check, doc, unit, text]);
@@ -135,7 +135,7 @@ export function useCalendarSync(
     notKept,
     unread: typeof doc === 'string' ? doc : undefined,
     async turnOn() {
-      if (!onIPhone) return;
+      if (!hasCalendar) return;
       const kept = calendar.turnOn();
       setNotKept(kept ? undefined : isCalendarOn(readWriteStorage) ? 'off' : 'on');
       if (!kept) return setState('off');
@@ -144,7 +144,7 @@ export function useCalendarSync(
       await askAndSend();
     },
     turnOff() {
-      if (!onIPhone) return;
+      if (!hasCalendar) return;
       setNotKept(calendar.turnOff() ? undefined : 'off');
       setState('off');
       void remove();

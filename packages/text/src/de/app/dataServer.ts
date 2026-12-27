@@ -11,9 +11,13 @@ const WHICH_TO_KEEP = 'Welches Training behalten?';
 const NOT_SYNCING = 'Keine Synchronisierung';
 const NEWER_SERVER = 'Auf deinem Server läuft ein neueres Plan Says Run.';
 
+const OFFLINE = 'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.';
+
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress:
     'Gib die Adresse mit https:// am Anfang ein (http:// nur für localhost oder 127.0.0.1).',
+  noLocalNetwork:
+    'Android lässt Plan Says Run nicht auf Geräte in deinem Heimnetz zugreifen. Erlaube der App in den Android-Einstellungen „Geräte in der Nähe“ und verbinde deinen Server dann neu.',
   noServer:
     'Unter dieser Adresse hat kein Plan-Says-Run-Server geantwortet. Prüfe sie und versuche es erneut.',
   noSignIn: 'Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.',
@@ -26,7 +30,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   busy: 'Plan Says Run stellt gerade schon eine Verbindung her. Warte, bis das fertig ist.',
   unknown: 'Das Verbinden hat nicht geklappt. Versuche es erneut.',
   // The answers of the server
-  offline: 'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.',
+  offline: OFFLINE,
+  offlineOrOld: `${OFFLINE} Wenn darauf eine Version vor 1.2.0 läuft, aktualisiere ihn zuerst.`,
   unauthorized: 'Dein Server hat die Anmeldung nicht akzeptiert. Verbinde ihn neu.',
   invalid: 'Dein Server hat eine Antwort geschickt, die Plan Says Run nicht lesen kann.',
   updateApp: 'Aktualisiere Plan Says Run, um diesen Server zu verbinden.',
@@ -34,6 +39,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   tooLarge: 'Dein Training ist zu groß für diesen Server.',
   notEmpty: 'Das Training auf deinem Server hat sich inzwischen geändert. Versuche es erneut.',
 };
+
+const WHEN_SYNCED = 'Synchronisiert wird beim Öffnen von Plan Says Run und nach jeder Änderung.';
 
 const plural = pluralIn('de');
 
@@ -53,7 +60,10 @@ export function serverText(
         });
 
   return {
-    note: 'Synchronisiert wird beim Öffnen von Plan Says Run und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
+    note: (device) =>
+      device === 'android'
+        ? `${WHEN_SYNCED} Design, Sprache, Textgröße und die Verbindung zur Uhr bleiben auf diesem Telefon.`
+        : `${WHEN_SYNCED} Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.`,
     signedInAs: (account) => `Angemeldet als „${account}“`,
 
     status: {
@@ -210,7 +220,10 @@ export function serverText(
         ].join(' · ');
       },
       working: 'Moment …',
-      note: 'Was du nicht behältst, wird vorher über das Teilen-Menü als Exportdatei gesichert.',
+      note: (device) =>
+        device === 'android'
+          ? 'Was du nicht behältst, wird vorher als Exportdatei gesichert. Du wählst, wo.'
+          : 'Was du nicht behältst, wird vorher über das Teilen-Menü als Exportdatei gesichert.',
     },
 
     recheck: {

@@ -761,6 +761,7 @@ export const EXAMPLES: Examples<Shown> = {
   welcome: {
     how: { why: [[true], [false]], asksNext: [[true], [false]] },
     without: { later: [[true], [false]] },
+    where: { option: [['iPhone'], ['android']] },
   },
 
   setup: {
@@ -1264,6 +1265,7 @@ export const EXAMPLES: Examples<Shown> = {
   data: {
     changeName: byCode(keysOf(OPERATIONS), (op) => [[{ op }, CONTEXT]]),
     server: {
+      note: [['iPhone'], ['android']],
       signedInAs: [['anna@example.com']],
       status: {
         synced: [[0], [5], [60], [2880], [1], [600], [1440]],
@@ -1285,6 +1287,7 @@ export const EXAMPLES: Examples<Shown> = {
           [{ plan: { request: PLANS.race, unit: 'km' }, race: '2027-01-24', runs: 34 }, 5],
           [{ runs: 1 }, undefined],
         ],
+        note: [['iPhone'], ['android']],
       },
       recheck: {
         notice: [
@@ -1336,6 +1339,7 @@ export const EXAMPLES: Examples<Shown> = {
         ['iPhone', 'watch'],
         ['iPhone', 'calendar'],
         ['iPhone', 'watchAndCalendar'],
+        ['android'],
         ['browser'],
       ],
       refused: [
@@ -1346,7 +1350,7 @@ export const EXAMPLES: Examples<Shown> = {
         [{ op: 'logSession' }, { code: 'log-session-gone' }, CONTEXT, 'iPhone'],
       ],
     },
-    otherVersion: { older: { body: [['iPhone'], ['browser']] } },
+    otherVersion: { older: { body: [['iPhone'], ['android'], ['browser']] } },
   },
 
   garmin: {

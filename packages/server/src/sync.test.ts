@@ -1018,9 +1018,7 @@ describe('an operation over 8 MB', () => {
   });
 });
 
-describe('CORS for the app', () => {
-  const APP = 'capacitor://localhost';
-
+describe.each(['capacitor://localhost', 'https://localhost'])('CORS for the app at %s', (APP) => {
   it('allows an api preflight from the app origin', async () => {
     const res = await fetch(`${server.url}/api/operations`, {
       method: 'OPTIONS',
@@ -1028,6 +1026,7 @@ describe('CORS for the app', () => {
     });
     expect(res.status).toBe(204);
     expect(res.headers.get('access-control-allow-origin')).toBe(APP);
+    expect(res.headers.get('vary')).toBe('Origin');
     expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, DELETE');
     expect(res.headers.get('access-control-allow-headers')).toBe(
       'Authorization, Content-Type, PlanSays-Client-Version, PlanSays-Language, PlanSays-Time-Zone, PlanSays-Waiting',
@@ -1067,31 +1066,37 @@ describe('CORS for the app', () => {
     }
   });
 
-  it('gives another origin no CORS headers', async () => {
-    for (const method of ['GET', 'OPTIONS']) {
-      const res = await fetch(`${server.url}/api/status`, {
-        method,
-        headers: { Origin: 'https://example.com' },
-      });
-      expect(res.headers.get('access-control-allow-origin')).toBeNull();
-      expect(res.headers.get('access-control-allow-methods')).toBeNull();
-    }
-  });
-
   it('carries the app origin on the health check, for the connect probe', async () => {
     const res = await fetch(`${server.url}/health`, { headers: { Origin: APP } });
     expect(res.status).toBe(200);
     expect(res.headers.get('access-control-allow-origin')).toBe(APP);
-    const other = await fetch(`${server.url}/health`, {
-      headers: { Origin: 'https://example.com' },
-    });
-    expect(other.headers.get('access-control-allow-origin')).toBeNull();
+    expect(res.headers.get('vary')).toBe('Origin');
+    expect(res.headers.get('access-control-allow-credentials')).toBeNull();
   });
 
   it('gives the server pages no CORS headers', async () => {
     for (const path of ['/style.css', '/signin']) {
       const res = await fetch(server.url + path, { headers: { Origin: APP } });
       expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    }
+  });
+});
+
+describe('CORS for any other origin', () => {
+  it.each([
+    'https://example.com',
+    'http://localhost',
+    'https://localhost:8443',
+    'https://localhost.example.com',
+  ])('gives %s no CORS headers', async (origin) => {
+    for (const [method, path] of [
+      ['GET', '/api/status'],
+      ['OPTIONS', '/api/status'],
+      ['GET', '/health'],
+    ] as const) {
+      const res = await fetch(server.url + path, { method, headers: { Origin: origin } });
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+      expect(res.headers.get('access-control-allow-methods')).toBeNull();
     }
   });
 });

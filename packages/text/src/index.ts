@@ -5,6 +5,7 @@ export type {
   AccountProblem,
   Amount,
   ConnectProblem,
+  Device,
   ExportNote,
   FitnessSource,
   GarminConnectProblem,

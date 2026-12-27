@@ -2,11 +2,13 @@ import type { FC } from 'react';
 import { Line } from './RestoreSheet';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
+import type { Device } from '@plansays/text';
 import { useText } from '../lib/text';
 
 export const DeleteSheet: FC<{
-  native: boolean;
-  calendar: boolean; // there may be a calendar on this iPhone
+  device: Device;
+  appleWatch: boolean;
+  calendar: boolean; // there may be a calendar on this iPhone; never on Android
   host: string | undefined; // the server this phone is connected to
   unreadable: boolean; // some stored data could not be read at launch
   canExport: boolean;
@@ -18,7 +20,8 @@ export const DeleteSheet: FC<{
   onDelete: () => void;
   onCancel: () => void;
 }> = ({
-  native,
+  device,
+  appleWatch,
   calendar,
   host,
   unreadable,
@@ -33,7 +36,6 @@ export const DeleteSheet: FC<{
 }) => {
   const { data, shared } = useText();
   const words = data.remove;
-  const device = native ? 'iPhone' : 'browser';
   const busy = deleting || exporting;
   return (
     <SheetForm
@@ -56,7 +58,7 @@ export const DeleteSheet: FC<{
           label={words.from[device]}
           lines={calendar ? [words.what, words.calendarWhat] : [words.what]}
         />
-        {native && <Line label={words.fromWatch} lines={[words.watchWhat]} />}
+        {appleWatch && <Line label={words.fromWatch} lines={[words.watchWhat]} />}
         <Line label={words.kept} lines={[words.keptWhat[device]]} />
       </dl>
       {host !== undefined && <p className="setup-hint">{words.disconnects(host)}</p>}

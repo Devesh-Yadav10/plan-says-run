@@ -265,6 +265,7 @@ const connectDeps = (phone: Phone): ConnectDeps => ({
       phone.key = undefined;
       return Promise.resolve();
     },
+    allowLocalNetwork: () => Promise.resolve({ access: 'notNeeded' }),
   },
   store: { doc: () => phone.store.doc() },
   storage: { ...phone.storage, loaded: () => true },

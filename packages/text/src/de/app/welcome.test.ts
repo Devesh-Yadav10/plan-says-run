@@ -58,27 +58,55 @@ it('says what is missing without access, the first words in bold', () => {
 });
 
 it('asks where the training is kept', () => {
-  expect(welcome.where).toEqual({
+  const { option, ...where } = welcome.where;
+  expect(where).toEqual({
     eyebrow: 'Dein Training',
     title: 'Wo soll dein Training gespeichert werden?',
     why: 'Du kannst das später in den Einstellungen ändern.',
     label: 'Speicherort deines Trainings',
-    option: {
-      phone: {
-        label: 'Nur auf diesem Telefon',
-        detail: 'Du fängst neu an. Dein Training wird auf diesem iPhone gespeichert.',
+    pickFile: 'Datei zum Wiederherstellen auswählen',
+  });
+  expect(option('iPhone')).toEqual({
+    phone: {
+      label: 'Nur auf diesem Telefon',
+      detail: 'Du fängst neu an. Dein Training wird auf diesem iPhone gespeichert.',
+    },
+    server: {
+      label: 'Auf meinem Plan-Says-Run-Server',
+      detail:
+        'Verbinde einen Server, den du selbst betreibst, damit dein Training synchron bleibt.',
+    },
+    file: {
+      label: 'Aus einer Datei wiederherstellen',
+      detail:
+        'Stelle einen Export wieder her, den Plan Says Run auf einem anderen Telefon erstellt hat.',
+    },
+  });
+  expect(option('android')).toEqual({
+    ...option('iPhone'),
+    phone: {
+      ...option('iPhone').phone,
+      detail: 'Du fängst neu an. Dein Training wird auf diesem Telefon gespeichert.',
+    },
+  });
+});
+
+it('explains the parts on Android', () => {
+  expect(welcome.android).toEqual({
+    part: {
+      plan: {
+        title: 'Dein Plan',
+        text: 'Wähle ein Ziel, und Plan Says Run stellt die Wochen zusammen.',
       },
-      server: {
-        label: 'Auf meinem Plan-Says-Run-Server',
-        detail:
-          'Verbinde einen Server, den du selbst betreibst, damit dein Training synchron bleibt.',
+      watch: {
+        title: 'Auf deiner Uhr',
+        text: 'Deine Läufe gehen an deine Uhr von Garmin, COROS oder Suunto, Schritt für Schritt mit ihren Paces. Suunto ist experimentell.',
       },
-      file: {
-        label: 'Aus einer Datei wiederherstellen',
-        detail:
-          'Stelle einen Export wieder her, den Plan Says Run auf einem anderen Telefon erstellt hat.',
+      afterRun: {
+        title: 'Nach einem Lauf',
+        text: 'Trag ihn als erledigt ein, und dein Plan richtet sich danach, wie er war.',
       },
     },
-    pickFile: 'Datei zum Wiederherstellen auswählen',
+    connect: 'Uhr verbinden',
   });
 });

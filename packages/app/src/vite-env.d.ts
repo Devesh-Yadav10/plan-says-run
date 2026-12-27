@@ -18,7 +18,10 @@ interface Window {
     // Only in the iOS app: settles once its launch screen no longer covers the page
     shown?: Promise<unknown>;
   };
-  // Set by the iOS app before the page loads. languages: those of the phone, the most wanted first;
-  // chosen: the language chosen in Settings, as of this launch
-  plansaysPhone?: { languages: readonly string[]; chosen?: string };
+  // Set by the phone app before the page loads. languages: those of the phone, the most wanted first;
+  // chosen: the language chosen in Settings, as of this launch. fontScale: only on Android, the text
+  // size as a multiple of the normal one; an event plansaysfontscale tells that it has changed
+  plansaysPhone?: { languages: readonly string[]; chosen?: string; fontScale?: number };
+  // Set for the Android app, which asks it what Back has done
+  plansaysBack?(): 'handled' | 'leave';
 }

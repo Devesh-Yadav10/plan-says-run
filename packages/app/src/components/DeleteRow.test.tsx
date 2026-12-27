@@ -13,7 +13,11 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
   return {
     ...actual,
-    Capacitor: { ...actual.Capacitor, getPlatform: () => platform.name },
+    Capacitor: {
+      ...actual.Capacitor,
+      isNativePlatform: () => platform.name !== 'web',
+      getPlatform: () => platform.name,
+    },
   };
 });
 vi.mock('../lib/restart', () => ({ restartApp: vi.fn() }));
@@ -65,6 +69,15 @@ describe('DeleteRow', () => {
     vi.spyOn(readStorage, 'loaded').mockReturnValue(false);
     open();
     screen.getByText(CALENDAR);
+  });
+
+  it.each([
+    ['ios', 1],
+    ['android', 0],
+  ])('names what goes from the Watch only on the iPhone: %s', (name, times) => {
+    platform.name = name;
+    open();
+    expect(screen.queryAllByText('Removed from your Watch')).toHaveLength(times);
   });
 
   it('names no calendar on Android', () => {

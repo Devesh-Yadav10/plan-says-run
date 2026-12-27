@@ -13,3 +13,14 @@ it("the server's image has the package.json of every workspace, in both stages",
   }));
   expect(copies).toEqual(names.map((name) => ({ name, count: 2 })));
 });
+
+it("the server's image is built without the projects of the phones", () => {
+  const ignored = readFileSync(`${packages}/server/Dockerfile.dockerignore`, 'utf8').split('\n');
+  const projects = readdirSync(packages).flatMap((name) =>
+    ['ios', 'android']
+      .filter((phone) => existsSync(`${packages}/${name}/${phone}`))
+      .map((phone) => `packages/${name}/${phone}`),
+  );
+  expect(projects).toHaveLength(4);
+  expect(ignored).toEqual(expect.arrayContaining(projects));
+});

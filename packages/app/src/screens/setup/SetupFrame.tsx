@@ -1,7 +1,8 @@
+import { useEffect } from 'react';
 import type { FC, ReactNode } from 'react';
 import { unbroken } from '@plansays/text';
 import { IconButton } from '../../components/ui/Button';
-import { onFirstClick } from '../../lib/navigation';
+import { onFirstClick, showBack } from '../../lib/navigation';
 import { OWN_WORDS } from '../../lib/ownWords';
 import { useText } from '../../lib/text';
 
@@ -29,6 +30,13 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
   children,
 }) => {
   const { setup, shared } = useText();
+  useEffect(() => {
+    if (!onBack) return;
+    return showBack(() => {
+      onBack();
+      return true;
+    });
+  }, [onBack]);
   return (
     <div className="setup">
       <div className="setup-bar">

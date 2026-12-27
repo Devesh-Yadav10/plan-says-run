@@ -24,7 +24,7 @@ html:has(.sheet-backdrop) {
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-top: var(--space-8);
-  padding: 0 20px max(var(--space-6), env(safe-area-inset-bottom));
+  padding: 0 20px max(var(--space-6), var(--safe-bottom));
   background: var(--panel);
   border-radius: 36px;
   --field: var(--inset);
@@ -156,6 +156,11 @@ html:has(.sheet-backdrop) {
   font-size: calc(14 * var(--u));
   line-height: calc(20 * var(--u));
   color: var(--ink-2);
+}
+
+/* Rows start where the title does: the panel does not show on a sheet */
+.sheet-form > .group > :is(.panel, .group-note) {
+  padding-inline: 0;
 }
 
 /* Side by side when their texts fit, else one under the other */

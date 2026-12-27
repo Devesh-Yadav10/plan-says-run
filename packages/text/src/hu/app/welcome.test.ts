@@ -58,25 +58,53 @@ it('says what is missing without access, the first words in bold', () => {
 });
 
 it('asks where the training is kept', () => {
-  expect(welcome.where).toEqual({
+  const { option, ...where } = welcome.where;
+  expect(where).toEqual({
     eyebrow: 'Az edzésadataid',
     title: 'Hol tároljuk az edzésadataidat?',
     why: 'Később módosíthatod a Beállításokban.',
     label: 'Az edzésadataid helye',
-    option: {
-      phone: {
-        label: 'Csak ezen a telefonon',
-        detail: 'Tiszta lappal indulsz. Az edzésadataidat ez az iPhone tárolja.',
+    pickFile: 'Válaszd ki a visszaállítandó fájlt',
+  });
+  expect(option('iPhone')).toEqual({
+    phone: {
+      label: 'Csak ezen a telefonon',
+      detail: 'Tiszta lappal indulsz. Az edzésadataidat ez az iPhone tárolja.',
+    },
+    server: {
+      label: 'A saját Plan Says Run-szerveremen',
+      detail: 'Csatlakozz a szerveredhez, hogy az edzésadataid szinkronban maradjanak.',
+    },
+    file: {
+      label: 'Visszaállítás fájlból',
+      detail: 'Állítsd vissza egy másik telefon Plan Says Run-exportját.',
+    },
+  });
+  expect(option('android')).toEqual({
+    ...option('iPhone'),
+    phone: {
+      ...option('iPhone').phone,
+      detail: 'Tiszta lappal indulsz. Az edzésadataidat ez a telefon tárolja.',
+    },
+  });
+});
+
+it('explains the parts on Android', () => {
+  expect(welcome.android).toEqual({
+    part: {
+      plan: {
+        title: 'A terved',
+        text: 'Válassz célt, és a Plan Says Run összeállítja a heteket.',
       },
-      server: {
-        label: 'A saját Plan Says Run-szerveremen',
-        detail: 'Csatlakozz a szerveredhez, hogy az edzésadataid szinkronban maradjanak.',
+      watch: {
+        title: 'Az órádon',
+        text: 'A futásaid a Garmin, COROS vagy Suunto órádra kerülnek, lépésről lépésre, a tempóikkal együtt. A Suunto támogatása kísérleti.',
       },
-      file: {
-        label: 'Visszaállítás fájlból',
-        detail: 'Állítsd vissza egy másik telefon Plan Says Run-exportját.',
+      afterRun: {
+        title: 'Futás után',
+        text: 'Jelöld teljesítettként, és a terved ahhoz igazodik, hogyan sikerült.',
       },
     },
-    pickFile: 'Válaszd ki a visszaállítandó fájlt',
+    connect: 'Óra csatlakoztatása',
   });
 });

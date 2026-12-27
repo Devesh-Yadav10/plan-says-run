@@ -15,6 +15,8 @@ const show = (overrides: Partial<Props> = {}) => {
   const props: Props = {
     date: '2026-12-15',
     native: true,
+    device: 'iPhone',
+    appleWatch: true,
     plan: fixturePlans.benchmark,
     today: '2026-12-15',
     pendingIds: [],
@@ -110,11 +112,12 @@ describe('Settings', () => {
   });
 
   it.each([
-    [true, 'device', 'Language English Same as phone'],
-    [false, 'device', 'Language English Same as browser'],
-    [true, 'hu', 'Language Magyar'],
-  ] as const)('shows the language (iPhone: %s, chosen: %s)', (native, language, row) => {
-    show({ native, language });
+    ['iPhone', 'device', 'Language English Same as phone'],
+    ['android', 'device', 'Language English Same as phone'],
+    ['browser', 'device', 'Language English Same as browser'],
+    ['iPhone', 'hu', 'Language Magyar'],
+  ] as const)('shows the language (%s, chosen: %s)', (device, language, row) => {
+    show({ device, language });
     const own = within(screen.getByRole('button', { name: row })).getByText(/English|Magyar/);
     expect(own.closest('[lang]')?.getAttribute('lang')).toBe(language === 'hu' ? 'hu' : 'en');
   });

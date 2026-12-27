@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { IsoDate } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
+import { GarminConnectSteps, INTERVALS_CONNECTIONS } from '../components/GarminConnectSteps';
 import { SheetForm } from '../components/SheetForm';
 import { Button } from '../components/ui/Button';
 import { Group } from '../components/ui/Group';
@@ -14,8 +15,6 @@ import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 
 const INTERVALS_SETTINGS = 'https://intervals.icu/settings';
-// Where Garmin, COROS and Suunto are linked
-const INTERVALS_CONNECTIONS = `${INTERVALS_SETTINGS}/connections`;
 
 type Status = {
   title: string;
@@ -140,24 +139,6 @@ function Connected({ garmin, name }: { garmin: GarminSync; name: string }) {
   );
 }
 
-function NotConnected({ garmin }: { garmin: GarminSync }) {
-  const { garmin: words } = useText();
-  const { removal, problem, connecting } = garmin;
-  const said = [garminRemovalText(removal, words), problem && words.problem[problem]].filter(
-    (note) => note !== undefined,
-  );
-  return (
-    <Group note={said.length > 0 ? said.join(' ') : words.offer} noteLive>
-      <Row {...words.steps.link} href={INTERVALS_CONNECTIONS} external />
-      <Row
-        {...(connecting ? { title: words.connecting } : words.steps.connect)}
-        disabled={connecting}
-        onClick={() => void garmin.connect()}
-      />
-    </Group>
-  );
-}
-
 export function SettingsGarmin({ date, garmin }: { date: IsoDate; garmin: GarminSync }) {
   const { shared } = useText();
   const { check } = garmin;
@@ -173,7 +154,7 @@ export function SettingsGarmin({ date, garmin }: { date: IsoDate; garmin: Garmin
         title={shared.place.garmin}
       />
       {garmin.name === undefined ? (
-        <NotConnected garmin={garmin} />
+        <GarminConnectSteps garmin={garmin} />
       ) : (
         <Connected garmin={garmin} name={garmin.name} />
       )}

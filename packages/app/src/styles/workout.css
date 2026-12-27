@@ -22,7 +22,7 @@
   gap: 18px;
   padding: var(--hero-top) 22px 24px;
   border-radius: 0 0 36px 36px;
-  --hero-top: max(var(--space-6), calc(var(--space-2) + env(safe-area-inset-top)));
+  --hero-top: max(var(--space-6), calc(var(--space-2) + var(--safe-top)));
 }
 
 /* Keeps the clock readable: the text of the hero scrolls under it. As wide as that text, so it stays
@@ -32,8 +32,8 @@
   z-index: 1;
   top: 0;
   flex: none;
-  height: env(safe-area-inset-top);
-  margin: calc(-1 * var(--hero-top)) 0 calc(var(--hero-top) - env(safe-area-inset-top) - 18px);
+  height: var(--safe-top);
+  margin: calc(-1 * var(--hero-top)) 0 calc(var(--hero-top) - var(--safe-top) - 18px);
   pointer-events: none;
   content: '';
   background: inherit;

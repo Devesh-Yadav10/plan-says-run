@@ -67,3 +67,36 @@ it('leaves nothing behind when it ends', () => {
   expect(document.documentElement.dataset['rows']).toBeUndefined();
   expect(document.body.childElementCount).toBe(before);
 });
+
+describe('the font size of Android', () => {
+  const root = document.documentElement;
+  const change = (fontScale: number) => {
+    window.plansaysPhone = { languages: ['en-US'], fontScale };
+    window.dispatchEvent(new Event('plansaysfontscale'));
+  };
+  afterEach(() => {
+    delete window.plansaysPhone;
+  });
+
+  it('is the size of the page, also when it changes while the app is open', () => {
+    window.plansaysPhone = { languages: ['en-US'], fontScale: 1.3 };
+    stop = watchTextSize();
+    expect(root.style.fontSize).toBe('20.8px');
+    change(0.85);
+    expect(root.style.fontSize).toBe('13.6px');
+    stop();
+    expect(root.style.fontSize).toBe('');
+    change(2);
+    expect(root.style.fontSize).toBe('');
+  });
+
+  it.each([
+    ['the iPhone', { languages: ['en-US'] }],
+    ['a browser', undefined],
+  ])('leaves %s as it is', (_, phone) => {
+    if (phone) window.plansaysPhone = phone;
+    stop = watchTextSize();
+    window.dispatchEvent(new Event('plansaysfontscale'));
+    expect(root.style.fontSize).toBe('');
+  });
+});

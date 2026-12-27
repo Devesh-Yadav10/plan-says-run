@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { RunImport } from '@plansays/capacitor-watch';
 import { InvalidRequestError, resolveZones } from '@plansays/engine';
 import type { IsoDate } from '@plansays/engine';
 import { describeError } from '@plansays/training';
 import { localToday } from './dates';
+import { phone } from './phone';
 
 // The birth date in Health, read on the phone the first time it is wanted while the Health import
 // is on; one that gives no valid age is dropped. Turning the import off forgets it
@@ -20,7 +20,7 @@ export function useHealthBirthDate(wanted: boolean, importOn: boolean): IsoDate 
     setBirthDate(undefined);
   }, [importOn]);
   useEffect(() => {
-    if (!importOn || !wanted || asked.current || !Capacitor.isNativePlatform()) return;
+    if (!importOn || !wanted || asked.current || !phone().health) return;
     asked.current = true;
     const turnedOff = offs.current;
     RunImport.birthDate()
