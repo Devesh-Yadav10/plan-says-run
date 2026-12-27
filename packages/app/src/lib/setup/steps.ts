@@ -45,8 +45,10 @@ function strengthValid(s: SetupDraft['strength']): boolean {
 }
 
 function weekValid(w: SetupDraft['week']): boolean {
+  const runs = w?.runsPerWeek ?? 0;
   return (
-    (w?.runsPerWeek ?? 0) >= 1 &&
+    runs >= 1 &&
+    (w?.availableDays?.length ?? 0) >= runs &&
     w?.longRunDay !== undefined &&
     (w.availableDays?.includes(w.longRunDay) ?? false)
   );
