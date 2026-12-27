@@ -15,6 +15,8 @@ type Side = {
 
 const WHICH_TO_KEEP = 'Which training to keep?';
 
+const OFFLINE = "Your server couldn't be reached. Check your connection and try again.";
+
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress: 'Enter the address starting with https:// (http:// only for localhost or 127.0.0.1).',
   noServer: 'No Plan Says Run server answered at this address. Check it and try again.',
@@ -25,7 +27,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   busy: 'Plan Says Run is already connecting. Wait for it to finish.',
   unknown: "Couldn't connect. Try again.",
   // The answers of the server
-  offline: "Your server couldn't be reached. Check your connection and try again.",
+  offline: OFFLINE,
+  offlineOrOld: `${OFFLINE} If it runs a version before 1.2.0, update it first.`,
   unauthorized: "Your server didn't accept the sign-in. Connect again.",
   invalid: "Your server sent an answer Plan Says Run can't read.",
   updateApp: 'Update Plan Says Run to connect to this server.',

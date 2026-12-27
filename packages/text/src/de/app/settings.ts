@@ -8,6 +8,7 @@ export function settingsText({ details }: PlanText): Text['settings'] {
     group: {
       you: 'Über dich',
       watchAndHealth: 'Watch und Health',
+      watch: 'Uhr',
       appearance: 'Darstellung',
       about: 'Info',
     },

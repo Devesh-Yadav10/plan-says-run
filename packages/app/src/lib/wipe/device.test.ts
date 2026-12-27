@@ -4,22 +4,26 @@ const plugins = vi.hoisted(() => ({
   status: vi.fn(),
   replaceAll: vi.fn(),
 }));
+const runImport = vi.hoisted(() => ({ reset: vi.fn() }));
+const settings = vi.hoisted(() => ({ setTheme: vi.fn() }));
+const keys = vi.hoisted(() => ({ getKey: vi.fn() }));
+const writeFile = vi.hoisted(() => vi.fn());
 const calendar = vi.hoisted(() => ({ remove: vi.fn() }));
 const platform = vi.hoisted(() => ({ name: 'ios' }));
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { getPlatform: () => platform.name },
-  registerPlugin: () => ({}),
+  Capacitor: { isNativePlatform: () => platform.name !== 'web', getPlatform: () => platform.name },
+  registerPlugin: () => keys,
 }));
 vi.mock('@plansays/capacitor-watch', () => ({
-  RunImport: {},
-  AppSettings: {},
+  RunImport: runImport,
+  AppSettings: settings,
   WatchScheduler: plugins,
   CalendarSync: calendar,
 }));
 vi.mock('@capacitor/filesystem', () => ({
   Directory: { Library: 'LIBRARY', Cache: 'CACHE' },
   Encoding: { UTF8: 'utf8' },
-  Filesystem: {},
+  Filesystem: { writeFile },
 }));
 
 import { capacitorWipeDevice } from './device';
@@ -112,12 +116,6 @@ describe('removing the calendar at launch', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it('does nothing on Android', async () => {
-    platform.name = 'android';
-    expect(await capacitorWipeDevice().removeCalendar()).toBe(true);
-    expect(calendar.remove).not.toHaveBeenCalled();
-  });
-
   it('gives up when the removal never answers', async () => {
     calendar.remove.mockReturnValue(new Promise(() => undefined));
     const removed = capacitorWipeDevice().removeCalendar();
@@ -133,4 +131,47 @@ describe('removing the calendar at launch', () => {
     expect(await capacitorWipeDevice().removeCalendar()).toBe(false);
     expect(error.mock.calls).toEqual([['Could not remove the calendar: notAuthorized']]);
   });
+});
+
+describe('on Android', () => {
+  beforeEach(() => {
+    platform.name = 'android';
+  });
+  afterEach(() => {
+    platform.name = 'ios';
+    vi.resetAllMocks();
+  });
+
+  it('resets only the theme', async () => {
+    await capacitorWipeDevice().resetNative();
+    expect(settings.setTheme).toHaveBeenCalledExactlyOnceWith({ theme: 'system' });
+    expect(runImport.reset).not.toHaveBeenCalled();
+  });
+
+  it('has no watch to empty and no calendar to remove', async () => {
+    const device = capacitorWipeDevice();
+    expect(await device.clearWatch()).toBe(true);
+    expect(await device.removeCalendar()).toBe(true);
+    for (const call of [plugins.status, plugins.replaceAll, calendar.remove]) {
+      expect(call).not.toHaveBeenCalled();
+    }
+  });
+
+  it('leaves the mark that removes the runs from intervals.icu while connected', async () => {
+    keys.getKey.mockResolvedValue({ key: 'k' });
+    await capacitorWipeDevice().removeRunsLater();
+    expect(keys.getKey).toHaveBeenCalledExactlyOnceWith({ of: 'intervals' });
+    expect(writeFile).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        path: expect.stringContaining('intervals.removePending'),
+        data: 'runs',
+      }),
+    );
+  });
+});
+
+it('also resets the run import on the iPhone', async () => {
+  await capacitorWipeDevice().resetNative();
+  expect(runImport.reset).toHaveBeenCalledOnce();
+  expect(settings.setTheme).toHaveBeenCalledExactlyOnceWith({ theme: 'system' });
 });

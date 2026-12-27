@@ -5,6 +5,8 @@ import type { Format } from '../../format.js';
 import type { Text } from '../../text.js';
 import { agoText } from './fragments.js';
 
+const OFFLINE = 'A szervered nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.';
+
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress:
     'A címet https:// előtaggal írd be (http:// csak a localhost vagy a 127.0.0.1 címhez jó).',
@@ -18,7 +20,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   busy: 'A Plan Says Run már csatlakozik. Várd meg, amíg befejezi.',
   unknown: 'Nem sikerült csatlakozni. Próbáld újra.',
   // The answers of the server
-  offline: 'A szervered nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.',
+  offline: OFFLINE,
+  offlineOrOld: `${OFFLINE} Ha 1.2.0-nál régebbi verzió fut rajta, előbb frissítsd.`,
   unauthorized: 'A szervered nem fogadta el a bejelentkezést. Csatlakozz újra.',
   invalid: 'A szervered olyan választ küldött, amelyet a Plan Says Run nem tud értelmezni.',
   updateApp: 'Frissítsd a Plan Says Runt, hogy csatlakozhass ehhez a szerverhez.',

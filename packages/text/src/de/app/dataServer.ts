@@ -11,6 +11,8 @@ const WHICH_TO_KEEP = 'Welches Training behalten?';
 const NOT_SYNCING = 'Keine Synchronisierung';
 const NEWER_SERVER = 'Auf deinem Server läuft ein neueres Plan Says Run.';
 
+const OFFLINE = 'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.';
+
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress:
     'Gib die Adresse mit https:// am Anfang ein (http:// nur für localhost oder 127.0.0.1).',
@@ -26,7 +28,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   busy: 'Plan Says Run stellt gerade schon eine Verbindung her. Warte, bis das fertig ist.',
   unknown: 'Das Verbinden hat nicht geklappt. Versuche es erneut.',
   // The answers of the server
-  offline: 'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.',
+  offline: OFFLINE,
+  offlineOrOld: `${OFFLINE} Wenn darauf eine Version vor 1.2.0 läuft, aktualisiere ihn zuerst.`,
   unauthorized: 'Dein Server hat die Anmeldung nicht akzeptiert. Verbinde ihn neu.',
   invalid: 'Dein Server hat eine Antwort geschickt, die Plan Says Run nicht lesen kann.',
   updateApp: 'Aktualisiere Plan Says Run, um diesen Server zu verbinden.',

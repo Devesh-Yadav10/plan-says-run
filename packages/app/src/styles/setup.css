@@ -58,7 +58,7 @@
   position: sticky;
   bottom: 0;
   margin-top: auto;
-  padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--space-8) + var(--safe-bottom));
   background: var(--bg);
 }
 
@@ -76,7 +76,7 @@
 /* As high as the footer with its fade */
 .setup-body .status-notes {
   scroll-margin-bottom: calc(
-    24px + max(52px, 22 * var(--u) + 16px) + var(--space-8) + env(safe-area-inset-bottom)
+    24px + max(52px, 22 * var(--u) + 16px) + var(--space-8) + var(--safe-bottom)
   );
 }
 

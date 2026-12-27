@@ -17,7 +17,8 @@ const LINGER_MS = 1000;
 // A fast client sends far more than 64 KiB before it reads the answer; a smaller cap loses the answer.
 const LINGER_BYTES = MAX_BODY_BYTES;
 
-const APP_ORIGIN = 'capacitor://localhost';
+// The web view of the iPhone app, then of the Android app
+const APP_ORIGINS = ['capacitor://localhost', 'https://localhost'];
 const CSP = "default-src 'self'; form-action 'self'; frame-ancestors 'none'";
 
 export interface LogLine {
@@ -158,7 +159,8 @@ export class Router {
       const path = queryAt === -1 ? target : target.slice(0, queryAt);
       const req = makeRequest(raw, method, path, target.slice(path.length + 1));
       let error: string | undefined;
-      const cors = allowsApp(req) ? corsHeaders : undefined;
+      const origin = appOrigin(req);
+      const cors = origin === undefined ? undefined : corsHeaders(origin);
       this.#dispatch(req)
         .catch((e: unknown) => {
           if (e instanceof HttpError) return json(e.status, e.answer, e.headers);
@@ -198,13 +200,14 @@ export class Router {
 
   async #dispatch(req: Request & { params: Record<string, string> }): Promise<Reply> {
     const segments = req.path.split('/').slice(1);
-    if (req.method === 'OPTIONS' && allowsApp(req)) {
+    const origin = appOrigin(req);
+    if (req.method === 'OPTIONS' && origin !== undefined) {
       return {
         status: 204,
         contentType: 'text/plain; charset=utf-8',
         body: '',
         headers: {
-          ...corsHeaders,
+          ...corsHeaders(origin),
           'Access-Control-Allow-Methods': 'GET, POST, DELETE',
           'Access-Control-Allow-Headers': allowedHeaders(req),
           'Access-Control-Max-Age': '600',
@@ -230,10 +233,11 @@ export class Router {
   }
 }
 
-// Only the app's web view origin may call /api/* and GET /health (the connect probe)
-const allowsApp = (req: Request): boolean =>
-  (req.path.startsWith('/api/') || (req.path === '/health' && req.method === 'GET')) &&
-  req.headers.origin === APP_ORIGIN;
+// Only the app's web view origins may call /api/* and GET /health (the connect probe)
+const appOrigin = (req: Request): string | undefined =>
+  req.path.startsWith('/api/') || (req.path === '/health' && req.method === 'GET')
+    ? APP_ORIGINS.find((origin) => origin === req.headers.origin)
+    : undefined;
 
 const APP_HEADERS = [
   'Authorization',
@@ -253,7 +257,10 @@ function allowedHeaders(req: Request): string {
   return [...APP_HEADERS, ...newer].join(', ');
 }
 
-const corsHeaders = { 'Access-Control-Allow-Origin': APP_ORIGIN, Vary: 'Origin' };
+const corsHeaders = (origin: string) => ({
+  'Access-Control-Allow-Origin': origin,
+  Vary: 'Origin',
+});
 
 /** The error's name, and where in the data it failed for a document or operation check. */
 export function errorName(e: unknown): string {

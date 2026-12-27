@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { iconSvg } from './makeIcons';
+import { androidIcons, iconSvg, iconVector } from './makeIcons';
 
 // Vitest runs in packages/app
 const appDir = `${process.cwd()}/`;
@@ -103,4 +103,62 @@ it('has the same drawing in index.html as in the logo', () => {
   ]).toEqual(drawing);
   const place = (root: Document) => root.querySelector('svg > g')?.getAttribute('transform');
   expect(place(page)).toBe(place(logo));
+});
+
+const res = `${appDir}android/app/src/main/res/`;
+
+it.each(Object.keys(androidIcons))('%s of the Android app is what the script draws', (path) => {
+  expect(readFileSync(res + path, 'utf8')).toBe(androidIcons[path]);
+});
+
+it('keeps the Android icon inside the circle that every launcher shows', () => {
+  const vector = new DOMParser().parseFromString(
+    androidIcons['drawable/ic_launcher_foreground.xml'] ?? '',
+    'text/xml',
+  );
+  expect(vector.documentElement.getAttribute('android:viewportWidth')).toBe('108');
+  const group = vector.querySelector('group');
+  const at = (name: string) => Number(group?.getAttribute(`android:${name}`));
+  // The corners of the box around the logo
+  for (const [x, y] of [
+    [96.25, 24.75],
+    [11.75, 24.75],
+    [11.75, 75.25],
+    [96.25, 75.25],
+  ] as const) {
+    const fromMiddle = [x * at('scaleX') + at('translateX'), y * at('scaleY') + at('translateY')];
+    expect(Math.hypot(...fromMiddle.map((v) => v - 54))).toBeLessThanOrEqual(33);
+  }
+});
+
+it('draws the Android icon with the paths of the logo', () => {
+  const vector = iconVector({ track: '#FFFFFF', straight: '#EC8350', size: 108, logo: 72 });
+  const paths = [...vector.matchAll(/android:pathData="([^"]*)"/g)].map(([, d]) => d);
+  const logo = iconSvg({ track: '#FFFFFF', straight: '#EC8350' });
+  expect(paths).toHaveLength(4);
+  // The circle is an attribute in SVG and a path in Android
+  expect(paths.filter((d) => logo.includes(`d="${d}"`))).toHaveLength(3);
+  expect(vector).toContain('M75.19 54.6a6.25 6.25 0 1 0 12.5 0a6.25 6.25 0 1 0 -12.5 0Z');
+});
+
+it('has an icon in one colour for themed icons', () => {
+  const icon = readFileSync(`${res}mipmap-anydpi/ic_launcher.xml`, 'utf8');
+  expect(icon).toContain('<background android:drawable="@color/ic_launcher_background" />');
+  expect(icon).toContain('<foreground android:drawable="@drawable/ic_launcher_foreground" />');
+  expect(icon).toContain('<monochrome android:drawable="@drawable/ic_launcher_monochrome" />');
+  const inks = androidIcons['drawable/ic_launcher_monochrome.xml']?.match(/#\w{6}/g);
+  expect(new Set(inks).size).toBe(1);
+  expect(readFileSync(`${res}values/colors.xml`, 'utf8')).toContain(
+    '<color name="ic_launcher_background">#141416</color>',
+  );
+});
+
+it.each([
+  ['drawable', '#141416'],
+  ['drawable-night', '#FFFFFF'],
+])('launches Android with the logo as large as on the loading screen: %s', (folder, ink) => {
+  expect(androidIcons[`${folder}/launch_logo.xml`]).toBe(
+    // 288 dp is the size Android gives this drawing, and 200 the logo's in index.html
+    iconVector({ track: ink, straight: ink, size: 288, logo: 200 }),
+  );
 });

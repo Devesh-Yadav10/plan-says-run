@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { AppSettings, CalendarSync, RunImport, WatchScheduler } from '@plansays/capacitor-watch';
 import { REMOVE_KEY, calendarErrorLabel } from '../calendar/sync';
@@ -11,6 +10,7 @@ import {
   OLD_EXPORT_FOLDER,
   OLD_TRACKS_FOLDER,
 } from '../oldNames';
+import { phone } from '../phone';
 import { ServerConnect } from '../sync/serverConnect';
 import { TRACKS_FOLDER } from '../trackStore';
 import { CLEAR_KEY } from '../watch/sync';
@@ -95,7 +95,7 @@ export function capacitorWipeDevice(): WipeDevice {
       }
     },
     async resetNative() {
-      await RunImport.reset();
+      if (phone().health) await RunImport.reset();
       await AppSettings.setTheme({ theme: 'system' });
     },
     async removeFolders() {
@@ -111,10 +111,13 @@ export function capacitorWipeDevice(): WipeDevice {
         await ignoreMissing(Filesystem.rmdir({ ...folder, recursive: true }));
       }
     },
-    clearWatch: () => withinLimit('empty the watch', emptyWatch),
+    async clearWatch() {
+      if (!phone().appleWatch) return true;
+      return withinLimit('empty the watch', emptyWatch);
+    },
     clearWatchLater: () => capacitorBackend().write(fileName(CLEAR_KEY), '1'),
     async removeCalendar() {
-      if (Capacitor.getPlatform() !== 'ios') return true;
+      if (!phone().calendar) return true;
       // Also when the switch was off: it is deleted by now, and without a calendar this does nothing
       return withinLimit('remove the calendar', () =>
         CalendarSync.remove().then(() => undefined, calendarErrorLabel),
@@ -122,7 +125,7 @@ export function capacitorWipeDevice(): WipeDevice {
     },
     removeCalendarLater: () => capacitorBackend().write(fileName(REMOVE_KEY), '1'),
     async removeRunsLater() {
-      if (Capacitor.getPlatform() !== 'ios') return;
+      if (!phone().watchServices) return;
       let key: string | undefined;
       const answered = await withinLimit('read the access to intervals.icu', () =>
         ServerConnect.getKey({ of: 'intervals' }).then((held) => {

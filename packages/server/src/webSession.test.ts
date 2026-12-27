@@ -190,6 +190,7 @@ describe('a signed-in browser on the sync API', () => {
     ['another site’s', 'https://evil.example'],
     ['a "null"', 'null'],
     ['the iPhone app’s', 'capacitor://localhost'],
+    ['the Android app’s', 'https://localhost'],
   ])('changes nothing with %s Origin', async (_, origin) => {
     for (const [method, path, body] of changes) {
       expect(await call(ada, method, path, body, { Origin: origin })).toEqual(FORBIDDEN);

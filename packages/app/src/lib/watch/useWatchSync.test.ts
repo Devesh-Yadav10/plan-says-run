@@ -25,9 +25,17 @@ const runImport = vi.hoisted(() => ({
   setEnabled: vi.fn(),
 }));
 vi.mock('@plansays/capacitor-watch', () => ({ WatchScheduler: plugin, RunImport: runImport }));
+const platform = vi.hoisted(() => ({ name: 'ios' }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
-  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => true } };
+  return {
+    ...actual,
+    Capacitor: {
+      ...actual.Capacitor,
+      isNativePlatform: () => platform.name !== 'web',
+      getPlatform: () => platform.name,
+    },
+  };
 });
 
 const text = textFor('en');
@@ -61,6 +69,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  platform.name = 'ios';
   vi.resetAllMocks();
   vi.useRealTimers();
 });
@@ -77,6 +86,23 @@ describe('useWatchSync', () => {
     const sent = plugin.replaceAll.mock.calls[0]?.[0] as { workouts: { sessionId: string }[] };
     expect(sent.workouts.map((w) => w.sessionId)).toContain(first.id);
   });
+
+  it.each([undefined, OFF_KEY, CLEAR_KEY])(
+    'calls nothing on Android, whatever a delete or a restore left: %s',
+    async (key) => {
+      platform.name = 'android';
+      if (key !== undefined) localStorage.setItem(key, '1');
+      for (const chain of [plans, undefined]) {
+        const { result, unmount } = renderHook(() => useWatchSync(chain, NONE, NONE, false, 'km'));
+        await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+        expect(result.current.state).toEqual({ kind: 'idle' });
+        unmount();
+      }
+      for (const call of [...Object.values(plugin), ...Object.values(runImport)]) {
+        expect(call).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('syncs the plan when scheduling is allowed', async () => {
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));

@@ -4,12 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import exampleJson from './lib/export/example-export.json';
 import type { RestoreFile } from './lib/restore/read';
 
-const native = vi.hoisted(() => ({ on: false }));
+const native = vi.hoisted(() => ({ on: false, platform: 'ios' }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
   return {
     ...actual,
-    Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on, getPlatform: () => 'ios' },
+    Capacitor: {
+      ...actual.Capacitor,
+      isNativePlatform: () => native.on,
+      getPlatform: () => (native.on ? native.platform : 'web'),
+    },
   };
 });
 const region = vi.hoisted(() => vi.fn(async (): Promise<{ region?: string }> => ({})));
@@ -118,6 +122,7 @@ async function launch() {
 
 beforeEach(() => {
   native.on = false;
+  native.platform = 'ios';
   files.clear();
   vi.stubGlobal('localStorage', new Storage());
   vi.stubGlobal('sessionStorage', new Storage());
@@ -370,6 +375,31 @@ describe('a launch on iOS', () => {
     await launch();
     expect(files.get(path(FORMAT))).toBe('7');
     expect(files.has(path('plansays.plan'))).toBe(true);
+  });
+
+  it('gives an Android phone the stored theme, which a backup brings without the phone’s copy', async () => {
+    const { AppSettings } = await import('@plansays/capacitor-watch');
+    seedFiles({ [FORMAT]: '7', 'plansays.theme': 'dark' });
+    await launch();
+    expect(AppSettings.setTheme).not.toHaveBeenCalled();
+    native.platform = 'android';
+    await launch();
+    expect(AppSettings.setTheme).toHaveBeenCalledExactlyOnceWith({ theme: 'dark' });
+  });
+
+  it('leaves the theme of an Android phone alone when the stored one cannot be read', async () => {
+    const { AppSettings } = await import('@plansays/capacitor-watch');
+    native.platform = 'android';
+    seedFiles({ [FORMAT]: '7', 'plansays.theme': 'dark' });
+    const read = fs.readFile.getMockImplementation();
+    if (!read) throw new Error('no read');
+    fs.readFile.mockImplementation(async (options) => {
+      if (options.path === path('plansays.theme')) throw new Error('disk error');
+      return read(options);
+    });
+    await launch();
+    fs.readFile.mockImplementation(read);
+    expect(AppSettings.setTheme).not.toHaveBeenCalled();
   });
 
   it('deletes everything although the format cannot be written', async () => {

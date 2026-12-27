@@ -18,11 +18,13 @@ before each update.
   password check takes about 128 MB for a moment, and two can run at once.
 - [Docker](https://docs.docker.com/engine/install/) with Compose 2.24.4 or later
   (`docker compose version` shows it), and Git.
-- An address that starts with `https://`. The iPhone app accepts nothing else. Step 2 shows three
+- An address that starts with `https://`. The phone apps accept nothing else. Step 2 shows three
   ways to get one. Use a name that no other service shares, also not on another port: a browser sends
   the sign-in of Plan Says Run to every service with that name.
-- To use it on a phone, the iPhone app; a browser needs nothing. It isn't in the App Store yet, so for now you need a Mac with Xcode to
-  [build it](#build-the-iphone-app).
+- To use it on a phone, the iPhone or the Android app; a browser needs nothing. Neither can be downloaded
+  yet, so for now you build it yourself: the [iPhone app](#build-the-iphone-app) on a Mac with Xcode, the
+  [Android app](#build-the-android-app) on any computer. The Android app needs a server of version 1.2.0
+  or later.
 
 On Linux, Docker needs root rights. Put `sudo` in front of every `docker` command in this guide, or
 [let your user run Docker](https://docs.docker.com/engine/install/linux-postinstall/), which gives
@@ -172,8 +174,8 @@ Open your address, such as `https://run.example.com`, on any computer or phone a
 Plan Says Run with the same training, and can change the plan there. Nothing of it stays in the browser when
 you close the tab, but on a computer you share, also sign out: Settings, Account page, Sign out.
 
-Without an iPhone, this is all you need: skip step 4 and set up a plan here. Runs can't be recorded or
-imported in a browser yet.
+Without the app on a phone, this is all you need: skip step 4 and set up a plan here. Runs can't be recorded
+or imported in a browser yet.
 
 ## 6. See your sessions in a calendar
 
@@ -379,7 +381,7 @@ already have a web server: use it as the proxy in place of Caddy.
 | "Form refused" on the server's page                                                             | The address in the browser differs from `PUBLIC_URL`. They must be the same, including `www` and the port.                                                         |
 | "Too many tries"                                                                                | Wait 15 minutes. If it happens to everyone at once behind a proxy, set `TRUST_PROXY=true`.                                                                         |
 | "Update your Plan Says Run server" or "Update Plan Says Run"                                                | Update the side it names.                                                                                                                                          |
-| "Can't reach the server" or "Your server couldn't be reached", but `/health` opens on the phone | Your proxy may refuse large requests. Allow 64 MB; nginx allows only 1 MB unless you set `client_max_body_size 64m`.                                               |
+| "Can't reach the server" or "Your server couldn't be reached", but `/health` opens on the phone | Your proxy may refuse large requests. Allow 64 MB; nginx allows only 1 MB unless you set `client_max_body_size 64m`. On Android 17 or later, see [the address](#build-the-android-app). |
 | "It's too large for your server" or "Your training is too large for this server"                | It is over the server's own limit of 64 MB. A proxy setting doesn't change that.                                                                                   |
 | "Can't sync" after you restored a backup                                                        | The phone is ahead of the server. Select Disconnect, then connect again and keep This phone's.                                                                     |
 | "You're signed out, so nothing is saved here anymore." in the browser                           | Sign in again. A sign-in lasts 14 days, and ends earlier when you sign out in another tab or change the password.                                                  |
@@ -454,3 +456,41 @@ PRODUCT_BUNDLE_IDENTIFIER = run.plansays.app.yourname
    press Run.
 
 After an update, run `git pull` and do steps 1 and 3 again.
+
+## Build the Android app
+
+For now this is a test build that you make yourself. You need a phone with Android 9 or later, and a
+computer with [Node](https://nodejs.org) 24, JDK 21 and the Android SDK, which comes with
+[Android Studio](https://developer.android.com/studio). `JAVA_HOME` and `ANDROID_HOME` have to point to the
+last two.
+
+1. Get the files as in step 1 of this guide. In the top folder, `plan-says-run`, run:
+
+```
+npm ci
+npm run android:sync
+```
+
+2. On the phone, turn on [USB debugging](https://developer.android.com/studio/debug/dev-options) and
+   connect it to the computer.
+3. Build the app and install it:
+
+```
+cd packages/app/android
+./gradlew installDebug
+```
+
+`./gradlew assembleDebug` only builds it, as `app/build/outputs/apk/debug/app-debug.apk` in that folder.
+
+After an update, run `git pull` and do steps 1 and 3 again, on the same computer: Android refuses an update
+that another computer built.
+
+Two things differ from the iPhone app when you connect it to your server:
+
+- **Certificate:** use one that Android trusts by itself, as all three ways in step 2 give you. This test
+  build also accepts one from a private authority that you installed on the phone, but a later release won't.
+- **Android 17 and later:** the app can't reach a server at an address of your home network, also not
+  through a name that leads to one, such as to 192.168.1.20. A domain that leads to your public address and
+  Cloudflare Tunnel aren't affected. By
+  [Android's description](https://developer.android.com/privacy-and-security/local-network-definition),
+  neither is a VPN such as Tailscale.

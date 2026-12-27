@@ -220,9 +220,9 @@ address (carrier-grade NAT).
 ## Health check and the app
 
 `GET /health` answers `{"status":"ok","app":"plansays","server":"<sync version>","version":"<release>"}`;
-see [Versions](#versions) for the two. The iPhone app calls `GET /health` and the `/api/` paths from the
-origin `capacitor://localhost`, the only origin the server allows (CORS). A browser page on another
-origin gets no CORS headers.
+see [Versions](#versions) for the two. The app calls `GET /health` and the `/api/` paths from the origin
+`capacitor://localhost` (iPhone) or `https://localhost` (Android), the only origins the server allows
+(CORS). A browser page on another origin gets no CORS headers.
 
 ## Rate limits
 

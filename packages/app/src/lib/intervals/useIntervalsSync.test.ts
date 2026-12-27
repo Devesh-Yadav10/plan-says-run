@@ -347,10 +347,22 @@ describe('useIntervalsSync', () => {
     }
   });
 
-  it('is not offered on Android', () => {
+  it('is offered on Android, and sends the runs once connected', async () => {
     platform.name = 'android';
     connected();
-    expect(open().result.current).toMatchObject({ available: false, name: undefined });
+    const { result } = open();
+    expect(result.current).toMatchObject({ available: true, name: 'Anna' });
+    await waitFor(() => expect(result.current.state.kind).toBe('on'));
+    expect(api.save).toHaveBeenCalledOnce();
+  });
+
+  it('is not offered in a browser', async () => {
+    platform.name = 'web';
+    connected();
+    const { result } = open();
+    await comeBack();
+    expect(result.current).toMatchObject({ available: false, name: undefined });
+    expect(api.events).not.toHaveBeenCalled();
   });
 
   it('connects and sends at once', async () => {

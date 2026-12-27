@@ -24,4 +24,8 @@ export const SHELL = {
     failed: "Plan Says Run couldn't start.",
     tryAgain: 'Try again',
   },
+
+  // In the Android app, in place of every page
+  oldWebView:
+    'Update Chrome and Android System WebView in the Play Store, then open Plan Says Run again.',
 };

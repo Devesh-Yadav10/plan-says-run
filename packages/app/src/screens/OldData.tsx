@@ -1,9 +1,9 @@
-import { Capacitor } from '@capacitor/core';
 import type { FC, ReactNode } from 'react';
 import { DeleteSheet } from '../components/DeleteSheet';
 import { Button } from '../components/ui/Button';
 import { Notice } from '../components/ui/Notice';
 import { mayHaveCalendar } from '../lib/calendar/sync';
+import { phone } from '../lib/phone';
 import { readStorage } from '../lib/storage';
 import { readStoredFormat } from '../lib/storedFormat';
 import { useText } from '../lib/text';
@@ -32,7 +32,7 @@ const isStillOld = () => readStoredFormat(readStorage) === 'old';
 // confirms
 export const OldData: FC = () => {
   const wipe = useWipe({ isAsked: isStillOld });
-  const native = Capacitor.isNativePlatform();
+  const { native, appleWatch } = phone();
   const { older } = useText().data.otherVersion;
   return (
     <Page
@@ -43,6 +43,7 @@ export const OldData: FC = () => {
       {wipe.phase !== 'closed' && (
         <DeleteSheet
           native={native}
+          appleWatch={appleWatch}
           calendar={mayHaveCalendar(readStorage)}
           host={undefined}
           unreadable={false}

@@ -130,6 +130,8 @@ it('says why a connect failed', () => {
       'Einige gespeicherte Dateien lassen sich gerade nicht lesen. Öffne Plan Says Run neu und versuche es erneut.',
     unknown: 'Das Verbinden hat nicht geklappt. Versuche es erneut.',
     offline: 'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.',
+    offlineOrOld:
+      'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut. Wenn darauf eine Version vor 1.2.0 läuft, aktualisiere ihn zuerst.',
     unauthorized: 'Dein Server hat die Anmeldung nicht akzeptiert. Verbinde ihn neu.',
     invalid: 'Dein Server hat eine Antwort geschickt, die Plan Says Run nicht lesen kann.',
     updateApp: 'Aktualisiere Plan Says Run, um diesen Server zu verbinden.',

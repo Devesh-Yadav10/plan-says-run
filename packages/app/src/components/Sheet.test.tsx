@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import { openPlace, pushHash, swipeGoesBack } from '../lib/navigation';
+import { closeTopSheet } from '../lib/sheets';
 import { Sheet } from './Sheet';
 
 const open = (onClose = vi.fn()) => {
@@ -173,6 +174,14 @@ describe('Sheet', () => {
     ])('closes once after more than 120 px on %s', (_, target) => {
       const { onClose } = open();
       drag(target(), 121);
+      settle();
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("closes once when Android's Back comes on its way out", () => {
+      const { onClose } = open();
+      drag(grabber(), 121);
+      expect(closeTopSheet()).toBe('busy');
       settle();
       expect(onClose).toHaveBeenCalledOnce();
     });

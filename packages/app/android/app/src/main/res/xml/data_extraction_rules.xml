@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer. The folders of fileStorage.ts and trackStore.ts; what is not listed stays out,
+     above all the keys (plansays.keys) and the mark of a delete (plansays-delete) -->
+<data-extraction-rules>
+    <!-- Without the tracks: Android stops backing up an app above 25 MB -->
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="plansays" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="plansays" />
+        <include domain="file" path="plansays-tracks" />
+    </device-transfer>
+</data-extraction-rules>

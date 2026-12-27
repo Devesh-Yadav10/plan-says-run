@@ -102,6 +102,8 @@ it('says why a connect failed', () => {
       "Some stored files can't be read right now. Reopen Plan Says Run and try again.",
     unknown: "Couldn't connect. Try again.",
     offline: "Your server couldn't be reached. Check your connection and try again.",
+    offlineOrOld:
+      "Your server couldn't be reached. Check your connection and try again. If it runs a version before 1.2.0, update it first.",
     unauthorized: "Your server didn't accept the sign-in. Connect again.",
     invalid: "Your server sent an answer Plan Says Run can't read.",
     updateApp: 'Update Plan Says Run to connect to this server.',

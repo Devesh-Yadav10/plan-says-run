@@ -10,6 +10,9 @@ const config: CapacitorConfig = {
   experimental: { ios: { spm: { swiftToolsVersion: '6.0' } } },
   // RunImportPlugin owns the notification delegate; Capacitor's own router would replace it.
   ios: { handleApplicationNotifications: false },
+  android: { minWebViewVersion: 111 },
+  // AppSettings does its work on Android. On the iPhone it only sets what is already so
+  plugins: { SystemBars: { disabled: true } },
 };
 
 export default config;

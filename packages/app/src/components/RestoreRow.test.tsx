@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { textFor } from '@plansays/text';
@@ -24,6 +25,12 @@ describe('RestoreRow', () => {
     screen.getByRole('button', { name: 'Restore from a file' });
     expect(input().accept).toBe('application/json,.json');
     expect(input().hidden).toBe(true);
+  });
+
+  it('also takes files without a type on Android, as Android 9 gives a JSON file none', () => {
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+    draw();
+    expect(input().accept).toBe('application/json,application/octet-stream');
   });
 
   it('opens the file picker from the button, and the input is not a second keyboard stop', () => {

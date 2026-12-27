@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type { TrackPoint } from '@plansays/engine';
 import type { ConnectProblem } from '@plansays/text';
 import type { TrainingDocument } from '@plansays/training';
@@ -47,8 +48,6 @@ const REDIRECT_URI = 'run.plansays.app://connected';
 const CALLBACK_SCHEME = 'run.plansays.app';
 // The plugin rejects with this code when the runner closes the sign-in sheet
 const CANCELLED = 'cancelled';
-// No source of the model name yet; the server shows it in the account's device list
-const DEVICE_NAME = 'iPhone';
 
 const failed = (problem: ConnectProblem): ConnectResult => ({ kind: 'failed', problem });
 
@@ -100,9 +99,12 @@ export function readCallback(url: string, sentState: string): { code: string } |
   return { code: code[0] };
 }
 
+type Tracks = ReadonlyMap<string, TrackPoint[]>;
+
 // Kept in memory between a choose result and finishChoice, the key with it: a flow never reads
-// its bearer from the Keychain, which another connect may have written meanwhile
-let pending: { address: string; account: string; key: string } | undefined;
+// its bearer from the Keychain, which another connect may have written meanwhile.
+// tracks: those the account held before it was cleared, for a retry
+let pending: { address: string; account: string; key: string; tracks?: Tracks } | undefined;
 // One connect or finishChoice at a time
 let running = false;
 
@@ -117,12 +119,18 @@ type Download = { generation: string } & Confirmed;
 
 const nameOf = (e: unknown): string => (e instanceof Error ? e.name : typeof e);
 
-async function phoneTracks(deps: ConnectDeps, doc: TrainingDocument) {
+// elsewhere: the server's, for a run whose track is not on this phone. Android's cloud backup leaves
+// the tracks out
+async function phoneTracks(
+  deps: ConnectDeps,
+  doc: TrainingDocument,
+  elsewhere: Tracks = new Map(),
+) {
   const tracks = new Map<string, TrackPoint[]>();
   for (const run of doc.runs) {
     if (!run.hasTrack) continue;
-    // A track that can't be read goes without, as in the export
-    const track = await loadTrack(deps.tracks, run.id);
+    // One that is missing or damaged everywhere goes without. Rejects when a file can't be read
+    const track = (await loadTrack(deps.tracks, run.id)) ?? elsewhere.get(run.id);
     if (track !== undefined) tracks.set(run.id, track);
   }
   return tracks;
@@ -153,14 +161,28 @@ const stateOf = (
   syncedAt: deps.now(),
 });
 
-// clear: the account holds a document, which the upload would refuse
-async function upload(s: Session, deps: ConnectDeps, clear: boolean): Promise<ConnectResult> {
+// clear: the account holds a document, which the upload would refuse. tracks: those the
+// account holds, or held before it was cleared
+async function upload(
+  s: Session,
+  deps: ConnectDeps,
+  clear: boolean,
+  tracks?: Tracks,
+): Promise<ConnectResult> {
+  // All that is sent is read first, so nothing here can fail once the account is empty
+  const doc = deps.store.doc();
+  let sent: Tracks;
+  try {
+    sent = await phoneTracks(deps, doc, tracks);
+  } catch (e) {
+    console.error('Could not read a track to upload', nameOf(e));
+    return failed('unreadableHere');
+  }
   if (clear) {
     const cleared = await s.client.clear();
     if (cleared !== 'cleared') return failed(cleared);
   }
-  const doc = deps.store.doc();
-  const done = await s.client.upload(doc, await phoneTracks(deps, doc));
+  const done = await s.client.upload(doc, sent);
   if ('status' in done) return failed(done.status);
   const state = stateOf(s, deps, { generation: done.generation, version: 0, doc });
   // A failed save keeps the state in memory, as the controller does; its next change saves it whole
@@ -232,6 +254,8 @@ async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectR
   const found = await client.probe(origin);
   // Its sign-in page would refuse this app without a reason
   if (found === 'tooOld') return failed('updateServer');
+  const android = Capacitor.getPlatform() === 'android';
+  if (found === 'offline' && android) return failed('offlineOrOld');
   if (found !== 'plansays') return failed('noServer');
 
   const sent = deps.newId();
@@ -242,7 +266,8 @@ async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectR
       url: authorizeUrl(origin, {
         state: sent,
         challenge,
-        deviceName: DEVICE_NAME,
+        // No source of the model name yet; the server shows it in the account's device list
+        deviceName: android ? 'Android phone' : 'iPhone',
         locale: deps.language(),
       }),
       callbackScheme: CALLBACK_SCHEME,
@@ -293,16 +318,20 @@ export async function resumeChoice(
 ): Promise<void> {
   const { key } = await deps.plugin.getKey();
   if (key === undefined) throw new Error('No device key is stored for the connected server');
-  pending = { address: c.address, account: c.account, key };
+  const isSame = pending?.address === c.address && pending.account === c.account;
+  const tracks = isSame ? pending?.tracks : undefined;
+  pending = { address: c.address, account: c.account, key, ...(tracks && { tracks }) };
 }
 
 async function finishOnce(keep: 'phone' | 'server', deps: ConnectDeps): Promise<ConnectResult> {
   if (pending === undefined) throw new Error('No connect is waiting for a choice');
-  const s: Session = { ...pending, client: deps.client(pending.address, pending.key) };
+  const { address, account, key, tracks: kept } = pending;
+  const s: Session = { address, account, key, client: deps.client(address, key) };
   const got = await s.client.document();
   if ('status' in got && got.status !== 'empty') return failed(got.status);
-  // Cleared on another device meanwhile: only the phone has training
-  if ('status' in got) return upload(s, deps, false);
+  // Cleared on another device meanwhile, or by an attempt that failed after it: only the phone has
+  // training
+  if ('status' in got) return upload(s, deps, false, kept);
 
   if (keep === 'server') {
     const saved = await exported(() => deps.exportPhone());
@@ -313,7 +342,8 @@ async function finishOnce(keep: 'phone' | 'server', deps: ConnectDeps): Promise<
   if ('status' in tracks) return failed(tracks.status);
   const saved = await exported(() => deps.exportServer(got.doc, tracks));
   if (saved !== true) return saved;
-  return upload(s, deps, true);
+  pending = { address, account, key, tracks };
+  return upload(s, deps, true, tracks);
 }
 
 async function exported(save: () => Promise<boolean>): Promise<true | ConnectResult> {

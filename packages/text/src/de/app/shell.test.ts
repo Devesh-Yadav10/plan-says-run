@@ -30,3 +30,9 @@ it('words a broken page of the web view, which has nothing to reset', () => {
     reload: 'Neu laden',
   });
 });
+
+it('says what to do about a web view that is too old for the app', () => {
+  expect(shell.oldWebView).toBe(
+    'Aktualisiere Chrome und Android System WebView im Play Store und öffne Plan Says Run dann wieder.',
+  );
+});

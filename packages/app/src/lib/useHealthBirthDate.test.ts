@@ -4,10 +4,16 @@ import { useHealthBirthDate } from './useHealthBirthDate';
 
 const plugin = vi.hoisted(() => ({ birthDate: vi.fn() }));
 vi.mock('@plansays/capacitor-watch', () => ({ RunImport: plugin }));
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true } }));
+const platform = vi.hoisted(() => ({ name: 'ios' }));
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => platform.name !== 'web', getPlatform: () => platform.name },
+}));
 
 beforeEach(() => plugin.birthDate.mockResolvedValue({ birthDate: '1990-06-01' }));
-afterEach(() => vi.resetAllMocks());
+afterEach(() => {
+  platform.name = 'ios';
+  vi.resetAllMocks();
+});
 
 describe('useHealthBirthDate', () => {
   it('reads the birth date once while the import is on and it is wanted', async () => {
@@ -18,6 +24,12 @@ describe('useHealthBirthDate', () => {
     rerender({ wanted: false });
     rerender({ wanted: true });
     expect(plugin.birthDate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read on Android', () => {
+    platform.name = 'android';
+    renderHook(() => useHealthBirthDate(true, true));
+    expect(plugin.birthDate).not.toHaveBeenCalled();
   });
 
   it('does not read while the import is off', () => {

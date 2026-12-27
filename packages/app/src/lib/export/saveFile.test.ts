@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearExports, saveFile } from './saveFile';
+import { clearExports, isSaving, saveFile } from './saveFile';
 
 const fs = vi.hoisted(() => ({
   writeFile: vi.fn(),
@@ -53,6 +53,21 @@ afterEach(() => {
 });
 
 describe('saving an export', () => {
+  it.each([
+    ['is saved', () => Promise.resolve({ completed: true })],
+    ['fails', () => Promise.reject(codedError('failed'))],
+  ])('says that a file is being saved until it %s', async (_, answer) => {
+    settings.shareFile.mockImplementation(() => {
+      expect(isSaving()).toBe(true);
+      return answer();
+    });
+    expect(isSaving()).toBe(false);
+    const saved = saveFile(FILE, chunks('{}'));
+    expect(isSaving()).toBe(true);
+    await saved.catch(() => undefined);
+    expect(isSaving()).toBe(false);
+  });
+
   it('writes the file in pieces and shares it', async () => {
     const part = 'a'.repeat(600_000);
     await saveFile(FILE, chunks(part, part, part));

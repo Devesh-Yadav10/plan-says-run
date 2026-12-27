@@ -1,7 +1,7 @@
 import type { IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
 import { applyOperation, emptyDocument, makeOperation } from '@plansays/training';
 import type { TrainingDocument } from '@plansays/training';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
@@ -22,6 +22,16 @@ import { hasTraining, summaryOf } from './controller';
 import type { ServerConnectPlugin } from './serverConnect';
 import { SYNC_KEY } from './state';
 import type { SyncState } from './types';
+
+const device = vi.hoisted(() => ({ platform: 'ios' }));
+vi.mock('@capacitor/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@capacitor/core')>();
+  return { ...core, Capacitor: { ...core.Capacitor, getPlatform: () => device.platform } };
+});
+
+beforeEach(() => {
+  device.platform = 'ios';
+});
 
 const today = '2026-12-16' as IsoDate;
 const at = '2026-12-16T09:30:00.000Z';
@@ -288,6 +298,29 @@ describe('signing in', () => {
     expect(plugin.signIn).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['ios', 'iPhone'],
+    ['android', 'Android phone'],
+  ])('on %s the server is told the device is %s', async (platform, name) => {
+    device.platform = platform;
+    const { plugin, deps } = setup({});
+    await connect(address, deps);
+    const url = plugin.signIn.mock.calls[0]?.[0].url ?? '';
+    expect(new URL(url).searchParams.get('device_name')).toBe(name);
+  });
+
+  // An older server refuses the Android app's origin, which looks like no network
+  it.each([
+    ['ios', 'noServer'],
+    ['android', 'offlineOrOld'],
+  ])('on %s an unreachable server is reported as %s', async (platform, problem) => {
+    device.platform = platform;
+    const { client, plugin, deps } = setup({});
+    client.probe.mockResolvedValue('offline');
+    expect(await connect(address, deps)).toEqual({ kind: 'failed', problem });
+    expect(plugin.signIn).not.toHaveBeenCalled();
+  });
+
   it('says what stopped it before any training is read', async () => {
     const bad = setup({});
     expect(await connect('run.example', bad.deps)).toEqual({
@@ -415,6 +448,20 @@ describe('first connect', () => {
     expect(client.upload).toHaveBeenCalledWith(phoneDoc, new Map([['phone-run', track]]));
     expect(plugin.signIn).toHaveBeenCalledTimes(1);
     expect(stored(storage)?.connection.generation).toBe('gen-new');
+  });
+
+  it('keeping the phone’s sends the server’s track of a run that has none here, as after a cloud backup', async () => {
+    const both = withRun(phoneDoc, 'server-run');
+    const { client, deps } = setup({ phone: both, server });
+    await connect(address, deps);
+    expect((await finishChoice('phone', deps)).kind).toBe('connected');
+    expect(client.upload).toHaveBeenCalledWith(
+      both,
+      new Map([
+        ['phone-run', track],
+        ['server-run', track],
+      ]),
+    );
   });
 
   it('keeping the server’s exports the phone’s first, then downloads', async () => {
@@ -564,6 +611,99 @@ describe('failures while finishing the choice', () => {
     expect((await finishChoice('phone', deps)).kind).toBe('connected');
     expect(client.clear).toHaveBeenCalledTimes(1);
     expect(client.upload).toHaveBeenCalledTimes(2);
+  });
+
+  // The controller sends what the phone has beyond the confirmed document
+  it.each(['clear', 'upload'] as const)(
+    'a change made during the %s is not taken for one the server has',
+    async (step) => {
+      const { client, storage, deps } = setup({ phone: phoneDoc, server });
+      const changed = withRun(phoneDoc, 'run-meanwhile');
+      let doc = phoneDoc;
+      deps.store.doc = () => doc;
+      const answer = client[step].getMockImplementation() as () => Promise<never>;
+      client[step].mockImplementationOnce(() => {
+        doc = changed;
+        return answer();
+      });
+      await connect(address, deps);
+      expect((await finishChoice('phone', deps)).kind).toBe('connected');
+      const [uploaded] = client.upload.mock.calls[0] ?? [];
+      expect(uploaded).toEqual(phoneDoc);
+      expect(stored(storage)?.confirmed.doc).toEqual(uploaded);
+      expect(deps.store.doc()).toBe(changed);
+    },
+  );
+
+  describe('with a run whose track only the server has', () => {
+    const both = withRun(phoneDoc, 'server-run');
+    const phoneOnly = new Map([['phone-run', track]]);
+    const all = new Map([...phoneOnly, ['server-run', track]]);
+
+    it.each([
+      ['the upload fails after the clear', 'upload'],
+      ['the answer to the clear is lost', 'clear'],
+    ] as const)('a retry still sends that track when %s', async (_, step) => {
+      const { client, deps } = setup({ phone: both, server });
+      await connect(address, deps);
+      if (step === 'upload') client.upload.mockResolvedValueOnce({ status: 'offline' });
+      else {
+        const clear = client.clear.getMockImplementation();
+        client.clear.mockImplementationOnce(async () => {
+          await clear?.();
+          return 'offline';
+        });
+      }
+      expect((await finishChoice('phone', deps)).kind).toBe('failed');
+      expect((await finishChoice('phone', deps)).kind).toBe('connected');
+      expect(client.clear).toHaveBeenCalledTimes(1);
+      expect(client.upload).toHaveBeenLastCalledWith(both, all);
+    });
+
+    it('a retry while connected still sends that track', async () => {
+      const { client, deps } = setup({ phone: both, server });
+      const connection = { address, account: 'Ana' };
+      await resumeChoice(connection, deps);
+      client.upload.mockResolvedValueOnce({ status: 'offline' });
+      expect((await finishChoice('phone', deps)).kind).toBe('failed');
+      await resumeChoice(connection, deps);
+      expect((await finishChoice('phone', deps)).kind).toBe('connected');
+      expect(client.upload).toHaveBeenLastCalledWith(both, all);
+    });
+
+    it.each([
+      ['another server', { address: 'https://other.example.com', account: 'Ana' }],
+      ['another account', { address, account: 'Ben' }],
+    ])('the track is not sent to %s', async (_, connection) => {
+      const { client, deps } = setup({ phone: both, server });
+      await resumeChoice({ address, account: 'Ana' }, deps);
+      client.upload.mockResolvedValueOnce({ status: 'offline' });
+      expect((await finishChoice('phone', deps)).kind).toBe('failed');
+      await resumeChoice(connection, deps);
+      expect((await finishChoice('phone', deps)).kind).toBe('connected');
+      expect(client.upload).toHaveBeenLastCalledWith(both, phoneOnly);
+    });
+
+    it('the track is not sent to a server the runner signs in to anew', async () => {
+      const { client, deps } = setup({ phone: both, server });
+      await connect(address, deps);
+      client.upload.mockResolvedValueOnce({ status: 'offline' });
+      expect((await finishChoice('phone', deps)).kind).toBe('failed');
+      expect((await connect('https://other.example.com', deps)).kind).toBe('connected');
+      expect(client.upload).toHaveBeenLastCalledWith(both, phoneOnly);
+    });
+  });
+
+  it('a track that can’t be read here leaves the server as it was', async () => {
+    const { client, deps } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    deps.tracks.read = () => Promise.reject(new Error('disk error'));
+    expect(await finishChoice('phone', deps)).toEqual({
+      kind: 'failed',
+      problem: 'unreadableHere',
+    });
+    expect(client.clear).not.toHaveBeenCalled();
+    expect(client.upload).not.toHaveBeenCalled();
   });
 
   it('a server that is too old asks to update it, and leaves the phone as it was', async () => {

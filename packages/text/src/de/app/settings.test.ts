@@ -7,6 +7,7 @@ it('names the groups and rows', () => {
     group: {
       you: 'Über dich',
       watchAndHealth: 'Watch und Health',
+      watch: 'Uhr',
       appearance: 'Darstellung',
       about: 'Info',
     },

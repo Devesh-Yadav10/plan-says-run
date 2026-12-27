@@ -95,7 +95,8 @@ up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 - Long names wrap; they are never cut off. A number stays on one line with its unit where it fits.
 
 **Text size.** The sizes above are those at the normal text size. Text follows the size set on the
-iPhone or in the browser, also while the app is open. Android's own setting is not checked yet:
+iPhone, on Android or in the browser, also while the app is open. Android's largest is twice the
+normal size:
 
 | Text | Grows to |
 | --- | --- |
@@ -141,7 +142,7 @@ iPhone or in the browser, also while the app is open. Android's own setting is n
   and then fades, 150 ms. Without view transitions a page changes at once.
 - A tap on another tab lands while a fade still runs.
 - **Haptics:** a light tap on another tab, another segment and Apply in a change preview. Only in the
-  iOS app.
+  phone apps.
 
 ### Status bar
 
@@ -149,6 +150,9 @@ iPhone or in the browser, also while the app is open. Android's own setting is n
   dark in both themes, and light while a sheet is open over it.
 - A strip in the same colour stays under the clock, so the hero's text scrolls behind it.
 - Everywhere else, and once the hero has scrolled away, the status bar follows the theme.
+- The page runs under both bars of the phone, on Android also under its three buttons. What must stay
+  in reach, such as the tab bar and the buttons of a sheet, stands clear of them, and on Android above
+  the keyboard.
 
 ### Logo and loading
 
@@ -396,8 +400,12 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
 - On iPhone a swipe from the left edge does what the back button does, with the page behind it
   showing underneath. It is off on the tabs (Today, Plan, Activity), on a page opened with nothing
   behind it, in setup after a jump back from the preview, and while a sheet is open. A swipe from
-  the right edge (forward) or from the middle of the page does nothing. Android and browsers keep
-  their own Back.
+  the right edge (forward) or from the middle of the page does nothing. Browsers keep their
+  own Back.
+- Android's Back, the button and the gesture, closes the open sheet first, then does what the back
+  button on the page does. On a page without one it leaves the app, which stays as it was. It does
+  nothing while a restore, a delete or the saving of a file runs, but while the page is busy for a
+  second, or still starting, the app goes to the background, where the work goes on.
 - Finishing or closing setup leaves no setup steps behind the page it goes to. Closing goes back to the
   page that opened setup, such as Your plans, or Plan with the week picked, at the same scroll position.
   When setup was the first page, the page it goes to takes the place of its first step.

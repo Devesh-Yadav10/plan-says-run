@@ -154,6 +154,12 @@ describe('classes and tokens', () => {
     expect([...names].filter((name) => !isUsed(name))).toEqual([]);
   });
 
+  it('only the tokens know the safe area of the web view, as Android sets its own', () => {
+    const others = styles.replace(css.replace(/\/\*[\s\S]*?\*\//g, ''), '');
+    expect(others.length).toBeLessThan(styles.length);
+    expect(others).not.toContain('safe-area-inset');
+  });
+
   it('every token the styles use has a value', () => {
     const names = new Set([...styles.matchAll(/var\((--[\w-]+)/g)].map(([, name = '']) => name));
     // Set in the styles, or by the code on an element

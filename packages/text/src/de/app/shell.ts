@@ -23,4 +23,7 @@ export const SHELL: Text['shell'] = {
     failed: 'Plan Says Run konnte nicht starten.',
     tryAgain: 'Erneut versuchen',
   },
+
+  oldWebView:
+    'Aktualisiere Chrome und Android System WebView im Play Store und öffne Plan Says Run dann wieder.',
 };

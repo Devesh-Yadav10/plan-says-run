@@ -1,5 +1,5 @@
-import { Capacitor } from '@capacitor/core';
 import { followSwipeBack } from './navigation';
+import { phone } from './phone';
 
 declare global {
   interface Window {
@@ -11,7 +11,7 @@ declare global {
 // The iOS app turns its swipe from the left edge on and off by what this sends. Returns a function
 // that ends it
 export function sendSwipeBack(): () => void {
-  if (Capacitor.getPlatform() !== 'ios') return () => undefined;
+  if (!phone().swipeBack) return () => undefined;
   const handler = window.webkit?.messageHandlers?.swipeBack;
   // Without it the swipe stays off, which is no reason to stop the app
   if (!handler) {

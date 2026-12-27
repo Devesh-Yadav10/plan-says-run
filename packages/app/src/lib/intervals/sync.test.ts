@@ -320,6 +320,8 @@ describe('updating intervals.icu', () => {
     const s = setUp();
     s.state.held = undefined;
     expect(await s.sync.update()).toEqual({ kind: 'ended' });
+    expect(s.calls).toEqual([]);
+    expect(s.sync.connection()).toBeDefined();
   });
 
   it('writes nothing more once disconnected, and then removes', async () => {

@@ -3,8 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <!-- Inline classic script so the theme applies before first paint; key mirrors THEME_KEY in src/lib/theme.ts. On iOS storage is files, so native drives the scheme. -->
+    <!-- Inline classic script so the theme and text size apply before first paint; key mirrors THEME_KEY in src/lib/theme.ts. On iOS storage is files, so native drives the scheme. -->
     <script>
+      // The Android app's text size, for the loading screen too. src/lib/textSize.ts follows its changes
+      var phone = window.plansaysPhone;
+      if (phone && phone.fontScale) {
+        document.documentElement.style.fontSize = 16 * phone.fontScale + 'px';
+      }
       try {
         // The second is from before the app moved its data to new names (src/lib/oldNames.ts)
         var t = localStorage.getItem('plansays.theme') || localStorage.getItem('openrun.theme');

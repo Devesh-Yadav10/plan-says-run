@@ -69,6 +69,7 @@ export const GERMAN: ReviewWords = {
     demo: 'Demo im Browser',
     calendar: 'Kalender auf dem iPhone',
     garmin: 'Garmin, COROS und Suunto',
+    android: 'Android-App',
   },
   unsure: [
     // Paces, sessions and races

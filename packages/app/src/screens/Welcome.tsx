@@ -16,6 +16,7 @@ import { Panel } from '../components/ui/Panel';
 import { useExport } from '../lib/export/useExport';
 import { onFirstClick } from '../lib/navigation';
 import { OWN_WORDS } from '../lib/ownWords';
+import { backupTypes } from '../lib/restore/backupTypes';
 import { useRestore } from '../lib/restore/useRestore';
 import { writeStorage } from '../lib/storage';
 import type { Summary, SyncState } from '../lib/sync/types';
@@ -228,7 +229,7 @@ export const Welcome: FC<Props> = ({
         <input
           ref={file}
           type="file"
-          accept="application/json,.json"
+          accept={backupTypes()}
           aria-label={where.pickFile}
           hidden
           onChange={(e) => {

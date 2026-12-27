@@ -27,6 +27,8 @@ export function settingsText({ details }: PlanText) {
     group: {
       you: 'You',
       watchAndHealth: 'Watch and Health',
+      // The watches of other makers, on a phone without an Apple Watch
+      watch: 'Watch',
       appearance: 'Appearance',
       about: 'About',
     },

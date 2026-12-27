@@ -24,4 +24,7 @@ export const SHELL: Text['shell'] = {
     failed: 'Nem sikerült elindítani a Plan Says Runt.',
     tryAgain: 'Újrapróbálás',
   },
+
+  oldWebView:
+    'Frissítsd a Chrome-ot és az Android System WebView-t a Play Áruházban, majd nyisd meg újra a Plan Says Runt.',
 };

@@ -19,7 +19,8 @@
     "icons": "node scripts/makeIcons.ts",
     "readme:image": "node scripts/makeReadmeImage.ts",
     "site:images": "node scripts/makeSiteImages.ts",
-    "ios:sync": "npm run build && node scripts/iosVersion.ts && cap sync ios"
+    "ios:sync": "npm run build && node scripts/iosVersion.ts && cap sync ios",
+    "android:sync": "npm run build && node scripts/androidVersion.ts && node scripts/oldWebViewPage.ts && cap sync android"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
@@ -40,6 +41,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/ios": "^9.2.0",

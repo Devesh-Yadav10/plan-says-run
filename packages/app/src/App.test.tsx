@@ -535,6 +535,52 @@ describe('App', () => {
       expect(await screen.findByText('Access ended')).toBeTruthy();
     });
 
+    it('without its keys, as after a restore, sends nothing, keeps the training and drops the server until the runner connects again', async () => {
+      native.platform = 'android';
+      serverConnect.getKey.mockResolvedValue({});
+      serverConnect.deleteKey.mockResolvedValue(undefined);
+      const fetched = vi.fn();
+      vi.stubGlobal('fetch', fetched);
+      storeFixture('benchmark');
+      const { doc } = loadTrainingDocument(readWriteStorage, '2026-12-11');
+      const operation = makeOperation(
+        { op: 'setUnit', args: { unit: 'mi' } },
+        { today: '2026-12-11', at: '2026-12-11T06:00:00.000Z' },
+        [],
+      );
+      // A change that never reached the server
+      localStorage.setItem(UNIT_KEY, 'mi');
+      const state: SyncState = {
+        connection: { address: 'https://run.example.com', account: 'anna', generation: 'gen-1' },
+        confirmed: { version: 3, doc },
+        queue: [{ id: 'q1', base: 3, operation }],
+      };
+      localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+      localStorage.setItem('plansays.intervals', JSON.stringify({ name: 'Anna', settings: true }));
+      const { [SYNC_KEY]: connection, ...training } = { ...localStorage } as Record<string, string>;
+      expect(connection).toBeDefined();
+      window.location.hash = '#/settings/server?date=2026-12-11';
+      const { unmount } = render(<App />);
+      expect(await screen.findByText('Disconnected')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy();
+      window.location.hash = '#/settings/garmin?date=2026-12-11';
+      expect(await screen.findByRole('button', { name: 'Connect again' })).toBeTruthy();
+      // The change that waited in the queue is still in the training
+      expect({ ...localStorage }).toMatchObject(training);
+      expect(localStorage.getItem(SYNC_KEY)).toBeNull();
+
+      // The second start knows no server any more, only intervals.icu still asks
+      unmount();
+      window.location.hash = '#/settings/server?date=2026-12-11';
+      render(<App />);
+      expect(await screen.findByRole('button', { name: /^Connect a server/ })).toBeTruthy();
+      expect(screen.queryByText('Disconnected')).toBeNull();
+      window.location.hash = '#/settings/garmin?date=2026-12-11';
+      expect(await screen.findByRole('button', { name: 'Connect again' })).toBeTruthy();
+      expect({ ...localStorage }).toMatchObject(training);
+      expect(fetched).not.toHaveBeenCalled();
+    });
+
     it('offers to connect Garmin, COROS and Suunto', async () => {
       storeFixture('benchmark');
       window.location.hash = '#/settings/garmin?date=2026-12-11';
@@ -542,18 +588,56 @@ describe('App', () => {
       expect(await screen.findByRole('button', { name: /Connect intervals\.icu/ })).toBeTruthy();
     });
 
-    it.each(['#/settings', '#/settings/calendar', '#/settings/garmin'])(
+    it.each(['#/settings', '#/settings/calendar'])(
       'has neither a row nor a page on Android: %s',
       async (hash) => {
         native.platform = 'android';
         storeFixture('benchmark');
         window.location.hash = `${hash}?date=2026-12-11`;
         render(<App />);
-        expect(await screen.findByText('Watch and Health')).toBeTruthy();
+        expect(await screen.findByRole('heading', { level: 2, name: 'Watch' })).toBeTruthy();
         expect(screen.queryByText('Calendar')).toBeNull();
-        expect(screen.queryByText('Garmin, COROS and Suunto')).toBeNull();
         expect(screen.queryByRole('switch', { name: 'Sessions in a calendar' })).toBeNull();
         await waitFor(() => expect(window.location.hash).toBe('#/settings?date=2026-12-11'));
+      },
+    );
+
+    it('has the watch services and the server on Android, and no Apple Watch or Health', async () => {
+      native.platform = 'android';
+      storeFixture('benchmark');
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      expect(await screen.findByRole('link', { name: /^Garmin, COROS and Suunto/ })).toBeTruthy();
+      expect(screen.getByRole('link', { name: /^Your server/ })).toBeTruthy();
+      expect(screen.queryByText('Watch and Health')).toBeNull();
+      expect(screen.queryByText('Workouts on your Watch')).toBeNull();
+      expect(screen.queryByText('Apple Health')).toBeNull();
+    });
+
+    it('offers to connect Garmin, COROS and Suunto on Android', async () => {
+      native.platform = 'android';
+      storeFixture('benchmark');
+      window.location.hash = '#/settings/garmin?date=2026-12-11';
+      render(<App />);
+      expect(await screen.findByRole('button', { name: /Connect intervals\.icu/ })).toBeTruthy();
+    });
+
+    it.each(['#/today', '#/activity', '#/zones', '#/settings'])(
+      'calls nothing of the Watch, Health or the calendar on Android: %s',
+      async (hash) => {
+        native.platform = 'android';
+        // As a delete or an older version can leave them
+        for (const key of [REMOVE_KEY, 'plansays.watch.off', 'plansays.watch.clearPending']) {
+          localStorage.setItem(key, '1');
+        }
+        storeFixture('benchmark');
+        window.location.hash = `${hash}?date=2026-12-11`;
+        render(<App />);
+        await screen.findAllByRole('heading');
+        await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+        for (const plugin of [watchPlugin, runImport, calendarPlugin]) {
+          for (const call of Object.values(plugin)) expect(call).not.toHaveBeenCalled();
+        }
       },
     );
 

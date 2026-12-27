@@ -8,7 +8,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { ComponentProps } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { RunImport, WatchScheduler } from '@plansays/capacitor-watch';
 import type { WatchStatus } from '@plansays/capacitor-watch';
 import {
@@ -77,6 +76,7 @@ import { useBackfill } from './lib/import/useBackfill';
 import { useHealthHistory } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
 import { goBack, leaveSetup, replaceHash } from './lib/navigation';
+import { phone } from './lib/phone';
 import type { Loaded } from './lib/planSource';
 import { newId } from './lib/planStore';
 import type { DismissArgs, Propose } from './lib/planStore';
@@ -265,10 +265,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A write that failed after a save reported success; stays until relaunch
   const [writeFailed, setWriteFailed] = useState(false);
   const [indoor, setIndoor] = useState<readonly string[]>(() => loadIndoor(readStorage));
-  // iPhone only, once per install. A restore from the welcome marks it done and restarts, so it
-  // stays until then
+  // On a phone that has it, once per install. A restore from the welcome marks it done and
+  // restarts, so it stays until then
   const [welcoming, setWelcoming] = useState(
-    () => Capacitor.getPlatform() === 'ios' && !unreadable && !isWelcomed(readStorage),
+    () => phone().welcome && !unreadable && !isWelcomed(readStorage),
   );
   // How the welcome starts; undefined while the Watch and Health permissions are read
   const [welcomeStart, setWelcomeStart] = useState<{
@@ -309,7 +309,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const localeRef = useRef(locale);
   localeRef.current = locale;
   const localeNow = useCallback(() => localeRef.current, []);
-  const native = Capacitor.isNativePlatform();
+  const { native, appleWatch, calendar: hasCalendar } = phone();
   const noPage =
     (loadedPlan === undefined && needsPlan(route)) || (unreadable && route.name === 'setup');
   // Read again when the chain changes, as a switch adds an entry
@@ -597,10 +597,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A plan picked in the developer view would take the place of one that could not be read
   const developer = !__DEMO__ && !unreadable && !planUnread;
   // Pages this device doesn't have; it shows Settings
-  const onIPhone = Capacitor.getPlatform() === 'ios';
   const noSettingsPage =
     (route.name === 'settingsServer' && !native) ||
-    (route.name === 'settingsCalendar' && !onIPhone) ||
+    (route.name === 'settingsCalendar' && !hasCalendar) ||
     (route.name === 'settingsGarmin' && !garmin.available) ||
     (route.name === 'settingsDeveloper' && !developer);
   useEffect(() => {
@@ -1221,6 +1220,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           <Settings
             date={date}
             native={native}
+            appleWatch={appleWatch}
             plan={plan}
             today={today}
             pendingIds={pendingIds}
@@ -1235,7 +1235,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               turnOn();
             }}
             onWatchOff={turnOff}
-            calendar={onIPhone ? calendar : undefined}
+            calendar={hasCalendar ? calendar : undefined}
             garmin={garmin.available ? garmin : undefined}
             health={{
               access: historyAccess,
@@ -1270,7 +1270,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             }
           />
         )}
-        {route.name === 'settingsCalendar' && onIPhone && (
+        {route.name === 'settingsCalendar' && hasCalendar && (
           <SettingsCalendar
             date={date}
             calendar={calendar}

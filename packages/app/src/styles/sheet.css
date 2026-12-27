@@ -24,7 +24,7 @@ html:has(.sheet-backdrop) {
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-top: var(--space-8);
-  padding: 0 20px max(var(--space-6), env(safe-area-inset-bottom));
+  padding: 0 20px max(var(--space-6), var(--safe-bottom));
   background: var(--panel);
   border-radius: 36px;
   --field: var(--inset);

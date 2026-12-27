@@ -15,6 +15,7 @@ const show = (overrides: Partial<Props> = {}) => {
   const props: Props = {
     date: '2026-12-15',
     native: true,
+    appleWatch: true,
     plan: fixturePlans.benchmark,
     today: '2026-12-15',
     pendingIds: [],

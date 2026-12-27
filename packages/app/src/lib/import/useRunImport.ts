@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { RunImport } from '@plansays/capacitor-watch';
 import type { NativeActivity } from '@plansays/capacitor-watch';
@@ -14,6 +13,7 @@ import type {
 import { localToday } from '../dates';
 import { goToHash } from '../navigation';
 import { ACTIVITIES_KEY } from '../activityStore';
+import { phone } from '../phone';
 import { PLAN_KEY, newId } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
@@ -122,7 +122,7 @@ export function useRunImport({
   active: boolean;
   settled: boolean;
 } {
-  const native = Capacitor.isNativePlatform();
+  const { health } = phone();
   const [treadmill, setTreadmill] = useState(() => loadImportState(readWriteStorage).treadmill);
   // The store renames the saved notes when a change gives a moved run another planned day; the list
   // shown follows in the same render
@@ -335,7 +335,7 @@ export function useRunImport({
     }
   }, [pass]);
 
-  const active = native && enabled;
+  const active = health && enabled;
 
   useEffect(() => {
     if (!active) return;
@@ -352,14 +352,14 @@ export function useRunImport({
   }, [active, run]);
 
   useEffect(() => {
-    if (!native) return;
+    if (!health) return;
     return listen(() =>
       RunImport.addListener('notificationTap', ({ route }) => {
         if (route.startsWith('#/')) goToHash(route);
         else console.error('Ignoring a notification whose route is not a page of the app');
       }),
     );
-  }, [native]);
+  }, [health]);
 
   const plan = chain?.current.plan;
   const planId = chain?.currentId;

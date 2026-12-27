@@ -7,6 +7,7 @@ function show(over: Partial<Parameters<typeof DeleteSheet>[0]> = {}) {
   render(
     <DeleteSheet
       native={true}
+      appleWatch={true}
       calendar={false}
       host={undefined}
       unreadable={false}
@@ -72,13 +73,18 @@ describe('DeleteSheet', () => {
   });
 
   it('names the browser, without the Watch and Apple Health', () => {
-    show({ native: false });
+    show({ native: false, appleWatch: false });
     expect(line('Deleted from this browser')).toBe(
       'Your plans, runs, fitness history and settings',
     );
     expect(screen.queryByText('Removed from your Watch')).toBeNull();
     expect(line('Not deleted')).toBe('Files you exported');
     screen.getByText("This can't be undone.");
+  });
+
+  it('names no Watch on a phone that has none', () => {
+    show({ appleWatch: false });
+    expect(screen.queryByText('Removed from your Watch')).toBeNull();
   });
 
   it('exports, deletes and cancels from its buttons, in that order', () => {

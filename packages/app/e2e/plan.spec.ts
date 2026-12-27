@@ -115,6 +115,28 @@ test.describe('the Plan tab', () => {
     });
   }
 
+  // As Chromium 124 does, the web view of an older Android phone. In a layer, which every
+  // style of the app wins from
+  test('the chart has its bars where a browser puts the content of a button at its start', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
+    await page.addInitScript(
+      (items) => {
+        for (const [key, value] of Object.entries(items))
+          localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+      },
+      storedPlan(longPlan('km')),
+    );
+    await page.goto('/#/plan');
+    await expectStill(page);
+    await page.addStyleTag({ content: '@layer browser { button { align-items: flex-start; } }' });
+    const bars = page.locator('button.chart-week > .chart-bar');
+    await expect(bars).toHaveCount(24);
+    const widths = await bars.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().width));
+    expect(Math.min(...widths)).toBeGreaterThan(5);
+  });
+
   test('a past plan has its back button at the first line of a long title, and every week', async ({
     page,
   }) => {

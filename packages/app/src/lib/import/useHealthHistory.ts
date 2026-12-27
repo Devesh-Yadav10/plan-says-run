@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { RunImport } from '@plansays/capacitor-watch';
 import type { RunImportStatus } from '@plansays/capacitor-watch';
+import { phone } from '../phone';
 
 export type HistoryAccess = 'unavailable' | 'notAsked' | 'asked';
 
@@ -18,9 +18,9 @@ export function useHealthHistory(): {
   askReadBack(): Promise<void>;
   refresh(): Promise<void>;
 } {
-  const native = Capacitor.isNativePlatform();
+  const { health } = phone();
   const [access, setAccess] = useState<HistoryAccess | undefined>(
-    native ? undefined : 'unavailable',
+    health ? undefined : 'unavailable',
   );
 
   const [readBackAsked, setReadBackAsked] = useState<boolean | undefined>();
@@ -43,14 +43,14 @@ export function useHealthHistory(): {
 
   // Read again on resume: the access may have been asked elsewhere, as by the watch sheet
   useEffect(() => {
-    if (!native) return;
+    if (!health) return;
     void refresh();
     const onVisible = () => {
       if (document.visibilityState === 'visible') void refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [native, refresh]);
+  }, [health, refresh]);
 
   // Asks only to read workouts, distance and heart rate, then turns reading runs on, also with
   // the watch loop off

@@ -125,6 +125,8 @@ it('says why a connect failed', () => {
       'Néhány mentett fájlt most nem lehet beolvasni. Nyisd meg újra a Plan Says Runt, és próbáld újra.',
     unknown: 'Nem sikerült csatlakozni. Próbáld újra.',
     offline: 'A szervered nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.',
+    offlineOrOld:
+      'A szervered nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra. Ha 1.2.0-nál régebbi verzió fut rajta, előbb frissítsd.',
     unauthorized: 'A szervered nem fogadta el a bejelentkezést. Csatlakozz újra.',
     invalid: 'A szervered olyan választ küldött, amelyet a Plan Says Run nem tud értelmezni.',
     updateApp: 'Frissítsd a Plan Says Runt, hogy csatlakozhass ehhez a szerverhez.',

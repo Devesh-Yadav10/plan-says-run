@@ -1,8 +1,8 @@
-import { Capacitor } from '@capacitor/core';
 import type { ReactNode } from 'react';
 import { mayHaveCalendar } from '../lib/calendar/sync';
 import { useSheetExport } from '../lib/export/useSheetExport';
 import type { Exporter } from '../lib/export/useSheetExport';
+import { phone } from '../lib/phone';
 import { readStorage } from '../lib/storage';
 import { useText } from '../lib/text';
 import type { useWipe } from '../lib/wipe/useWipe';
@@ -21,9 +21,11 @@ function DeletePreview({
   exporter: Exporter;
   host: string | undefined;
 }): ReactNode {
+  const { native, appleWatch } = phone();
   return (
     <DeleteSheet
-      native={Capacitor.isNativePlatform()}
+      native={native}
+      appleWatch={appleWatch}
       calendar={mayHaveCalendar(readStorage)}
       host={host}
       unreadable={!readStorage.loaded()}

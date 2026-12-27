@@ -3,6 +3,7 @@ import { OFFERED, textFor } from '@plansays/text';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LANGUAGE_KEY, languageOf, loadLanguage } from './language';
 import { readStorage } from './storage';
+import { watchTextSize } from './textSize';
 
 // index.html before the app has loaded
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -94,4 +95,26 @@ it.each([
   device(['en-IE']);
   window.plansaysPhone = phone;
   expect(slow()).toEqual(words);
+});
+
+it('has the text size of the Android app before the first paint, and leaves the others theirs', () => {
+  const root = document.documentElement;
+  // The first of the page, so nothing is drawn before it
+  const first = page.querySelector('script')?.textContent ?? '';
+  const run = () => new Function(first)();
+  window.plansaysPhone = { languages: ['en'], fontScale: 1.3 };
+  // Also when the storage throws
+  vi.stubGlobal('localStorage', undefined);
+  run();
+  expect(root.style.fontSize).toBe('20.8px');
+  // The app sets the same size once it runs, not a larger one
+  const stop = watchTextSize();
+  expect(root.style.fontSize).toBe('20.8px');
+  stop();
+  window.plansaysPhone = { languages: ['en'] };
+  run();
+  expect(root.style.fontSize).toBe('');
+  delete window.plansaysPhone;
+  run();
+  expect(root.style.fontSize).toBe('');
 });

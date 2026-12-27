@@ -70,13 +70,12 @@ a {
   max-width: 430px;
   min-height: 100vh;
   margin: 0 auto;
-  padding: calc(var(--space-6) + env(safe-area-inset-top)) 16px
-    calc(var(--space-6) + env(safe-area-inset-bottom));
+  padding: calc(var(--space-6) + var(--safe-top)) 16px calc(var(--space-6) + var(--safe-bottom));
 }
 
 /* Clears the floating tab bar: its height, its gap to the edge and a little air */
 .shell-tabs {
-  padding-bottom: calc(var(--tabbar-height) + var(--space-6) + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--tabbar-height) + var(--space-6) + var(--safe-bottom));
 }
 
 .body {

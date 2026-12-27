@@ -57,8 +57,10 @@
   --good: var(--effort-2);
   --warn: var(--effort-3);
   --tabbar-height: 62px;
-  /* Read by statusBar.ts */
+  /* What the bars of the phone cover. The Android app sets both itself (PageScript.kt); --safe-top is
+     also read by statusBar.ts */
   --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
 }
 
 :root[data-theme='light'] {

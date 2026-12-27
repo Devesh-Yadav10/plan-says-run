@@ -185,6 +185,7 @@ function ServerValue({ server }: { server: ServerSync }) {
 export type SettingsProps = {
   date: IsoDate;
   native: boolean;
+  appleWatch: boolean;
   plan: Plan | undefined;
   today: IsoDate;
   // The sessions of treadmill runs waiting for their speeds
@@ -198,7 +199,7 @@ export type SettingsProps = {
   onWatchOn(): void;
   onWatchOff(): void;
   calendar?: CalendarSwitch | undefined; // only on the iPhone
-  garmin?: GarminSync | undefined; // only on the iPhone, in a build that can connect
+  garmin?: GarminSync | undefined; // only in the phone app
   health: {
     access: HistoryAccess | undefined;
     readBackAsked: boolean | undefined;
@@ -218,6 +219,7 @@ export type SettingsProps = {
 export function Settings({
   date,
   native,
+  appleWatch,
   plan,
   today,
   pendingIds,
@@ -289,13 +291,15 @@ export function Settings({
         />
       </Group>
       {native && (
-        <Group label={words.group.watchAndHealth}>
-          <WatchSetting
-            watch={watch}
-            clearFailed={clearFailed}
-            onWatchOn={onWatchOn}
-            onWatchOff={onWatchOff}
-          />
+        <Group label={appleWatch ? words.group.watchAndHealth : words.group.watch}>
+          {appleWatch && (
+            <WatchSetting
+              watch={watch}
+              clearFailed={clearFailed}
+              onWatchOn={onWatchOn}
+              onWatchOff={onWatchOff}
+            />
+          )}
           {showHealth && (
             <Row
               title={healthWords.title}

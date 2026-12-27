@@ -365,15 +365,30 @@ function backIsHistory(parent: string, { only = false }: BackOptions = {}): bool
 
 // Goes to the page this one was opened from, or to parent with nothing before it. only: to parent,
 // whatever opened this page. The browser goes back later, and the old page stays a moment longer, so
-// a double click would go back twice
-export function goBack(parent: string, options: BackOptions = {}) {
-  if (goingBack || unwinding || isChangingPage()) return;
+// a double click would go back twice. Returns false when there is nowhere to go
+export function goBack(parent: string, options: BackOptions = {}): boolean {
+  if (goingBack || unwinding || isChangingPage()) return true;
   const replaces = !backIsHistory(parent, options);
-  if (replaces && parent === window.location.hash) return;
+  if (replaces && parent === window.location.hash) return false;
   goingBack = true;
   if (replaces) replaceHash(parent);
   else window.history.back();
+  return true;
 }
+
+// What the Back buttons on screen do, the latest last
+let backs: readonly (() => boolean)[] = [];
+
+// back: returns false when it did nothing. Until the returned function is called
+export function showBack(back: () => boolean): () => void {
+  backs = [...backs, back];
+  return () => {
+    backs = backs.filter((other) => other !== back);
+  };
+}
+
+// Does what the page's own Back does. Returns false on a page without one, or when it did nothing
+export const pressBack = (): boolean => backs.at(-1)?.() ?? false;
 
 // Leaves out the second click of a double one, which would land on the button of the next page
 export const onFirstClick =

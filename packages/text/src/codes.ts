@@ -91,6 +91,8 @@ export type ConnectProblem =
   | 'unreadableHere'
   | 'unknown'
   | 'offline'
+  // No answer at all, which an Android app also gets from a server too old to let it in
+  | 'offlineOrOld'
   | 'unauthorized'
   | 'invalid'
   | 'updateApp'

@@ -30,3 +30,9 @@ it('words a broken page of the web view, which has nothing to reset', () => {
     reload: 'Újratöltés',
   });
 });
+
+it('says what to do about a web view that is too old for the app', () => {
+  expect(shell.oldWebView).toBe(
+    'Frissítsd a Chrome-ot és az Android System WebView-t a Play Áruházban, majd nyisd meg újra a Plan Says Runt.',
+  );
+});

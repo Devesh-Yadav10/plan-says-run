@@ -8,6 +8,7 @@ export function settingsText({ details }: PlanText): Text['settings'] {
     group: {
       you: 'Rólad',
       watchAndHealth: 'Apple Watch és Egészség',
+      watch: 'Óra',
       appearance: 'Megjelenés',
       about: 'Névjegy',
     },
