@@ -1,6 +1,6 @@
 import type { IsoDate, PaceSuggestion, RunNameId } from '@plansays/engine';
 import type { Format } from '../../format.js';
-import { runNameInSentence } from '../runNames.js';
+import { runName, runNameInSentence } from '../runNames.js';
 import type { PlanText } from './plan.js';
 
 type Notification = { title: string; body: string };
@@ -16,6 +16,9 @@ const PACE_NOTIFICATIONS: Record<PaceSuggestion['direction'], Notification> = {
 const HEALTH_ACCESS = 'iOS Settings › Apps › Health › Data Access & Devices › Plan Says Run';
 
 const FILLS_IN = "Runs fill in as they're read; you can keep using Plan Says Run.";
+
+// For a run of another app that was matched with a planned one
+const UNLINK = 'If this was another run, you can unlink it.';
 
 // Apple Health: the access, past runs, and what the import of finished runs says
 export function healthText(f: Format, { session }: PlanText) {
@@ -67,9 +70,14 @@ export function healthText(f: Format, { session }: PlanText) {
         title: session.howDidItFeel,
         body: `Add the effort for your ${runNameInSentence(run)}.`,
       }),
-      treadmill: (run: RunNameId): Notification => ({
+      treadmill: (run: RunNameId, matched: boolean): Notification => ({
         title: 'Log your treadmill run',
-        body: `Add the speeds you ran for your ${runNameInSentence(run)}.`,
+        body: `Add the speeds you ran for your ${runNameInSentence(run)}.${matched ? ` ${UNLINK}` : ''}`,
+      }),
+      // A run of another app was logged as the planned run
+      matched: (run: RunNameId, asksEffort: boolean): Notification => ({
+        title: `${runName(run)}: marked as done`,
+        body: `${asksEffort ? `${session.howDidItFeel} ` : ''}${UNLINK}`,
       }),
       unlogged: {
         title: "Couldn't log your run",

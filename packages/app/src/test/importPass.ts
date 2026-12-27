@@ -85,7 +85,7 @@ export async function importPass(
     plan: chain.current.plan,
     ...(outcome.followerChanged && chain.next && { next: chain.next.plan }),
     moved: outcome.moved,
-    notices: noticesOf(before, after, outcome, today, textFor('en')),
+    notices: noticesOf(before, after, outcome, today, textFor('en'), input.runs),
     handledWorkoutIds: outcome.handledWorkoutIds,
     handledPlanIds: outcome.handledPlanIds,
     records: outcome.records,

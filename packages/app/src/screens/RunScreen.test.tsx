@@ -743,6 +743,24 @@ describe('RunScreen linking', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it.each(['w1', 'w2'])('unlinks the recording that waits for its speeds, from %s', (id) => {
+    const onUnlink = vi.fn();
+    const taken = new Set(['w1', 'w2']);
+    show(
+      { ...run, id },
+      {
+        plan: benchmark,
+        onUnlink,
+        pendingTreadmill: [pending('w1')],
+        takenRunIds: taken,
+        copies: taken,
+      },
+    );
+    expect(offer()).toBeNull();
+    fireEvent.click(within(openUnlink()).getByRole('button', { name: 'Unlink' }));
+    expect(onUnlink).toHaveBeenCalledExactlyOnceWith('w1');
+  });
+
   it('says the log stays when the run was attached to a log made by hand', () => {
     show(run, { plan: linkedTo({ runAttached: true }) });
     expect(

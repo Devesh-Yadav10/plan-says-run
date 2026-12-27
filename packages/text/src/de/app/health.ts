@@ -3,6 +3,7 @@ import type { PlanText } from '../../en/app/plan.js';
 import type { Format } from '../../format.js';
 import type { Text } from '../../text.js';
 import { inForm, runNoun } from '../grammar.js';
+import { runName } from '../runNames.js';
 
 const PACES = 'Neuer Pace-Vorschlag';
 
@@ -10,6 +11,9 @@ const PACES = 'Neuer Pace-Vorschlag';
 const HEALTH_ACCESS = 'iOS-Einstellungen › Apps › Health › Datenzugriff & Geräte › Plan Says Run';
 
 const FILLS_IN = 'Die Läufe erscheinen nach und nach. Du kannst Plan Says Run weiter benutzen.';
+
+// For a run of another app that was matched with a planned one
+const UNLINK = 'Wenn das ein anderer Lauf war, kannst du die Verknüpfung lösen.';
 
 const yourRun = (run: RunNameId): string => inForm(runNoun(run), 'your', 'accusative');
 
@@ -64,9 +68,13 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
         title: session.howDidItFeel,
         body: `Trage ein, wie anstrengend ${yourRunWas(run)}.`,
       }),
-      treadmill: (run) => ({
+      treadmill: (run, matched) => ({
         title: 'Laufband-Lauf eintragen',
-        body: `Trage die Geschwindigkeiten für ${yourRun(run)} ein.`,
+        body: `Trage die Geschwindigkeiten für ${yourRun(run)} ein.${matched ? ` ${UNLINK}` : ''}`,
+      }),
+      matched: (run, asksEffort) => ({
+        title: `${runName(run)}: als erledigt eingetragen`,
+        body: `${asksEffort ? `${session.howDidItFeel} ` : ''}${UNLINK}`,
       }),
       unlogged: {
         title: 'Dein Lauf ließ sich nicht eintragen',

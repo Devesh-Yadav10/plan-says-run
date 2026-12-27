@@ -162,12 +162,15 @@ starts_without_plan() {
 }
 
 # Written before each test, so the plan starts on the day the test runs. ServerConnectUITests skips
-# a missed run, so its plan started a week earlier.
+# a missed run, so its plan started a week earlier. RunScreenTests needs a planned run today.
 write_plan() {
-  local data days_back=0
+  local data days_back=0 days=baseDays
   data="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
-  case "$1" in ServerConnectUITests/*) days_back=7 ;; esac
-  node "$root/packages/app/scripts/simtestPlan.ts" "$data/Library/plansays" "$days_back"
+  case "$1" in
+    ServerConnectUITests/*) days_back=7 ;;
+    RunScreenTests/*) days=everyDay ;;
+  esac
+  node "$root/packages/app/scripts/simtestPlan.ts" "$data/Library/plansays" "$days_back" "$days"
 }
 
 check_file() {

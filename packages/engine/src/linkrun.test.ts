@@ -7,7 +7,14 @@ import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
-import { linkableRuns, linkableSessions, linkRun, needsSpeeds, unlinkLog } from './linkrun.js';
+import {
+  linkableRuns,
+  linkableSessions,
+  linkRun,
+  matchRuns,
+  needsSpeeds,
+  unlinkLog,
+} from './linkrun.js';
 import {
   countsForPaceCheck,
   logFor,
@@ -486,6 +493,86 @@ describe('linkableRuns', () => {
   it('offers runs for a done log without a run', () => {
     const logged = logSession(plan, done(quality), today);
     expect(ids(linkableRuns(logged, quality, [same], new Set()))).toEqual(['same']);
+  });
+});
+
+describe('matchRuns', () => {
+  const length = quality.estimatedDistanceM as number;
+  const run = (id: string, distanceM: number, over: Partial<RunSummary> = {}) =>
+    summary(quality.date, { id, distanceM, ...over });
+  const matched = (
+    list: readonly RunSummary[],
+    { of = plan, waiting = [], until }: { of?: Plan; waiting?: string[]; until?: IsoDate } = {},
+  ) => Object.fromEntries(matchRuns(of, list, waiting, until));
+  const toQuality = { R1: quality.id };
+
+  it('takes a run of at least half the planned distance, however long', () => {
+    expect(matched([run('R1', length / 2)])).toEqual(toQuality);
+    expect(matched([run('R1', length / 2 - 1, { movingS: 9000 })])).toEqual({});
+    expect(matched([run('R1', length * 2)])).toEqual(toQuality);
+    expect(matched([run('R1', length * 5)])).toEqual(toQuality);
+  });
+
+  it('goes by time when the session has no distance', () => {
+    const timed = { ...quality };
+    delete (timed as { estimatedDistanceM?: number }).estimatedDistanceM;
+    const of: Plan = {
+      ...plan,
+      weeks: plan.weeks.map((w) => ({
+        ...w,
+        sessions: w.sessions.map((s) => (s.id === quality.id ? timed : s)),
+      })),
+    };
+    const half = quality.estimatedDurationS / 2;
+    expect(matched([run('R1', 0, { movingS: half })], { of })).toEqual(toQuality);
+    expect(matched([run('R1', 99_000, { movingS: half - 1 })], { of })).toEqual({});
+  });
+
+  it('takes a session of the same day only', () => {
+    expect(matched([run('R1', length, { date: freeDay(quality) })])).toEqual({});
+  });
+
+  it('takes no race or tune-up', () => {
+    const saturday = addDays(mondayOf(start), 4 * 7 + 5);
+    const tuneUp = { date: saturday, distanceM: 5000, name: 'Park 5K' };
+    const of = addTuneUp(plan, tuneUp, start).proposed;
+    const special = of.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind === 'race' || s.kind === 'tuneUp');
+    expect(special).toHaveLength(2);
+    const list = special.map((s) => summary(s.date, { id: s.id, distanceM: 10_000 }));
+    expect(matched(list, { of })).toEqual({});
+  });
+
+  it('takes no session that is skipped, done, waiting or after the end of the plan', () => {
+    const list = [run('R1', length)];
+    for (const entry of [skipped(quality), done(quality), done(quality, { runId: 'R9' })])
+      expect(matched(list, { of: logSession(plan, entry, today) })).toEqual({});
+    expect(matched(list, { waiting: [quality.id] })).toEqual({});
+    expect(matched(list, { until: addDays(quality.date, -1) })).toEqual({});
+    expect(matched(list, { until: quality.date })).toEqual(toQuality);
+  });
+
+  it('takes the run closest in length, whatever the order', () => {
+    const [jog, workout] = [run('A', length * 0.6), run('B', length * 1.1)];
+    expect(matched([jog, workout])).toEqual({ B: quality.id });
+    expect(matched([workout, jog])).toEqual({ B: quality.id });
+  });
+
+  it('gives a session one run, the first by id when two are equally close', () => {
+    expect(matched([run('B', length), run('A', length)])).toEqual({ A: quality.id });
+  });
+
+  it('takes time in proportion to the runs, not to the runs and the plan', () => {
+    const list = Array.from({ length: 20_000 }, (_, i) => run(`R${i}`, length + i));
+    const started = performance.now();
+    expect(matched(list)).toEqual({ R0: quality.id });
+    expect(performance.now() - started).toBeLessThan(2000);
+  }, 60_000);
+
+  it('matches the runs of several days', () => {
+    const list = [run('R1', length), summary(other.date, { id: 'R2', distanceM: 40_000 })];
+    expect(matched(list)).toEqual({ R1: quality.id, R2: other.id });
   });
 });
 

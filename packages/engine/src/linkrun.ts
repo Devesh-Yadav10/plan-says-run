@@ -62,6 +62,47 @@ export function linkableRuns(
     .sort(nearestFirst(session.date));
 }
 
+export type MatchRun = Pick<RunSummary, 'id' | 'date' | 'distanceM' | 'movingS'>;
+
+// How much of the session the run covers: 1 is as long as planned
+const coverage = (session: RunSession, run: MatchRun): number =>
+  session.estimatedDistanceM === undefined
+    ? run.movingS / session.estimatedDurationS
+    : run.distanceM / session.estimatedDistanceM;
+
+// The open session of its day each run most likely was, by run id: of the runs that cover at least
+// half of it, the closest in length. waiting, until: as in linkableSessions
+export function matchRuns(
+  plan: Plan,
+  runs: readonly MatchRun[],
+  waiting: readonly string[],
+  until?: IsoDate,
+): ReadonlyMap<string, string> {
+  const open = plan.weeks
+    .flatMap((w) => w.sessions)
+    .filter((s): s is RunSession => s.kind === 'run')
+    .filter((s) => until === undefined || s.date <= until)
+    .filter((s) => !waiting.includes(s.id) && !logFor(plan, s.id));
+  const pairs = runs
+    .flatMap((run) =>
+      open
+        .filter((s) => s.date === run.date)
+        .map((s) => ({ runId: run.id, sessionId: s.id, covered: coverage(s, run) })),
+    )
+    .filter((p) => p.covered >= 0.5)
+    .sort(
+      (a, b) => Math.abs(a.covered - 1) - Math.abs(b.covered - 1) || (a.runId < b.runId ? -1 : 1),
+    );
+  const matches = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const { runId, sessionId } of pairs) {
+    if (matches.has(runId) || taken.has(sessionId)) continue;
+    matches.set(runId, sessionId);
+    taken.add(sessionId);
+  }
+  return matches;
+}
+
 // For a session without a log: one logged by hand only gets the run attached
 export const needsSpeeds = (session: RunSession, run: Pick<RunSummary, 'location'>): boolean =>
   run.location === 'indoor' && countsForPaceCheck(session);

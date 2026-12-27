@@ -598,16 +598,16 @@ describe('App', () => {
     const record: RunRecord = {
       id: 'w1',
       source: { bundleId: 'com.apple.health.test' },
-      start: new Date(Date.parse(noonOn('2026-12-10')) - 1_800_000).toISOString(),
-      end: noonOn('2026-12-10'),
-      date: '2026-12-10',
+      start: new Date(Date.parse(noonOn('2026-12-06')) - 1_800_000).toISOString(),
+      end: noonOn('2026-12-06'),
+      date: '2026-12-06',
       location: 'outdoor',
       distanceM: 5000,
       movingS: 1800,
       elapsedS: 1800,
       track: [],
     };
-    // Started in the Workout app, so it has no plan
+    // Started in the Workout app, on a day without a planned run
     runImport.foundRuns.mockResolvedValue({
       runs: [
         {
@@ -3465,6 +3465,20 @@ describe('App run screen', () => {
     await openRun(record(true), plan);
     unlinkCruise();
     expect(JSON.parse(localStorage.getItem(IMPORT_KEY) ?? '{}').treadmill).toEqual([]);
+    expect(screen.getByRole('button', { name: LINK })).toBeTruthy();
+    act(() => goToHash(`#/workout/${CRUISE}?date=2026-11-26`));
+    expect(await screen.findByRole('button', { name: 'Log run' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add your treadmill speeds' })).toBeNull();
+  });
+
+  it('opens the session again when a run that waits for its treadmill speeds is unlinked', async () => {
+    const item = { planId: 'p1', plannedId: CRUISE, date: '2026-11-26', workoutId: 'w1' };
+    localStorage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill: [item] }));
+    const planned = { nameId: cruise().nameId, where: 'treadmill' as const, reps: [] };
+    await openRun({ ...record(true), planned });
+    unlinkCruise();
+    expect(JSON.parse(localStorage.getItem(IMPORT_KEY) ?? '{}').treadmill).toEqual([]);
+    expect(storedSummaries()?.[0]).not.toHaveProperty('planned');
     expect(screen.getByRole('button', { name: LINK })).toBeTruthy();
     act(() => goToHash(`#/workout/${CRUISE}?date=2026-11-26`));
     expect(await screen.findByRole('button', { name: 'Log run' })).toBeTruthy();

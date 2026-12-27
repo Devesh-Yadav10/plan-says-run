@@ -272,7 +272,8 @@ export function useRunImport({
     await flushStorage([PLAN_KEY, IMPORT_KEY]);
     const activities = await saveActivityPass();
     // A notification that cannot be posted must not hold back the acknowledgement
-    for (const notice of noticesOf(before, after, outcome, op.today, textRef.current)) {
+    const notices = noticesOf(before, after, outcome, op.today, textRef.current, input.runs);
+    for (const notice of notices) {
       await RunImport.notify(notice).catch((e: unknown) =>
         console.error('Could not post a run notification', e),
       );

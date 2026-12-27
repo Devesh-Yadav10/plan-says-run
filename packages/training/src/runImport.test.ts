@@ -129,6 +129,7 @@ describe('importRuns: Watch efforts', () => {
         ],
       }),
       today,
+      [],
       new Set(),
     );
     expect(outcome.state.treadmill).toEqual([
@@ -147,7 +148,7 @@ describe('importRuns: Watch efforts', () => {
     }));
     const efforts = Array.from({ length: 200_000 }, (_, i) => ({ workoutId: `w${i}`, effort: 3 }));
     const started = performance.now();
-    const { outcome } = importRuns(chain, input({ treadmill, efforts }), today, new Set());
+    const { outcome } = importRuns(chain, input({ treadmill, efforts }), today, [], new Set());
     expect(performance.now() - started).toBeLessThan(2000);
     expect(outcome.state.treadmill).toHaveLength(50_000);
     expect(outcome.state.treadmill.every((t) => t.effort === 3)).toBe(true);
@@ -192,6 +193,7 @@ describe('importRuns: a run done in a neighbouring week', () => {
         moveEntryId: 'm1',
       },
       date,
+      [],
       new Set(),
     );
   };

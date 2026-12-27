@@ -110,7 +110,15 @@ export {
 export { undoPlan } from './undo.js';
 export { isStepLabel, runsAhead, watchSchedule, watchWorkout } from './watch.js';
 export { importRun, logDay } from './runimport.js';
-export { linkableRuns, linkableSessions, linkRun, needsSpeeds, unlinkLog } from './linkrun.js';
+export {
+  linkableRuns,
+  linkableSessions,
+  linkRun,
+  matchRuns,
+  needsSpeeds,
+  unlinkLog,
+} from './linkrun.js';
+export type { MatchRun } from './linkrun.js';
 export {
   averagePaceS,
   checkRunRecord,

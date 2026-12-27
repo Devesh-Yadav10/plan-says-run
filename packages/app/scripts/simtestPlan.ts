@@ -5,13 +5,17 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { generatePlan } from '@plansays/engine';
-import type { PlanRequest } from '@plansays/engine';
+import type { PlanRequest, Weekday } from '@plansays/engine';
 
 // plansays.format as the app writes it; without it the data would look like a test version's
 export const STORED_FORMAT = '7';
 
+const BASE_DAYS: readonly Weekday[] = ['tue', 'thu', 'sat', 'sun'];
+// With these a plan has a run on the day it starts, whatever the weekday
+export const EVERY_DAY: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
 // The plan createBasePlan() in AppUITests makes, as the app saves it
-export function planDocument(startDate: string): string {
+export function planDocument(startDate: string, availableDays = BASE_DAYS): string {
   const request: PlanRequest = {
     kind: 'base',
     startDate,
@@ -19,7 +23,7 @@ export function planDocument(startDate: string): string {
     runner: {
       level: 3,
       runsPerWeek: 4,
-      availableDays: ['tue', 'thu', 'sat', 'sun'],
+      availableDays: [...availableDays],
       longRunDay: 'sun',
       injuryHistory: false,
     },
@@ -56,17 +60,18 @@ export function planStart(today: string, daysBack: number): string {
   return start.toISOString().slice(0, 10);
 }
 
-function main(folder: string | undefined, daysBack = '0'): void {
-  if (folder === undefined || !/^\d+$/.test(daysBack)) {
-    throw new Error('Usage: node simtestPlan.ts <folder> [daysBack]');
+function main(folder: string | undefined, daysBack = '0', days = 'baseDays'): void {
+  if (folder === undefined || !/^\d+$/.test(daysBack) || !['baseDays', 'everyDay'].includes(days)) {
+    throw new Error('Usage: node simtestPlan.ts <folder> [daysBack] [baseDays|everyDay]');
   }
   mkdirSync(folder, { recursive: true });
   const start = planStart(localDate(new Date()), Number(daysBack));
   writeFileSync(join(folder, 'plansays.format.json'), STORED_FORMAT);
-  writeFileSync(join(folder, 'plansays.plan.json'), planDocument(start));
+  const document = planDocument(start, days === 'everyDay' ? EVERY_DAY : BASE_DAYS);
+  writeFileSync(join(folder, 'plansays.plan.json'), document);
   writeFileSync(join(folder, 'plansays.unit.json'), 'km');
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv[2], process.argv[3]);
+  main(process.argv[2], process.argv[3], process.argv[4]);
 }

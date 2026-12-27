@@ -5,7 +5,9 @@ final class RunScreenTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    // Three runs in one import: without heart rate, indoor, and outdoor with everything
+    // Three runs in one import: without heart rate, indoor, and outdoor with everything.
+    // The script's plan starts today with an easy run of 6 km, which the indoor run marks as done;
+    // the other two are from before the plan
     func testRunScreensShowWhatHealthHas() {
         let app = importScenarios(["noHeartRate", "outdoorRun", "indoorRun"])
         let web = app.webViews
@@ -22,12 +24,29 @@ final class RunScreenTests: XCTestCase {
         XCTAssertEqual(climbs.count, 1, "Only the outdoor run has a climb")
         screenshot("import-activity")
 
-        openRun(app, "6.00 km")
+        openToday(app)
+        XCTAssertTrue(today(app, "done").waitForExistence(timeout: 10), "The indoor run did not mark today's run as done")
+        XCTAssertFalse(web.buttons["Log run"].exists, "A run that is done can't be logged again")
+        screenshot("today-done")
+        web.links["Activity"].tap()
+
+        // The row's name starts with the effort shape of its planned run
+        let easyRun = web.links.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Easy run", "6.00 km")).firstMatch
+        XCTAssertTrue(easyRun.waitForExistence(timeout: 10), "The indoor run does not have the name of its planned run")
+        easyRun.tap()
         XCTAssertTrue(web.staticTexts["Heart rate"].waitForExistence(timeout: 10), "The indoor run did not open")
         XCTAssertFalse(web.staticTexts["Splits"].exists, "An indoor run has no splits")
         XCTAssertFalse(web.staticTexts["Climb"].exists, "A run without climb data has no climb figure")
         screenshot("run-indoor")
+        unlinkFromEasyRun(app)
         backToActivity(app)
+        XCTAssertTrue(firstRunRow(app, containing: "6.00 km").waitForExistence(timeout: 10), "The unlinked run still has its planned name")
+
+        openToday(app)
+        XCTAssertTrue(today(app, "planned").waitForExistence(timeout: 10), "Today's run is not open again")
+        XCTAssertTrue(web.buttons["Log run"].exists, "Today's open run can't be logged")
+        screenshot("today-open-again")
+        web.links["Activity"].tap()
 
         openRun(app, "4.00 km")
         XCTAssertTrue(web.staticTexts["Splits"].waitForExistence(timeout: 10), "The run without heart rate did not open")
@@ -61,6 +80,30 @@ final class RunScreenTests: XCTestCase {
         XCTAssertTrue(zones.waitForExistence(timeout: 10), "The time in zones is missing")
         app.swipeUp()
         screenshot("run-outdoor-zones")
+    }
+
+    private func openToday(_ app: XCUIApplication) {
+        app.webViews.links["Today"].tap()
+    }
+
+    // Today in the week strip, with its easy run in this state. A pressed-or-not button is exposed as a switch
+    private func today(_ app: XCUIApplication, _ state: String) -> XCUIElement {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_IE")
+        format.dateFormat = "EEEE d MMMM"
+        return app.webViews.switches.matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND label ENDSWITH %@", "\(format.string(from: Date())), Easy run", ", \(state)")).firstMatch
+    }
+
+    private func unlinkFromEasyRun(_ app: XCUIApplication) {
+        let web = app.webViews
+        let unlink = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Unlink from Easy run")).firstMatch
+        XCTAssertTrue(unlink.waitForExistence(timeout: 10), "The indoor run is not linked to the easy run")
+        unlink.tap()
+        XCTAssertTrue(web.staticTexts["Unlink this run?"].waitForExistence(timeout: 10), "The unlink sheet did not open")
+        screenshot("unlink-sheet")
+        web.buttons["Unlink"].tap()
+        XCTAssertTrue(web.buttons["Link to a planned run"].waitForExistence(timeout: 10), "The run was not unlinked")
     }
 
     private func openRun(_ app: XCUIApplication, _ distance: String) {

@@ -160,9 +160,9 @@ type LinkedLog = SessionLog & { readonly runId: string };
 const linkedLogs = (plan: Plan | undefined): readonly LinkedLog[] =>
   plan?.log?.filter((l): l is LinkedLog => l.status === 'done' && l.runId !== undefined) ?? [];
 
-function linkedNameId(plan: Plan, log: SessionLog): RunNameId {
-  const session = findSession(plan, log.sessionId);
-  if (session?.kind !== 'run') throw new Error(`No run ${log.sessionId} for its log`);
+function runNameId(plan: Plan, sessionId: string): RunNameId {
+  const session = findSession(plan, sessionId);
+  if (session?.kind !== 'run') throw new Error(`No run ${sessionId} in the plan`);
   return session.nameId;
 }
 
@@ -266,9 +266,10 @@ function PlannedLink({
   linked,
   pendingTreadmill,
   takenRunIds,
+  copies,
   onLink,
   onUnlink,
-}: Omit<LinkProps, 'copies'> & {
+}: LinkProps & {
   run: RunSummary;
   plan: Plan;
   until?: IsoDate;
@@ -278,9 +279,22 @@ function PlannedLink({
     return (
       <UnlinkRun
         key={linked.sessionId}
-        planned={linkedNameId(plan, linked)}
+        planned={runNameId(plan, linked.sessionId)}
         attached={linked.runAttached === true}
         onUnlink={() => onUnlink(linked.runId)}
+      />
+    );
+  }
+  // The recording that waits for its treadmill speeds, this one or a copy
+  const waits = pendingTreadmill.find((t) => t.workoutId !== undefined && copies.has(t.workoutId));
+  if (waits?.workoutId !== undefined) {
+    const { workoutId, sessionId } = waits;
+    return (
+      <UnlinkRun
+        key={sessionId}
+        planned={runNameId(plan, sessionId)}
+        attached={false}
+        onUnlink={() => onUnlink(workoutId)}
       />
     );
   }
@@ -444,7 +458,9 @@ export function RunScreen({
         <Panel>
           <Row title={words.source} value={text.sourceName(run.source)} />
         </Panel>
-        {plan && !deleting && <PlannedLink {...link} run={run} plan={plan} linked={linked} />}
+        {plan && !deleting && (
+          <PlannedLink {...link} copies={copies} run={run} plan={plan} linked={linked} />
+        )}
         <DeleteRun linked={own !== undefined} onDelete={onDelete} />
       </div>
     </div>

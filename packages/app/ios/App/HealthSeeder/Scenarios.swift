@@ -40,7 +40,8 @@ private func spec(for scenario: Scenario) -> RunSpec? {
     case .outdoorRun:
         RunSpec(startedAgo: 86_400, meters: 5000, movingSeconds: 1650, pause: (900, 60), heartRate: 140...175, effort: 6, ascentM: 120, descentM: 118)
     case .indoorRun:
-        RunSpec(startedAgo: 7200, meters: 6000, movingSeconds: 2160, indoor: true, heartRate: 150...150)
+        // Just ended, so it is a run of today, also soon after midnight
+        RunSpec(startedAgo: 2400, meters: 6000, movingSeconds: 2160, indoor: true, heartRate: 150...150)
     case .noHeartRate:
         RunSpec(startedAgo: 172_800, meters: 4000, movingSeconds: 1440)
     case .oldRun:

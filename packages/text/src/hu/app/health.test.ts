@@ -57,10 +57,20 @@ it('words each notification', () => {
     title: 'Milyen volt?',
     body: 'Könnyű futás: add meg az intenzitást.',
   });
-  expect(notification.treadmill('long-fast-finish')).toEqual({
+  expect(notification.treadmill('long-fast-finish', false)).toEqual({
     title: 'Naplózd a futópados futásodat',
     body: 'Hosszú futás gyors befejezéssel: add meg, milyen sebességgel futottál.',
   });
+  expect(notification.treadmill('easy', true).body).toBe(
+    'Könnyű futás: add meg, milyen sebességgel futottál. Ha ez egy másik futás volt, megszüntetheted az összekapcsolást.',
+  );
+  expect(notification.matched('intervals-800', true)).toEqual({
+    title: '800 m-es intervallok: teljesítve',
+    body: 'Milyen volt? Ha ez egy másik futás volt, megszüntetheted az összekapcsolást.',
+  });
+  expect(notification.matched('intervals-800', false).body).toBe(
+    'Ha ez egy másik futás volt, megszüntetheted az összekapcsolást.',
+  );
   expect(notification.unlogged).toEqual({
     title: 'A futásodat nem sikerült naplózni',
     body: 'A Plan Says Run nem tudta beilleszteni a tervedbe. Naplózd kézzel.',

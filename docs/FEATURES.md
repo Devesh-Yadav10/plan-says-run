@@ -89,10 +89,12 @@ your runs on. Suunto is experimental.
 
 ## Runs and progress
 
-- **Runs from Apple Health (iPhone).** Runs from any app come in, and you can link one to a planned
-  run. If you want, it also reads every past run you have there.
+- **Runs from Apple Health (iPhone).** Runs from any app come in. A run on the day of a planned one
+  marks it as done when it covers at least half of it, and you can unlink it or link another run. If
+  you want, it also reads every past run you have there.
 - **Reminders after a run (iPhone).** A notification asks how a hard session felt, or which speeds you
-  ran on the treadmill, and tells you when new paces are suggested.
+  ran on the treadmill. It also tells you when a run from another app marked a hard session as done,
+  and when new paces are suggested.
 - **Log by hand.** Mark a planned run as done or skipped, with your effort, your rep paces or the
   reason you skipped it.
 - **Every run in detail (iPhone).** Splits, heart rate, time in each heart rate zone, climb, best

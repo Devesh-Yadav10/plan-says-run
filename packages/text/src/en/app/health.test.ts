@@ -56,10 +56,20 @@ it('words each notification', () => {
     title: 'How did it feel?',
     body: 'Add the effort for your easy run.',
   });
-  expect(notification.treadmill('easy')).toEqual({
+  expect(notification.treadmill('easy', false)).toEqual({
     title: 'Log your treadmill run',
     body: 'Add the speeds you ran for your easy run.',
   });
+  expect(notification.treadmill('easy', true).body).toBe(
+    'Add the speeds you ran for your easy run. If this was another run, you can unlink it.',
+  );
+  expect(notification.matched('intervals-800', true)).toEqual({
+    title: '800 m intervals: marked as done',
+    body: 'How did it feel? If this was another run, you can unlink it.',
+  });
+  expect(notification.matched('intervals-800', false).body).toBe(
+    'If this was another run, you can unlink it.',
+  );
   expect(notification.unlogged).toEqual({
     title: "Couldn't log your run",
     body: "Plan Says Run couldn't fit it into your plan. Log it by hand.",

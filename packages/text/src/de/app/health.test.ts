@@ -60,12 +60,22 @@ it('words each notification', () => {
   expect(notification.effort('reps-400').body).toBe(
     'Trage ein, wie anstrengend deine 400er-Wiederholungen waren.',
   );
-  expect(notification.treadmill('run-walk')).toEqual({
+  expect(notification.treadmill('run-walk', false)).toEqual({
     title: 'Laufband-Lauf eintragen',
     body: 'Trage die Geschwindigkeiten für dein Geh-Lauf-Training ein.',
   });
-  expect(notification.treadmill('easy').body).toBe(
+  expect(notification.treadmill('easy', false).body).toBe(
     'Trage die Geschwindigkeiten für deinen lockeren Lauf ein.',
+  );
+  expect(notification.treadmill('easy', true).body).toBe(
+    'Trage die Geschwindigkeiten für deinen lockeren Lauf ein. Wenn das ein anderer Lauf war, kannst du die Verknüpfung lösen.',
+  );
+  expect(notification.matched('reps-400', true)).toEqual({
+    title: '400er-Wiederholungen: als erledigt eingetragen',
+    body: 'Wie hat es sich angefühlt? Wenn das ein anderer Lauf war, kannst du die Verknüpfung lösen.',
+  });
+  expect(notification.matched('reps-400', false).body).toBe(
+    'Wenn das ein anderer Lauf war, kannst du die Verknüpfung lösen.',
   );
   expect(notification.unlogged).toEqual({
     title: 'Dein Lauf ließ sich nicht eintragen',

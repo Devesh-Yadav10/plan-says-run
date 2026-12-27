@@ -11,6 +11,9 @@ const HEALTH_ACCESS = 'iOS Beállítások › Appok › Egészség › Adatelér
 
 const FILLS_IN = 'A futások folyamatosan jelennek meg, közben használhatod a Plan Says Runt.';
 
+// For a run of another app that was matched with a planned one
+const UNLINK = 'Ha ez egy másik futás volt, megszüntetheted az összekapcsolást.';
+
 // Apple Health: the access, past runs, and what the import of finished runs says
 export function healthText(f: Format, { session }: PlanText): Text['health'] {
   return {
@@ -52,9 +55,13 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
         title: session.howDidItFeel,
         body: `${runName(run)}: add meg az intenzitást.`,
       }),
-      treadmill: (run) => ({
+      treadmill: (run, matched) => ({
         title: 'Naplózd a futópados futásodat',
-        body: `${runName(run)}: add meg, milyen sebességgel futottál.`,
+        body: `${runName(run)}: add meg, milyen sebességgel futottál.${matched ? ` ${UNLINK}` : ''}`,
+      }),
+      matched: (run, asksEffort) => ({
+        title: `${runName(run)}: teljesítve`,
+        body: `${asksEffort ? `${session.howDidItFeel} ` : ''}${UNLINK}`,
       }),
       unlogged: {
         title: 'A futásodat nem sikerült naplózni',

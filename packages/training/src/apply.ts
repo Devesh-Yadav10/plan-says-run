@@ -243,8 +243,14 @@ function imported(
   op: Extract<Operation, { op: 'importRuns' }>,
 ): { doc: TrainingDocument; outcome: ImportOutcome } {
   const chain = chainOf(doc);
-  const storedIds = new Set(doc.runs.map((r) => r.id));
-  const { current, next, outcome } = importRuns(chain, op.args, op.today, storedIds);
+  const linkedIds = linkedRunIds(doc);
+  const { current, next, outcome, replaced } = importRuns(
+    chain,
+    op.args,
+    op.today,
+    doc.runs,
+    linkedIds,
+  );
   let after = chain;
   let cause: FitnessCause | undefined;
   if (current !== chain.current.plan) {
@@ -252,7 +258,8 @@ function imported(
   }
   if (next !== undefined) after = withNext(after, next);
   const base = after === chain ? doc : written(doc, after, op.today, cause);
-  return { doc: { ...base, runs: withRuns(doc.runs, outcome.records) }, outcome };
+  const held = doc.runs.map((r) => (replaced.has(r.id) ? withoutPlanned(r) : r));
+  return { doc: { ...base, runs: withRuns(held, outcome.records) }, outcome };
 }
 
 function logged(
@@ -320,7 +327,13 @@ function unlinked(
   const { runId } = op.args;
   const chain = chainOf(doc);
   const { plan } = chain.current;
-  if (!plan.log?.some((l) => l.runId === runId)) {
+  const isLogged = plan.log?.some((l) => l.runId === runId) ?? false;
+  // A run that waits for its treadmill speeds has its planned name but no log yet
+  const waits =
+    op.waiting.length > 0 &&
+    !linkedRunIds(doc).has(runId) &&
+    doc.runs.some((r) => r.id === runId && r.planned !== undefined);
+  if (!isLogged && !waits) {
     throw new InvalidRequestError('runId', 'is not linked to a session of the plan', {
       code: 'run-not-linked',
     });

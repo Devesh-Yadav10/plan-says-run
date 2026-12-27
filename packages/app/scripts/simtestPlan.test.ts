@@ -1,8 +1,9 @@
+import { matchRuns } from '@plansays/engine';
 import type { Plan } from '@plansays/engine';
 import { addDays } from '../src/lib/dates';
 import { loadPlan } from '../src/lib/planStore';
 import { STORED_FORMAT as APP_FORMAT } from '../src/lib/storedFormat';
-import { STORED_FORMAT, planDocument, planStart } from './simtestPlan';
+import { EVERY_DAY, STORED_FORMAT, planDocument, planStart } from './simtestPlan';
 
 // Every weekday, Monday to Sunday: the suite can run on any of them
 const DAYS = [
@@ -33,6 +34,24 @@ it.each(DAYS)('the plan for the simulator tests loads as saved by the app, from 
 it('writes the format of the app beside the plan', () => {
   expect(STORED_FORMAT).toBe(String(APP_FORMAT));
 });
+
+// RunScreenTests imports these three runs of HealthSeeder; only the one of today has a planned run
+it.each(DAYS)(
+  'a plan with runs on every day, from %s, starts with an easy run that the indoor run marks as done',
+  (today) => {
+    const { plan } = JSON.parse(planDocument(today, EVERY_DAY)) as { plan: Plan };
+    const first = plan.weeks[0]?.sessions[0];
+    if (first?.kind !== 'run') throw new Error('The plan does not start with a run');
+    expect(first.date).toBe(today);
+    expect(['easy', 'easy-strides']).toContain(first.nameId);
+    const runs = [
+      { id: 'indoorRun', date: today, distanceM: 6000, movingS: 2160 },
+      { id: 'outdoorRun', date: addDays(today, -1), distanceM: 5000, movingS: 1650 },
+      { id: 'noHeartRate', date: addDays(today, -2), distanceM: 4000, movingS: 1440 },
+    ];
+    expect([...matchRuns(plan, runs, [])]).toEqual([['indoorRun', first.id]]);
+  },
+);
 
 // ServerConnectUITests goes back a week on Today and skips a missed run there
 it.each(DAYS)(

@@ -639,6 +639,61 @@ describe('importPass', () => {
     ]);
   });
 
+  it('says that a run from another app was marked as done, also when its effort is known', async () => {
+    const asked = {
+      id: `run-${first.id}`,
+      title: 'Cruise kilometres: marked as done',
+      body: 'How did it feel? If this was another run, you can unlink it.',
+      route: `#/workout/${encodeURIComponent(first.id)}?date=${first.date}`,
+    };
+    const over = { distanceM: first.estimatedDistanceM as number };
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), over);
+    expect((await t.pass()).notices).toEqual([asked]);
+
+    const rated = setup();
+    rated.findsUnplanned('w1', endOn(first.date), { ...over, effort: 7 });
+    expect((await rated.pass()).notices).toEqual([
+      { ...asked, body: 'If this was another run, you can unlink it.' },
+    ]);
+  });
+
+  it('asks for the speeds of a treadmill run from another app, and says it can be unlinked', async () => {
+    const t = setup();
+    const distanceM = first.estimatedDistanceM as number;
+    t.findsUnplanned('w1', endOn(first.date), { distanceM, indoor: true });
+    const { notices } = await t.pass();
+    expect(notices).toEqual([
+      {
+        id: `run-${first.id}`,
+        title: 'Log your treadmill run',
+        body: 'Add the speeds you ran for your cruise kilometres. If this was another run, you can unlink it.',
+        route: `#/workout/${encodeURIComponent(first.id)}?date=${first.date}`,
+      },
+    ]);
+  });
+
+  it('says so beside a pace suggestion the run brings', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    t.findsUnplanned('w2', endOn(second.date), {
+      distanceM: second.estimatedDistanceM as number,
+      steps: recorded(second, watchWorkout(second, 'outdoor', 'km'), 1),
+    });
+    const { notices } = await t.pass();
+    expect(notices.map((n) => [n.id, n.title])).toEqual([
+      [`run-${second.id}`, expect.stringContaining('marked as done')],
+      [`paces-${second.id}`, 'New pace suggestion'],
+    ]);
+  });
+
+  it('posts nothing for an easy run from another app', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(easy.date), { distanceM: 30_000 });
+    const result = await t.pass();
+    expect(logFor(result.plan, easy.id)).toMatchObject({ status: 'done', runId: 'w1' });
+    expect(result.notices).toEqual([]);
+  });
+
   it('posts nothing for an easy run', async () => {
     const t = setup();
     t.finds({ session: easy, workoutId: 'w1' });
@@ -730,10 +785,19 @@ describe('importPass', () => {
     expect(t.plugin.efforts).toHaveBeenLastCalledWith({ workoutIds: ['w1', 'w2'] });
   });
 
-  it('reads no efforts for runs started in the Workout app', async () => {
+  it('reads the efforts of runs from other apps, which can be a planned run', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), { distanceM: first.estimatedDistanceM as number });
+    t.ratings.set('w1', 7);
+    const result = await t.pass();
+    expect(t.plugin.efforts).toHaveBeenCalledWith({ workoutIds: ['w1'] });
+    expect(logFor(result.plan, first.id)).toMatchObject({ runId: 'w1', effort: 7 });
+  });
+
+  it('reads no efforts in a record-only pass', async () => {
     const t = setup();
     t.findsUnplanned('w1', endOn(first.date));
-    await t.pass();
+    await t.pass({ recordOnly: true });
     expect(t.plugin.efforts).not.toHaveBeenCalled();
   });
 
@@ -748,7 +812,7 @@ describe('importPass', () => {
     expect(logFor(result.plan, first.id)).toBeUndefined();
   });
 
-  it('a run without a plan id is acknowledged and logs nothing', async () => {
+  it('a run from another app that fits no planned run is acknowledged and logs nothing', async () => {
     const t = setup();
     t.findsUnplanned('w1', endOn(first.date));
     const result = await t.pass();
@@ -1193,9 +1257,11 @@ describe('importPass run records', () => {
     });
   });
 
-  it('makes a record without a snapshot for a run started in the Workout app, logs nothing and raises no notice', async () => {
+  it('makes a record without a snapshot for a run on a day without a planned run, logs nothing and raises no notice', async () => {
+    const date = addDays(first.date, 1);
+    expect(runs.some((s) => s.date === date)).toBe(false);
     const t = setup();
-    t.findsUnplanned('w1', endOn(first.date), measured);
+    t.findsUnplanned('w1', endOn(date), measured);
     const result = await t.pass();
     expect(result.plan).toBe(plan);
     expect(result.notices).toEqual([]);
@@ -1205,8 +1271,8 @@ describe('importPass run records', () => {
         id: 'w1',
         source: { bundleId: 'com.apple.health' },
         start: measured.start,
-        end: endOn(first.date),
-        date: first.date,
+        end: endOn(date),
+        date,
         location: 'outdoor',
         distanceM: 5000,
         movingS: 1500,
