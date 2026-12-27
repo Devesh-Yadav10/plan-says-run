@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@plansays/engine';
 import type { Theme } from '@plansays/capacitor-watch';
 import { LANGUAGE_NAMES } from '@plansays/text';
-import type { Text, WatchRefusal } from '@plansays/text';
+import type { Device, Text, WatchRefusal } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
 import { LanguageSheet } from '../components/LanguageSheet';
 import { statusRow } from '../components/ServerGroup';
@@ -185,6 +185,7 @@ function ServerValue({ server }: { server: ServerSync }) {
 export type SettingsProps = {
   date: IsoDate;
   native: boolean;
+  device: Device;
   appleWatch: boolean;
   plan: Plan | undefined;
   today: IsoDate;
@@ -219,6 +220,7 @@ export type SettingsProps = {
 export function Settings({
   date,
   native,
+  device,
   appleWatch,
   plan,
   today,
@@ -344,7 +346,7 @@ export function Settings({
           }
           value={
             language === 'device' ? (
-              words.language.sameAs[native ? 'iPhone' : 'browser']
+              words.language.sameAs[device]
             ) : (
               <span lang={language}>{LANGUAGE_NAMES[language]}</span>
             )
@@ -384,7 +386,7 @@ export function Settings({
       )}
       {languageOpen && (
         <LanguageSheet
-          native={native}
+          device={device}
           choice={language}
           onChange={onLanguage}
           onClose={() => setLanguageOpen(false)}

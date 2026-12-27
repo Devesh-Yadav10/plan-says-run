@@ -3,6 +3,7 @@ import type { FC } from 'react';
 import { unbroken } from '@plansays/text';
 import type { ConnectProblem } from '@plansays/text';
 import { minutesSince } from '../lib/dates';
+import { device } from '../lib/phone';
 import type { ConnectResult } from '../lib/sync/connect';
 import type { Summary, SyncState } from '../lib/sync/types';
 import { useText } from '../lib/text';
@@ -93,7 +94,7 @@ export const KeepWhichSheet: FC<{
           </li>
         ))}
       </ul>
-      <p className="sheet-note">{words.note}</p>
+      <p className="sheet-note">{words.note(device())}</p>
     </SheetForm>
   );
 };

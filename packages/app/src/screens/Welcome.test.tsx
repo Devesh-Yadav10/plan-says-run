@@ -309,7 +309,8 @@ describe('Welcome, where your training lives', () => {
     show();
     expect(pressBack()).toBe(false);
     await toServerPage();
-    act(() => expect(pressBack()).toBe(true));
+    // The button is registered in an effect, which can run after the page is found
+    await waitFor(() => act(() => expect(pressBack()).toBe(true)));
     await heading('How Plan Says Run works');
     expect(pressBack()).toBe(false);
   });

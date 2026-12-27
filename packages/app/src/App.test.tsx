@@ -11,11 +11,15 @@ import {
   summarize,
   watchSchedule,
 } from '@plansays/engine';
-import type { Plan, RunRecord, RunSession, RunSummary } from '@plansays/engine';
+import type { IsoDate, Plan, RunRecord, RunSession, RunSummary } from '@plansays/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import runFixture from './test/fixtures/run.json';
 import exampleExport from './lib/export/example-export.json';
+import { chainOf } from './lib/export/collect';
+import type { ExportTraining } from './lib/export/collect';
+import { readRestoreFile } from './lib/restore/read';
+import type { RestoreFile } from './lib/restore/read';
 import { ACTIVITIES_KEY } from './lib/activityStore';
 import { ARCHIVE_KEY, archivePlan, loadArchive } from './lib/archiveStore';
 import {
@@ -26,8 +30,9 @@ import {
   makeOperation,
   newChainState,
   rebuildNext,
+  SYNC_VERSION,
 } from '@plansays/training';
-import type { HistoryEntry, Operation } from '@plansays/training';
+import type { HistoryEntry, Operation, TrainingDocument } from '@plansays/training';
 import { addDays, findSession, raceSession } from './lib/dates';
 import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
@@ -46,6 +51,7 @@ import { readStorage, readWriteStorage, writeStorage } from './lib/storage';
 import { LanguageProvider } from './components/LanguageProvider';
 import { appConnectFlow } from './lib/sync/appSync';
 import type { ConnectFlow } from './lib/sync/appSync';
+import type { ServerConnectPlugin } from './lib/sync/serverConnect';
 import { documentKeys } from './lib/sync/documentKeys';
 import { SYNC_KEY } from './lib/sync/state';
 import type { SyncState } from './lib/sync/types';
@@ -147,6 +153,7 @@ const serverConnect = vi.hoisted(() => ({
   getKey: vi.fn(),
   setKey: vi.fn(),
   deleteKey: vi.fn(),
+  allowLocalNetwork: vi.fn(),
 }));
 vi.mock('./lib/sync/serverConnect', () => ({ ServerConnect: serverConnect }));
 const splash = vi.hoisted(() => ({ over: true }));
@@ -5580,9 +5587,11 @@ describe('App welcome', () => {
     expect(screen.queryByRole('heading', { name: HOW })).toBeNull();
   });
 
-  it('Android opens on Today', async () => {
-    onIPhone();
-    native.platform = 'android';
+  it('a browser on an Android phone opens on Today', async () => {
+    delete window.plansaysSkipWelcome;
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36',
+    );
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: HOW })).toBeNull();
@@ -5852,5 +5861,290 @@ describe('App welcome', () => {
     expect(screen.queryByRole('heading', { name: WHERE })).toBeNull();
     expect(screen.queryByRole('heading', { name: HOW })).toBeNull();
     expect(screen.getByRole('link', { name: 'Settings' })).toBeTruthy();
+  });
+
+  // A server that already has training
+  const ADDRESS = 'https://run.example.com';
+  const { snapshot } = readRestoreFile(
+    JSON.stringify(exampleExport),
+    '2026-12-11' as IsoDate,
+  ) as RestoreFile;
+  const serverDoc: TrainingDocument = {
+    chain: chainOf(snapshot.training as ExportTraining),
+    pastPlans: snapshot.pastPlans,
+    fitness: snapshot.fitness,
+    runs: [],
+    activities: [],
+    unit: 'km',
+    hr: snapshot.settings.heartRate,
+  };
+  const answers: Record<string, unknown> = {
+    '/health': { app: 'plansays', server: SYNC_VERSION },
+    '/api/token': { access_token: 'device-key' },
+    '/api/status': { account: 'runner', minimumClient: '0.0.0' },
+    '/api/document': { generation: 'gen-1', version: 1, document: serverDoc },
+  };
+
+  // On page 2, up to the address sent
+  const connectServer = () => {
+    fireEvent.click(screen.getByRole('radio', { name: /My Plan Says Run server/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const sheet = within(screen.getByRole('dialog'));
+    fireEvent.change(sheet.getByLabelText('Server address'), { target: { value: ADDRESS } });
+    fireEvent.click(sheet.getByRole('button', { name: 'Continue' }));
+  };
+  // The restart ends the hold
+  const relaunch = async () => {
+    await waitFor(() => expect(restart.restartApp).toHaveBeenCalledOnce());
+    await act(async () => {});
+    cleanup();
+    restoreHold.last?.release();
+    render(<App />);
+    await screen.findByRole('link', { name: 'Settings' });
+  };
+
+  describe('a server that already has training', () => {
+    // Page 2 up to the address sent, with the real connect flow and the real storage
+    const signsIn = async ({ url }: { url: string }) => {
+      const state = new URL(url).searchParams.get('state') ?? '';
+      return { url: `run.plansays.app://connected?code=c&state=${state}` };
+    };
+    const connectFromPage2 = async (signIn: ServerConnectPlugin['signIn'] = signsIn) => {
+      onIPhone({ watchAsked: true, healthAsked: true });
+      serverConnect.signIn.mockImplementation(signIn);
+      serverConnect.setKey.mockResolvedValue(undefined);
+      serverConnect.getKey.mockResolvedValue({ key: 'device-key' });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string) => {
+          const body = answers[new URL(input).pathname] ?? { operations: [], more: false };
+          return new Response(JSON.stringify(body), { status: 200 });
+        }),
+      );
+      render(<App />);
+      await heading(WHERE);
+      connectServer();
+    };
+
+    it('does not welcome again after the app restarts with its training', async () => {
+      await connectFromPage2();
+      await relaunch();
+      await waitFor(() => expect(runImport.status).toHaveBeenCalled());
+      await act(async () => {});
+      expect(screen.queryByRole('heading', { name: WHERE })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Settings' })).toBeTruthy();
+    });
+
+    it('leaves the welcome open when the sign-in is cancelled', async () => {
+      await connectFromPage2(() => Promise.reject({ code: 'cancelled' }));
+      await waitFor(() => expect(serverConnect.signIn).toHaveBeenCalled());
+      await act(async () => {});
+      expect(screen.getByRole('heading', { level: 1, name: WHERE })).toBeTruthy();
+      expect(localStorage.getItem(WELCOME_KEY)).toBeNull();
+    });
+
+    it("leaves the welcome open when the server's training cannot be saved", async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const setItem = localStorage.setItem.bind(localStorage);
+      vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+        if (key === PLAN_KEY) throw new DOMException('full', 'QuotaExceededError');
+        setItem(key, value);
+      });
+      await connectFromPage2();
+      await within(screen.getByRole('dialog')).findByRole('alert');
+      expect(screen.getByRole('heading', { level: 1, name: WHERE })).toBeTruthy();
+      expect(localStorage.getItem(WELCOME_KEY)).toBeNull();
+      expect(restart.restartApp).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('on Android', () => {
+    type Request = { path: string; body: unknown };
+
+    // intervals.icu and the server above, with the real sign-ins and the real storage
+    const onAndroid = () => {
+      native.on = true;
+      native.platform = 'android';
+      delete window.plansaysSkipWelcome;
+      appSettings.region.mockResolvedValue({ region: 'IE' });
+      const keys = new Map<string | undefined, string>();
+      serverConnect.getKey.mockImplementation(async ({ of }: { of?: string } = {}) => {
+        const key = keys.get(of);
+        return key === undefined ? {} : { key };
+      });
+      serverConnect.setKey.mockImplementation(async ({ of, key }: { of?: string; key: string }) => {
+        keys.set(of, key);
+      });
+      serverConnect.deleteKey.mockImplementation(async ({ of }: { of?: string } = {}) => {
+        keys.delete(of);
+      });
+      serverConnect.signIn.mockImplementation(async ({ url }: { url: string }) => {
+        const { host, searchParams } = new URL(url);
+        const back = host === 'intervals.icu' ? 'intervals' : 'connected';
+        return { url: `run.plansays.app://${back}?code=c&state=${searchParams.get('state')}` };
+      });
+      serverConnect.allowLocalNetwork.mockResolvedValue({ access: 'granted' });
+      const toIntervals: Request[] = [];
+      const intervals: Record<string, unknown> = {
+        '/api/oauth/token': {
+          access_token: 'token',
+          scope: 'CALENDAR:WRITE,SETTINGS:WRITE',
+          athlete: { id: 'i1', name: 'Anna' },
+        },
+        '/api/v1/athlete/0/events': [],
+        '/api/v1/athlete/0': {
+          icu_garmin_upload_workouts: true,
+          sportSettings: [{ types: ['Run'], threshold_pace: 3.5 }],
+        },
+        '/api/v1/athlete/0/connections': { garmin_training_connected: true },
+      };
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string, init?: RequestInit) => {
+          const { host, pathname } = new URL(input);
+          if (host !== 'intervals.icu') {
+            const body = answers[pathname] ?? { operations: [], more: false };
+            return new Response(JSON.stringify(body), { status: 200 });
+          }
+          const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : null;
+          toIntervals.push({ path: pathname, body });
+          return new Response(JSON.stringify(intervals[pathname] ?? {}), { status: 200 });
+        }),
+      );
+      return {
+        sentRuns: () =>
+          toIntervals.filter((r) => r.path.endsWith('/events/bulk')).flatMap((r) => r.body),
+      };
+    };
+    const connectWatch = async () => {
+      await heading(HOW);
+      fireEvent.click(screen.getByRole('button', { name: 'Connect your watch' }));
+      fireEvent.click(screen.getByRole('button', { name: /^2\. Connect intervals\.icu/ }));
+      await heading(WHERE);
+    };
+    const expectNothingOfTheIPhone = () => {
+      for (const plugin of [watchPlugin, runImport, calendarPlugin]) {
+        for (const call of Object.values(plugin)) expect(call).not.toHaveBeenCalled();
+      }
+    };
+
+    it('shows the welcome at once, and asks the phone for nothing to its end', async () => {
+      onAndroid();
+      render(<App />);
+      expect(screen.getByRole('heading', { level: 1, name: HOW })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+      await thisPhoneOnly();
+      expect(localStorage.getItem(WELCOME_KEY)).toBe('1');
+      expect(localStorage.getItem(OFF_KEY)).toBeNull();
+      await act(async () => {});
+      expectNothingOfTheIPhone();
+    });
+
+    it('shows once, and again after Delete my data', async () => {
+      onAndroid();
+      localStorage.setItem(WELCOME_KEY, '1');
+      render(<App />);
+      expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
+      cleanup();
+      // What the delete leaves for the launch after it
+      localStorage.clear();
+      render(<App wiped="done" />);
+      expect(await heading(HOW)).toBeTruthy();
+    });
+
+    it('connects a watch on page 1, which Back shows as connected', async () => {
+      onAndroid();
+      render(<App />);
+      await connectWatch();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await heading(HOW);
+      expect(screen.getByText('Connected')).toBeTruthy();
+      expectNothingOfTheIPhone();
+    });
+
+    it('stays in the sheet when the sign-in is cancelled', async () => {
+      onAndroid();
+      serverConnect.signIn.mockRejectedValue({ code: 'cancelled' });
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: 'Connect your watch' }));
+      const connect = { name: /^2\. Connect intervals\.icu/ };
+      fireEvent.click(screen.getByRole('button', connect));
+      expect(await screen.findByRole('button', { name: 'Connecting…' })).toBeTruthy();
+      expect(await screen.findByRole('button', connect)).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: HOW })).toBeTruthy();
+    });
+
+    it('keeps the watch when a server is chosen on page 2, and sends its runs after the restart', async () => {
+      const { sentRuns } = onAndroid();
+      render(<App />);
+      await connectWatch();
+      connectServer();
+      expect(sentRuns()).toEqual([]);
+      await relaunch();
+      await waitFor(() => expect(sentRuns()).not.toEqual([]));
+      expect(screen.queryByRole('heading', { name: WHERE })).toBeNull();
+    });
+
+    it('asks for the home network only when a server is connected', async () => {
+      const { sentRuns } = onAndroid();
+      const { allowLocalNetwork } = serverConnect;
+      render(<App />);
+      await connectWatch();
+      expect(serverConnect.signIn).toHaveBeenCalledOnce();
+      expect(allowLocalNetwork).not.toHaveBeenCalled();
+      connectServer();
+      await relaunch();
+      // The launch reaches both intervals.icu and the server
+      await waitFor(() => expect(sentRuns()).not.toEqual([]));
+      await waitFor(() =>
+        expect(fetch).toHaveBeenCalledWith(
+          expect.stringContaining(`${ADDRESS}/api/operations`),
+          expect.anything(),
+        ),
+      );
+      expect(allowLocalNetwork.mock.calls).toEqual([[{ url: ADDRESS }]]);
+    });
+
+    // Android then lets no request out
+    it('keeps the training and the server when the home network is taken away later', async () => {
+      onAndroid();
+      localStorage.setItem(WELCOME_KEY, '1');
+      storeFixture('benchmark');
+      serverConnect.getKey.mockResolvedValue({ key: 'device-key' });
+      const connection = { address: ADDRESS, account: 'runner', generation: 'gen-1' };
+      const { doc } = loadTrainingDocument(readWriteStorage, '2026-12-11');
+      const state: SyncState = { connection, confirmed: { version: 3, doc }, queue: [] };
+      localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+      const plan = storedChain();
+      const refused = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+      vi.stubGlobal('fetch', refused);
+      window.location.hash = '#/settings/server?date=2026-12-11';
+      render(<App />);
+      expect(await screen.findByText(/Can't reach the server\./)).toBeTruthy();
+      expect(refused).toHaveBeenCalled();
+      expect(screen.getByText('run.example.com')).toBeTruthy();
+      expect(storedChain()).toEqual(plan);
+      const kept = JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null') as SyncState;
+      expect(kept).toEqual(state);
+      expect(serverConnect.allowLocalNetwork).not.toHaveBeenCalled();
+    });
+
+    it('keeps the watch when a file is chosen on page 2, and sends its runs after the restart', async () => {
+      const { sentRuns } = onAndroid();
+      render(<App />);
+      await connectWatch();
+      fireEvent.click(screen.getByRole('radio', { name: /A file from before/ }));
+      const file = new File([JSON.stringify(exampleExport)], 'plansays.json');
+      fireEvent.change(screen.getByLabelText('Choose a file to restore'), {
+        target: { files: [file] },
+      });
+      const dialog = within(await screen.findByRole('dialog'));
+      fireEvent.click(await dialog.findByRole('button', { name: 'Restore' }));
+      expect(sentRuns()).toEqual([]);
+      await relaunch();
+      await waitFor(() => expect(sentRuns()).not.toEqual([]));
+      expect(screen.queryByRole('heading', { name: WHERE })).toBeNull();
+    });
   });
 });

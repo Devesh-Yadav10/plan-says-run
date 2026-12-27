@@ -10,6 +10,8 @@ const OFFLINE = 'A szervered nem érhető el. Ellenőrizd a kapcsolatot, és pr�
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress:
     'A címet https:// előtaggal írd be (http:// csak a localhost vagy a 127.0.0.1 címhez jó).',
+  noLocalNetwork:
+    'Az Android nem engedi, hogy a Plan Says Run elérje az otthoni hálózatod eszközeit. Add meg az appnak a „Közeli eszközök” engedélyt az Android beállításaiban, aztán csatlakozz újra.',
   noServer:
     'Ezen a címen nem válaszolt Plan Says Run-szerver. Ellenőrizd a címet, és próbáld újra.',
   noSignIn: 'A bejelentkezés nem fejeződött be. Próbáld újra.',
@@ -30,6 +32,7 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   notEmpty: 'A szervereden közben megváltoztak az edzésadatok. Próbáld újra.',
 };
 
+const WHEN_SYNCED = 'A Plan Says Run megnyitásakor és minden módosítás után szinkronizál.';
 const NEWER_SERVER = 'A szervereden újabb Plan Says Run fut.';
 
 // The runner's own server: connect, sync, disconnect, and the changes that need a choice
@@ -42,7 +45,10 @@ export function serverText(
   const notArrived = (n: number) => (n === 0 ? '' : ` ${n} módosítás nem jutott el a szerveredre.`);
 
   return {
-    note: 'A Plan Says Run megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
+    note: (device) =>
+      device === 'android'
+        ? `${WHEN_SYNCED} A téma, a nyelv, a szövegméret és az óráddal való kapcsolat ezen a telefonon marad.`
+        : `${WHEN_SYNCED} A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.`,
     signedInAs: (account) => `Bejelentkezve: ${account}`,
 
     // Settings shows a title beside the name of the row, so each is short
@@ -179,7 +185,10 @@ export function serverText(
         ].join(' · ');
       },
       working: 'Folyamatban…',
-      note: 'Amelyiket nem tartod meg, azt előbb exportfájlba mentjük a megosztási menün keresztül.',
+      note: (device) =>
+        device === 'android'
+          ? 'Amelyiket nem tartod meg, azt előbb exportfájlba mentjük. Te választod ki, hová.'
+          : 'Amelyiket nem tartod meg, azt előbb exportfájlba mentjük a megosztási menün keresztül.',
     },
 
     recheck: {

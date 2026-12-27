@@ -4,6 +4,7 @@ import { restartApp } from '../restart';
 import { logFailure, putTracksBack } from '../restore/run';
 import { holdStorage, storedKeys } from '../storage';
 import type { StorageHold } from '../storage';
+import { markWelcomed } from '../welcome';
 import { documentKeys, trainingKeys } from './documentKeys';
 import { SYNC_KEY, saveSyncState } from './state';
 import type { SyncState } from './types';
@@ -28,8 +29,12 @@ export async function replaceAll(
       await hold.tracks.write(id, JSON.stringify(track));
     }
     const set = documentKeys(doc);
+    const commit = { setItem: (key: string, value: string) => !!set.set(key, value) };
+    // The storage stays on hold until the restart, so a first connect from the welcome can't mark
+    // it seen afterwards
+    markWelcomed(commit);
     const sync = state();
-    if (sync !== undefined) saveSyncState({ setItem: (key, value) => !!set.set(key, value) }, sync);
+    if (sync !== undefined) saveSyncState(commit, sync);
     // The import state, indoor runs and setup draft are kept on purpose: inert against another
     // document
     const remove = trainingKeys(storedKeys()).filter((key) => !set.has(key));

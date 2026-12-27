@@ -1,4 +1,5 @@
 import { LANGUAGE_NAMES, OFFERED } from '@plansays/text';
+import type { Device } from '@plansays/text';
 import { languageOf } from '../lib/language';
 import type { LanguageChoice } from '../lib/language';
 import { useText } from '../lib/text';
@@ -8,19 +9,19 @@ import { Button } from './ui/Button';
 
 // The app changes behind the sheet with each tap, and so does the sheet
 export function LanguageSheet({
-  native,
+  device,
   choice,
   onChange,
   onClose,
 }: {
-  native: boolean;
+  device: Device;
   choice: LanguageChoice;
   onChange(choice: LanguageChoice): void;
   onClose(): void;
 }) {
   const { settings, shared } = useText();
   const { label, sameAs } = settings.language;
-  const device = languageOf('device');
+  const own = languageOf('device');
   return (
     <SheetForm
       title={label}
@@ -33,8 +34,8 @@ export function LanguageSheet({
     >
       <ChoiceGroup label={label} hideLabel>
         <ChoiceRow
-          label={sameAs[native ? 'iPhone' : 'browser']}
-          detail={<span lang={device}>{LANGUAGE_NAMES[device]}</span>}
+          label={sameAs[device]}
+          detail={<span lang={own}>{LANGUAGE_NAMES[own]}</span>}
           selected={choice === 'device'}
           onSelect={() => onChange('device')}
         />

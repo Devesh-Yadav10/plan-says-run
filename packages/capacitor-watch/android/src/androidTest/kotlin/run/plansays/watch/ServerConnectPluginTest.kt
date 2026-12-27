@@ -1,6 +1,7 @@
 package run.plansays.watch
 
 import android.content.Context
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.getcapacitor.JSObject
@@ -72,5 +73,29 @@ class ServerConnectPluginTest {
             assertEquals("invalidUrl", call.outcome())
             assertFalse(call.message!!.contains("secret"))
         }
+    }
+
+    @Test
+    fun saysWithoutAskingThatThePhoneItselfNeedsNoPermission() {
+        val call = call({ allowLocalNetwork(it) }, "url" to "https://127.0.0.1:8443")
+        assertEquals("resolved", call.outcome())
+        assertEquals("""{"access":"notNeeded"}""", call.answer.toString())
+    }
+
+    @Test
+    fun checksNoAddressThatItCannotUse() {
+        for (options in listOf(emptyArray(), arrayOf("url" to "javascript:secret"))) {
+            val call = call({ allowLocalNetwork(it) }, *options)
+            assertEquals("invalidUrl", call.outcome())
+            assertFalse(call.message!!.contains("secret"))
+        }
+    }
+
+    // With the way Android itself finds to the address
+    @Test
+    fun knowsAnAddressOfTheHomeNetworkFromAndroid17On() {
+        val expected = if (Build.VERSION.SDK_INT < 37) LocalNetwork.Access.NOT_NEEDED else null
+        assertEquals(expected, LocalNetwork().access("https://192.168.1.20", isAllowed = false))
+        assertEquals(LocalNetwork.Access.NOT_NEEDED, LocalNetwork().access("https://8.8.8.8", isAllowed = false))
     }
 }

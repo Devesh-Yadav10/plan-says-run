@@ -27,7 +27,8 @@ const RESTORE_PROBLEMS: Record<Exclude<RestoreProblem, 'unreadableHere'>, string
     'Ez a fájl a Plan Says Run egy korábbi tesztverziójából származik, ezért nem lehet visszaállítani.',
   newer: 'Ez a fájl egy újabb Plan Says Runból származik. Előbb frissítsd az appot.',
   failed: 'Nem sikerült visszaállítani. Semmi nem változott.',
-  tooBig: 'Ez a fájl túl nagy ennek a böngészőnek a tárhelyéhez. iPhone-on állítsd vissza.',
+  tooBig:
+    'Ez a fájl túl nagy ennek a böngészőnek a tárhelyéhez. A telefonos appban állítsd vissza.',
 };
 
 const aRaceResult = () => 'egy versenyeredmény';
@@ -111,6 +112,7 @@ export const removeText: Text['data']['remove'] = {
     'Néhány adatodat nem sikerült beolvasni, de még megvannak. Mielőtt törlöd őket, zárd be a Plan Says Runt, és nyisd meg újra.',
   from: {
     iPhone: 'Törlődnek erről az iPhone-ról',
+    android: 'Törlődnek erről a telefonról',
     browser: 'Törlődnek ebből a böngészőből',
   },
   what: 'A terveid, a futásaid, az edzettségi előzményeid és a beállításaid',
@@ -121,6 +123,7 @@ export const removeText: Text['data']['remove'] = {
   keptWhat: {
     iPhone:
       'Az Egészség appban lévő futások, az exportált fájljaid és az iPhone biztonsági mentései',
+    android: 'Az exportált fájljaid és az Android biztonsági mentései',
     browser: 'Az exportált fájljaid',
   },
   disconnects: (host) =>

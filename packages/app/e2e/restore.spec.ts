@@ -158,7 +158,7 @@ test.describe('restore', () => {
     await preview(page).getByRole('button', { name: 'Restore', exact: true }).click();
 
     await expect(page.getByRole('status')).toHaveText(
-      "This file is too big for this browser's storage. Restore it on an iPhone.",
+      "This file is too big for this browser's storage. Restore it in the phone app.",
     );
     await expect(preview(page)).toHaveCount(0);
     expect(await storedData(page)).toEqual(before);

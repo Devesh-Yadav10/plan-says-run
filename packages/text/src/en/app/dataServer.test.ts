@@ -92,6 +92,8 @@ it('says why a connect failed', () => {
   expect(server.connect.problem).toEqual({
     badAddress:
       'Enter the address starting with https:// (http:// only for localhost or 127.0.0.1).',
+    noLocalNetwork:
+      "Android doesn't let Plan Says Run reach devices on your home network. Allow Nearby devices for the app in Android's settings, then connect again.",
     noServer: 'No Plan Says Run server answered at this address. Check it and try again.',
     noSignIn: "The sign-in didn't finish. Try again.",
     keyNotSaved: "Plan Says Run couldn't save the sign-in on this phone. Try again.",
@@ -253,4 +255,23 @@ describe('the web view of a server', () => {
     });
     expect(web.action).toEqual({ reload: 'Reload', signIn: 'Sign in' });
   });
+});
+
+it('says what a connected server does', () => {
+  expect(server.note('iPhone')).toBe(
+    'Syncs when Plan Says Run opens and after each change. Theme, language, text size and Watch settings stay on this phone.',
+  );
+  expect(server.note('android')).toBe(
+    'Syncs when Plan Says Run opens and after each change. Theme, language, text size and the watch connection stay on this phone.',
+  );
+});
+
+it('says where the training that is not kept goes', () => {
+  const { note } = server.keepWhich;
+  expect(note('iPhone')).toBe(
+    "The one you don't keep is saved as an export file first, through the share sheet.",
+  );
+  expect(note('android')).toBe(
+    "The one you don't keep is saved as an export file first. You choose where.",
+  );
 });

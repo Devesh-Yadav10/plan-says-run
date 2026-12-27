@@ -29,7 +29,7 @@ const RESTORE_PROBLEMS: Record<Exclude<RestoreProblem, 'unreadableHere'>, string
   older: "This file is from an earlier test version of Plan Says Run and can't be restored.",
   newer: 'This file is from a newer Plan Says Run. Update the app first.',
   failed: "Couldn't restore. Nothing was changed.",
-  tooBig: "This file is too big for this browser's storage. Restore it on an iPhone.",
+  tooBig: "This file is too big for this browser's storage. Restore it in the phone app.",
 };
 
 export function restoreText(
@@ -128,6 +128,7 @@ export const removeText = {
     "Some of your data couldn't be read, but it is still here. Before you delete it, close Plan Says Run and open it again.",
   from: {
     iPhone: 'Deleted from this iPhone',
+    android: 'Deleted from this phone',
     browser: 'Deleted from this browser',
   } satisfies Record<Device, string>,
   what: 'Your plans, runs, fitness history and settings',
@@ -137,6 +138,7 @@ export const removeText = {
   kept: 'Not deleted',
   keptWhat: {
     iPhone: 'Runs in Apple Health, files you exported and iPhone backups',
+    android: 'Files you exported and Android backups',
     browser: 'Files you exported',
   } satisfies Record<Device, string>,
   disconnects: (host: string) => `This also disconnects from ${host}. The server keeps its copy.`,

@@ -23,7 +23,7 @@ it('names the groups and rows', () => {
     theme: { label: 'Design', option: { system: 'System', light: 'Hell', dark: 'Dunkel' } },
     language: {
       label: 'Sprache',
-      sameAs: { iPhone: 'Wie das Telefon', browser: 'Wie der Browser' },
+      sameAs: { iPhone: 'Wie das Telefon', android: 'Wie das Telefon', browser: 'Wie der Browser' },
     },
     source: { title: 'Quellcode und Lizenz', licence: 'MPL-2.0' },
   });

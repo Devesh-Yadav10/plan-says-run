@@ -13,7 +13,7 @@ it('words the unit and the theme for each choice', () => {
 it('names the language row and the choice that follows the device', () => {
   expect(settings.language).toEqual({
     label: 'Language',
-    sameAs: { iPhone: 'Same as phone', browser: 'Same as browser' },
+    sameAs: { iPhone: 'Same as phone', android: 'Same as phone', browser: 'Same as browser' },
   });
 });
 

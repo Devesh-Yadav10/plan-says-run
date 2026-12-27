@@ -21,7 +21,7 @@ describe('restore', () => {
       older: "This file is from an earlier test version of Plan Says Run and can't be restored.",
       newer: 'This file is from a newer Plan Says Run. Update the app first.',
       failed: "Couldn't restore. Nothing was changed.",
-      tooBig: "This file is too big for this browser's storage. Restore it on an iPhone.",
+      tooBig: "This file is too big for this browser's storage. Restore it in the phone app.",
       unreadableHere:
         "Some stored files can't be read right now. Reopen Plan Says Run and try again.",
     });
@@ -131,6 +131,7 @@ describe('delete', () => {
   it('says what goes and what stays', () => {
     expect(remove.from).toEqual({
       iPhone: 'Deleted from this iPhone',
+      android: 'Deleted from this phone',
       browser: 'Deleted from this browser',
     });
     expect(remove.what).toBe('Your plans, runs, fitness history and settings');
@@ -140,6 +141,7 @@ describe('delete', () => {
     expect(remove.kept).toBe('Not deleted');
     expect(remove.keptWhat).toEqual({
       iPhone: 'Runs in Apple Health, files you exported and iPhone backups',
+      android: 'Files you exported and Android backups',
       browser: 'Files you exported',
     });
     expect(remove.final).toBe("This can't be undone.");

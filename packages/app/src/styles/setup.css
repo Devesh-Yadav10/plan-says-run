@@ -1,7 +1,7 @@
 .setup {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - var(--space-6));
+  min-height: calc(100vh - var(--space-6) - var(--safe-top));
   margin-bottom: calc(-1 * (var(--space-12) + var(--space-8)));
 }
 
@@ -466,7 +466,7 @@ legend.setup-label {
   font-weight: 400;
 }
 
-/* Welcome: each part of Plan Says Run keeps its colour, on page 1 and in its Not now sheet */
+/* Welcome: each part of Plan Says Run keeps its colour, on page 1 and in the iPhone's Not now sheet */
 :is(.welcome-icon, .welcome-without) {
   &[data-part='plan'] {
     --part: var(--effort-2);
@@ -476,12 +476,13 @@ legend.setup-label {
     --part: var(--effort-3);
   }
 
-  &[data-part='health'] {
+  &:is([data-part='health'], [data-part='afterRun']) {
     --part: var(--effort-4);
   }
 }
 
-.welcome-icon {
+/* Over the grey of .row-icon, which comes later */
+.row-icon.welcome-icon {
   color: var(--on-fill);
   background: var(--part);
 }

@@ -25,7 +25,7 @@ export function settingsText({ details }: PlanText): Text['settings'] {
     theme: { label: 'Design', option: { system: 'System', light: 'Hell', dark: 'Dunkel' } },
     language: {
       label: 'Sprache',
-      sameAs: { iPhone: 'Wie das Telefon', browser: 'Wie der Browser' },
+      sameAs: { iPhone: 'Wie das Telefon', android: 'Wie das Telefon', browser: 'Wie der Browser' },
     },
     source: { title: 'Quellcode und Lizenz', licence: 'MPL-2.0' },
     footer: (version) => `Plan Says Run ${version} · Open Source · kein Tracking`,

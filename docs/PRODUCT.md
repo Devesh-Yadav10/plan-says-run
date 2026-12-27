@@ -130,16 +130,18 @@ both.
 
 Our own flow, informed by Runna's.
 
-On the first iPhone launch, two welcome pages come before Today. Page 1 explains the plan, the
-Apple Watch and Apple Health, and why Plan Says Run needs them; its Continue asks iOS for both (Settings
-can ask later too), and Not now confirms what is missed and asks nothing. Page 2 asks where the
-training lives: this phone, the runner's own server, or a file from before. The web and Android
-open on Today. The welcome shows once per install, and again from page 1 after Delete my data.
-Page 1 is left out only when the Watch was asked before (or there is no WorkoutKit) and Health
-read-back was asked and not reset since (or Health is unavailable).
+On the first launch on a phone, two welcome pages come before Today. On the iPhone, page 1 explains
+the plan, the Apple Watch and Apple Health, and why Plan Says Run needs them; its Continue asks iOS
+for both (Settings can ask later too), and Not now confirms what is missed and asks nothing. On
+Android, page 1 explains the plan, a Garmin, COROS or Suunto watch and marking a run as done, and
+offers to connect the watch through intervals.icu; it asks for no permission, and Not now goes
+straight on. Page 2 asks where the training lives: this phone, the runner's own server, or a file
+from before. The web opens on Today. The welcome shows once per install, and again from page 1 after
+Delete my data. On the iPhone, page 1 is left out only when the Watch was asked before (or there is
+no WorkoutKit) and Health read-back was asked and not reset since (or Health is unavailable).
 
-The app works without a plan. After the welcome on a first iPhone launch, or at once on the web and
-Android, it opens on Today, where "Start a plan" opens step 1; the Plan tab has the same action.
+The app works without a plan. After the welcome on a phone's first launch, or at once on the web, it
+opens on Today, where "Start a plan" opens step 1; the Plan tab has the same action.
 Activity (with its progress pages) and Settings work as with a plan. There is no plan on first
 launch, after Delete my data, or when a server's training has none; setup never opens by itself and
 always closes back to the app. Units come from the phone's region until chosen in Settings, which

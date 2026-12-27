@@ -58,6 +58,7 @@ it('speaks of no phone when a change made in a browser is undone', () => {
 
 it.each([
   ['iPhone', undefined, 'Deine Daten wurden von diesem iPhone gelöscht.'],
+  ['android', undefined, 'Deine Daten wurden von diesem Telefon gelöscht.'],
   ['browser', undefined, 'Deine Daten wurden aus diesem Browser gelöscht.'],
   [
     'iPhone',
@@ -110,6 +111,7 @@ it('says that the stored data is of another version', () => {
   expect(older.body('browser')).toBe(
     'Frühere Testversionen haben Pläne so gespeichert, dass diese Version sie nicht lesen kann. Lösche die Daten auf diesem Gerät und richte Plan Says Run neu ein.',
   );
+  expect(older.body('android')).toBe(older.body('browser'));
   expect(older.body('iPhone')).toBe(
     'Frühere Testversionen haben Pläne so gespeichert, dass diese Version sie nicht lesen kann. Lösche die Daten auf diesem Gerät und richte Plan Says Run neu ein. Deine Läufe lassen sich wieder aus Health einlesen.',
   );

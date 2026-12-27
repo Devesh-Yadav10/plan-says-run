@@ -19,7 +19,11 @@ const ZONES_FROM: Record<ResolvedZones['maxHrFrom'], string> = {
 const THEMES: Record<ThemeChoice, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 
 // The language that the device is set to
-const SAME_AS: Record<Device, string> = { iPhone: 'Same as phone', browser: 'Same as browser' };
+const SAME_AS: Record<Device, string> = {
+  iPhone: 'Same as phone',
+  android: 'Same as phone',
+  browser: 'Same as browser',
+};
 
 // Settings and the heart rate zones. The Watch and Health have their own files
 export function settingsText({ details }: PlanText) {
@@ -27,7 +31,7 @@ export function settingsText({ details }: PlanText) {
     group: {
       you: 'You',
       watchAndHealth: 'Watch and Health',
-      // The watches of other makers, on a phone without an Apple Watch
+      // The watches of other makers, on a phone that can't have an Apple Watch
       watch: 'Watch',
       appearance: 'Appearance',
       about: 'About',

@@ -760,11 +760,11 @@ Not built yet.
 
 ### Welcome
 
-Two pages on the first launch on iPhone, before Today (mockups O1, O2, O3, O8). The web and Android
-open on Today. After Delete my data they show again from page 1. Built like the setup pages, with
+Two pages on the first launch on a phone, before Today (mockups O1, O2, O3, O8 for iPhone). The web
+opens on Today. After Delete my data they show again from page 1. Built like the setup pages, with
 the progress line but no close button.
 
-- **Page 1, "How Plan Says Run works":** three rows with a coloured icon each: your plan, on your Apple
+- **Page 1 on iPhone, "How Plan Says Run works":** three rows with a coloured icon each: your plan, on your Apple
   Watch, back from Apple Health. Under them the privacy line, behind a lock icon: "Your runs stay on
   this phone, or on your own server. They only go anywhere else if you turn that on." The footer says
   what iOS asks next, above Continue and a quiet "Not now".
@@ -778,6 +778,12 @@ the progress line but no close button.
   - Left out only when the Watch was asked before (or none is paired, or there is no WorkoutKit) and
     Health read-back was asked and not reset since (or Health is unavailable). Delete my data resets the
     Health read-back, so page 1 shows again and its Continue turns it back on.
+- **Page 1 on Android,** with the same title, privacy line and layout. The rows: your plan, on your watch
+  (Garmin, COROS or Suunto), after a run. Nothing is asked of the phone.
+  - **Connect your watch** opens a sheet with the two steps of the Garmin, COROS and Suunto page. Once
+    connected, page 2 opens; a sign-in that was cancelled or failed stays in the sheet.
+  - **Not now** opens page 2 at once, as no permission is missed.
+  - Back on page 1 when connected, the watch row says so, and Continue takes the place of both buttons.
 - **Page 2, "Where should your training live?":** three choices, "This phone only" (chosen first),
   "My Plan Says Run server" (the connect sheet) and "A file from before" (the restore preview), then
   Continue. "You can change this later in Settings." A round back button returns to page 1 when
@@ -825,7 +831,8 @@ light for the top level, T3 to T5 for the pages).
     - While the plan is in the other unit, a row under Units reads "Your plan is still in km" with
       "Change", and opens the same sheet.
   - **Heart rate zones:** the max heart rate and where it comes from. Opens the zones page.
-- **Watch and Health,** on iPhone only:
+- **Watch and Health,** on iPhone. On Android the group is "Watch" and has only the Garmin, COROS and
+  Suunto row; the web has neither:
   - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
@@ -833,7 +840,7 @@ light for the top level, T3 to T5 for the pages).
     aren't reaching your watch". Opens the Garmin, COROS and Suunto page.
   - **Calendar:** "On" or "Off". When something is wrong, a short line under the title says what, such as
     "Isn't being updated". Opens the Calendar page.
-- **Your server,** on iPhone only, after "Watch and Health": one row in a panel of its own, with no
+- **Your server,** on a phone only, after the watch group: one row in a panel of its own, with no
   group label. Its value is the sync status in short: a green dot with "Up to date", an amber dot with
   the waiting or blocked wording, "Disconnected" (the key was removed on the server) or "Not
   connected", both with no dot. It opens the Your server page.
@@ -862,7 +869,7 @@ light for the top level, T3 to T5 for the pages).
 - When Screen Time or a managed iPhone blocks the calendars, the note says that, and not to allow the
   access, which the runner may not be able to do.
 
-**Garmin, COROS and Suunto page,** on iPhone only: the round back button and the title, then one panel
+**Garmin, COROS and Suunto page,** on a phone only: the round back button and the title, then one panel
 with a note under it. Back goes to Settings, or to Today when opened from its notice.
 - Not connected: two numbered rows. "1. Link your watch at intervals.icu" says what to tick there and opens
   its Connections page; "2. Connect intervals.icu" opens its sign-in. Either can come first. The note says
@@ -880,7 +887,7 @@ with a note under it. Back goes to Settings, or to Today when opened from its no
 - Opening the page looks at intervals.icu again. Coming back to the app does so too, but not within an hour
   of a look that found nothing wrong, as all runners share the requests the app may make.
 
-**Your server page** (T3 connected, T4 not connected), on iPhone only: the round back button and the
+**Your server page** (T3 connected, T4 not connected), on a phone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from
 here. Back goes to Settings.
 - Not connected: "Connect a server" ("Optional. Without one, your training is kept on this phone."), which
@@ -894,14 +901,16 @@ here. Back goes to Settings.
   "Update Plan Says Run", "Can't sync a change" (too large), "Can't sync", "Disconnected" (the key was
   removed on the server, Connect) and "Which training to keep?" (Choose).
 - **Which training to keep?** A sheet with "This phone's" and "The server's", each with its summary and
-  what it replaces. The one you don't keep is saved as an export file first. It opens after a
+  what it replaces. The one you don't keep is saved as an export file first,
+  through the share sheet on iPhone and where the runner chooses on Android. It opens after a
   sign-in when both sides have training, and while connected when the server's training was replaced
   on another device. Cancel leaves the phone disconnected.
 - **Disconnect from {host}?** Training stays on the phone, changes stay there from now on, the server
   keeps its copy. It counts changes that haven't reached the server.
 
 **Your data page** (T5): the round back button and the title, then Export everything (JSON) and
-Export runs (CSV) through the share sheet, Restore from a file with a preview, and Delete my data.
+Export runs (CSV), through the share sheet on iPhone and a dialog that asks where to save on Android,
+Restore from a file with a preview, and Delete my data.
 Their sheets open from here. Delete's sheet lists what is deleted and what isn't, and offers the export
 first. While one runs, the others are off. A note says what the files hold, and a message how it
 ended. Back goes to Settings. After a restore or a delete the page is replaced by Today, so Back
@@ -909,8 +918,9 @@ from Today lands on Settings.
 - **Connected to a server:** Restore is off ("Disconnect from your server to restore from a file."),
   as the server would undo it. Delete also disconnects, which the sheet says; the server keeps its copy.
 
-**Web build:** Calendar and Your server are left out, as they need the iPhone app; Your data is there. A
-link to `#/settings/calendar` or `#/settings/server` shows Settings.
+**Web build:** Calendar, which needs the iPhone app, and the watches and Your server, which need the app on a
+phone, are left out; Your data is there. A link to their pages shows Settings. **Android** leaves out
+Calendar, and with it all of the Apple Watch and Apple Health.
 
 **When the Watch is asked for:** once there is a plan, or without one once the Watch is turned on in
 Settings, a sheet explains it before iOS asks. When the Watch permission is refused, it asks only to

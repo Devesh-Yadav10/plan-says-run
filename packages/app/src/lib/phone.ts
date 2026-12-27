@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import type { Device } from '@plansays/text';
 
 // What this device can do. All false in a browser
 export type Phone = {
@@ -22,6 +23,18 @@ export function phone(): Phone {
     calendar: iPhone,
     watchServices: native,
     swipeBack: iPhone,
-    welcome: iPhone,
+    welcome: native,
   };
+}
+
+// What the texts call this device
+export function device(): Device {
+  switch (Capacitor.getPlatform()) {
+    case 'ios':
+      return 'iPhone';
+    case 'android':
+      return 'android';
+    default:
+      return 'browser';
+  }
 }

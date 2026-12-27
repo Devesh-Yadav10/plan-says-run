@@ -4,35 +4,43 @@ Plan Says Run is an open-source running coach without accounts, ads or tracking.
 receives none of your data: there is no Plan Says Run service that the app reports to. This page says
 what the app keeps, and where it goes when you connect something.
 
-Last changed on 26 December 2026.
+Last changed on 27 December 2026.
 
 ## On your device
 
 - **What it keeps.** Your plan and settings, your answers in setup (such as age, injuries and race
-  results), your logs, and the runs and activities you bring in, with their heart rate and route.
-- **Where.** On your iPhone, or in your browser if you use the app there. If you back up your iPhone,
-  the backup can include it.
-- **Apple Health (iPhone).** If you allow it, the app reads your workouts, with heart rate, route and
-  effort, and your date of birth to estimate your maximum heart rate. It writes nothing to Health, and
-  never uses this data for advertising.
+  results), your logs, and the runs and activities you bring in, with their heart rate. It keeps no map
+  or route.
+- **Where.** On your phone, or in your browser if you use the app there.
+- **Backups of an iPhone.** If you back up your iPhone, the backup can include it.
+- **Backups of an Android phone.** If you back up your Android phone, the backup can include what the app
+  keeps, but only when Android encrypts it so that nobody else can read it. That includes health data:
+  your answers in setup, your heart rate settings, your runs with their distance, times and effort, and
+  the average and highest heart rate of other activities. Only the detailed recording along each run,
+  its distance and heart rate from moment to moment, stays out. When you move straight from one phone to
+  another, that comes along too.
+- **Apple Health (iPhone).** If you allow it, the app reads your workouts, with distance, heart rate
+  and effort, and your date of birth to estimate your maximum heart rate. It writes nothing to Health,
+  and never uses this data for advertising.
 - **Apple Watch.** If you allow it, your planned workouts go to the Workout app on your Watch.
 - **Calendar (iPhone).** If you turn it on, your sessions go to a calendar of their own in your calendar
   account, such as iCloud. This includes the time and distance of finished runs.
 
 ## intervals.icu, Garmin, COROS and Suunto
 
-This connection is off until you connect it, and only the iPhone app has it.
+This connection is off until you connect it, and only the app on a phone has it.
 
 - **What is sent.** Your planned runs of the next 14 days: the date, the name, a short description and the
   steps with their paces. If intervals.icu has no threshold pace for your running, the app adds the one
-  from your plan. Your finished runs, heart rate and routes are not sent.
+  from your plan. Your finished runs and heart rate are not sent.
 - **What is read.** Your name and athlete number there, your calendar from today to a year ahead, your
   running threshold pace, and whether a Garmin, COROS or Suunto watch is connected. The app uses the
   calendar to find the workouts it added. It never changes or removes your other entries.
 - **Where it goes next.** intervals.icu passes your planned workouts on to Garmin, COROS or Suunto if you
   connected them there. What these services do with your data is up to their own privacy policies.
 - **The access.** You sign in on the page of intervals.icu, so the app never sees your password. The
-  access it gets is kept in the Keychain of your iPhone, and goes only to intervals.icu.
+  access it gets is kept in the Keychain of your iPhone, or encrypted on your Android phone, where no
+  backup includes it. It goes only to intervals.icu.
 - **Disconnecting.** The app removes its upcoming workouts from intervals.icu and gives up the access.
   If the access has already ended it can't, and tells you. Workouts of past days stay there until you
   delete them. You can also take the access away in the settings of intervals.icu.
@@ -46,6 +54,11 @@ This connection is off until you connect it, and only the iPhone app has it.
   runs, fitness, profile or strength sessions. It then goes to the company behind that assistant, under
   its privacy policy.
 - **A calendar link.** Whoever has the link can see your sessions. You can replace or remove it.
+- **Your home network (Android 17 and later).** When you connect a server at an address of your home
+  network, Android asks whether the app may find and connect to nearby devices. The app needs this only
+  to reach your server. It looks for no other devices and doesn't work out where they are. Without a
+  server at such an address it never asks. You can take the permission away in Android's settings; your
+  training stays on the phone.
 
 ## This website and the demo
 

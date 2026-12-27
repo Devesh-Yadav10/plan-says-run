@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { mayHaveCalendar } from '../lib/calendar/sync';
 import { useSheetExport } from '../lib/export/useSheetExport';
 import type { Exporter } from '../lib/export/useSheetExport';
-import { phone } from '../lib/phone';
+import { device, phone } from '../lib/phone';
 import { readStorage } from '../lib/storage';
 import { useText } from '../lib/text';
 import type { useWipe } from '../lib/wipe/useWipe';
@@ -21,10 +21,10 @@ function DeletePreview({
   exporter: Exporter;
   host: string | undefined;
 }): ReactNode {
-  const { native, appleWatch } = phone();
+  const { appleWatch } = phone();
   return (
     <DeleteSheet
-      native={native}
+      device={device()}
       appleWatch={appleWatch}
       calendar={mayHaveCalendar(readStorage)}
       host={host}

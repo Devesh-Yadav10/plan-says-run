@@ -158,6 +158,11 @@ html:has(.sheet-backdrop) {
   color: var(--ink-2);
 }
 
+/* Rows start where the title does: the panel does not show on a sheet */
+.sheet-form > .group > :is(.panel, .group-note) {
+  padding-inline: 0;
+}
+
 /* Side by side when their texts fit, else one under the other */
 .sheet-actions {
   display: flex;

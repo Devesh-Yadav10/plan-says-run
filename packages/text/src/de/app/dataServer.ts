@@ -16,6 +16,8 @@ const OFFLINE = 'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und v
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress:
     'Gib die Adresse mit https:// am Anfang ein (http:// nur für localhost oder 127.0.0.1).',
+  noLocalNetwork:
+    'Android lässt Plan Says Run nicht auf Geräte in deinem Heimnetz zugreifen. Erlaube der App in den Android-Einstellungen „Geräte in der Nähe“ und verbinde deinen Server dann neu.',
   noServer:
     'Unter dieser Adresse hat kein Plan-Says-Run-Server geantwortet. Prüfe sie und versuche es erneut.',
   noSignIn: 'Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.',
@@ -38,6 +40,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   notEmpty: 'Das Training auf deinem Server hat sich inzwischen geändert. Versuche es erneut.',
 };
 
+const WHEN_SYNCED = 'Synchronisiert wird beim Öffnen von Plan Says Run und nach jeder Änderung.';
+
 const plural = pluralIn('de');
 
 // The runner's own server: connect, sync, disconnect, and the changes that need a choice
@@ -56,7 +60,10 @@ export function serverText(
         });
 
   return {
-    note: 'Synchronisiert wird beim Öffnen von Plan Says Run und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
+    note: (device) =>
+      device === 'android'
+        ? `${WHEN_SYNCED} Design, Sprache, Textgröße und die Verbindung zur Uhr bleiben auf diesem Telefon.`
+        : `${WHEN_SYNCED} Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.`,
     signedInAs: (account) => `Angemeldet als „${account}“`,
 
     status: {
@@ -213,7 +220,10 @@ export function serverText(
         ].join(' · ');
       },
       working: 'Moment …',
-      note: 'Was du nicht behältst, wird vorher über das Teilen-Menü als Exportdatei gesichert.',
+      note: (device) =>
+        device === 'android'
+          ? 'Was du nicht behältst, wird vorher als Exportdatei gesichert. Du wählst, wo.'
+          : 'Was du nicht behältst, wird vorher über das Teilen-Menü als Exportdatei gesichert.',
     },
 
     recheck: {

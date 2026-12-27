@@ -10,8 +10,11 @@ const named = { ...race, race: { ...race.race, name: 'Balaton Félmaraton' } };
 const base = RUNNERS.baseOpenEnded as PlanRequest;
 
 it('says what a connected server does, and whose it is', () => {
-  expect(server.note).toBe(
+  expect(server.note('iPhone')).toBe(
     'A Plan Says Run megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
+  );
+  expect(server.note('android')).toBe(
+    'A Plan Says Run megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az óráddal való kapcsolat ezen a telefonon marad.',
   );
   expect(server.signedInAs('Ana')).toBe('Bejelentkezve: Ana');
 });
@@ -112,6 +115,8 @@ it('says why a connect failed', () => {
   expect(server.connect.problem).toEqual({
     badAddress:
       'A címet https:// előtaggal írd be (http:// csak a localhost vagy a 127.0.0.1 címhez jó).',
+    noLocalNetwork:
+      'Az Android nem engedi, hogy a Plan Says Run elérje az otthoni hálózatod eszközeit. Add meg az appnak a „Közeli eszközök” engedélyt az Android beállításaiban, aztán csatlakozz újra.',
     noServer:
       'Ezen a címen nem válaszolt Plan Says Run-szerver. Ellenőrizd a címet, és próbáld újra.',
     noSignIn: 'A bejelentkezés nem fejeződött be. Próbáld újra.',
@@ -154,7 +159,7 @@ it('says what a disconnect does', () => {
 });
 
 describe('which training to keep', () => {
-  const { has, ...words } = server.keepWhich;
+  const { has, note, ...words } = server.keepWhich;
 
   it('says what keeping each side replaces', () => {
     expect(words).toEqual({
@@ -165,8 +170,13 @@ describe('which training to keep', () => {
         server: { title: 'A szerveren lévőket', replaces: 'Ezek felülírják a telefonon lévőket.' },
       },
       working: 'Folyamatban…',
-      note: 'Amelyiket nem tartod meg, azt előbb exportfájlba mentjük a megosztási menün keresztül.',
     });
+    expect(note('iPhone')).toBe(
+      'Amelyiket nem tartod meg, azt előbb exportfájlba mentjük a megosztási menün keresztül.',
+    );
+    expect(note('android')).toBe(
+      'Amelyiket nem tartod meg, azt előbb exportfájlba mentjük. Te választod ki, hová.',
+    );
   });
 
   it('says what each side has', () => {

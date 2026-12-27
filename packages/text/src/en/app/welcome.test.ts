@@ -29,3 +29,29 @@ it('says what is missing without access, the first words in bold', () => {
     'You can still create a plan, and allow it later in Settings.',
   ]);
 });
+
+it('explains the parts on Android', () => {
+  expect(welcome.android).toEqual({
+    part: {
+      plan: {
+        title: 'Your plan',
+        text: 'Pick a goal and Plan Says Run builds the weeks.',
+      },
+      watch: {
+        title: 'On your watch',
+        text: 'Your runs go to your Garmin, COROS or Suunto, step by step with their paces. Suunto is experimental.',
+      },
+      afterRun: {
+        title: 'After a run',
+        text: 'Mark it as done, and your plan follows how it went.',
+      },
+    },
+    connect: 'Connect your watch',
+  });
+});
+
+it('names the phone that the training is kept on', () => {
+  const { option } = welcome.where;
+  expect(option('iPhone').phone.detail).toBe('Start fresh. Your training is kept on this iPhone.');
+  expect(option('android').phone.detail).toBe('Start fresh. Your training is kept on this phone.');
+});

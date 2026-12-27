@@ -99,7 +99,7 @@ export const HUNGARIAN: ReviewWords = {
       or: 'Az edzéseid',
       note: 'Az „edzésadatok” szó sok más helyen is szerepel.',
     },
-    { entry: 'welcome.where.option.file.label', or: 'Egy korábbi fájlból' },
+    { entry: 'welcome.where.option', english: 'A file from before', or: 'Egy korábbi fájlból' },
     { entry: 'setup.kind.race.detail', or: 'Kitűzött versenyre, adott távra.' },
     { entry: 'setup.kind.runWalk.label', or: 'Futás a nulláról' },
     { entry: 'setup.race.customDistance', or: 'Egyéni', note: 'A választható távok után.' },

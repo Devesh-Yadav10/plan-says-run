@@ -28,7 +28,11 @@ export function settingsText({ details }: PlanText): Text['settings'] {
     theme: { label: 'Téma', option: { system: 'Auto', light: 'Világos', dark: 'Sötét' } },
     language: {
       label: 'Nyelv',
-      sameAs: { iPhone: 'Mint a telefonon', browser: 'Mint a böngészőben' },
+      sameAs: {
+        iPhone: 'Mint a telefonon',
+        android: 'Mint a telefonon',
+        browser: 'Mint a böngészőben',
+      },
     },
     source: { title: 'Forráskód és licenc', licence: 'MPL-2.0' },
     footer: (version) => `Plan Says Run ${version} · nyílt forráskódú · nyomkövetés nélkül`,

@@ -3,7 +3,7 @@ import { DeleteSheet } from '../components/DeleteSheet';
 import { Button } from '../components/ui/Button';
 import { Notice } from '../components/ui/Notice';
 import { mayHaveCalendar } from '../lib/calendar/sync';
-import { phone } from '../lib/phone';
+import { device, phone } from '../lib/phone';
 import { readStorage } from '../lib/storage';
 import { readStoredFormat } from '../lib/storedFormat';
 import { useText } from '../lib/text';
@@ -25,24 +25,24 @@ const Page: FC<{ title: string; text: string; action?: ReactNode; children?: Rea
 );
 
 // Read from the browser's storage itself: another tab may have deleted the old data and trained on.
-// On iOS nothing else writes the files while this page is up, so there it is always still old
+// In the phone app nothing else writes the files while this page is up, so there it is always still old
 const isStillOld = () => readStoredFormat(readStorage) === 'old';
 
 // Shown in place of the app, which would misread the data. Nothing is deleted before the runner
 // confirms
 export const OldData: FC = () => {
   const wipe = useWipe({ isAsked: isStillOld });
-  const { native, appleWatch } = phone();
+  const { appleWatch } = phone();
   const { older } = useText().data.otherVersion;
   return (
     <Page
       title={older.title}
-      text={older.body(native ? 'iPhone' : 'browser')}
+      text={older.body(device())}
       action={<Button onClick={wipe.open}>{older.action}</Button>}
     >
       {wipe.phase !== 'closed' && (
         <DeleteSheet
-          native={native}
+          device={device()}
           appleWatch={appleWatch}
           calendar={mayHaveCalendar(readStorage)}
           host={undefined}

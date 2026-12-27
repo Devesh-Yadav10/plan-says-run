@@ -1,6 +1,8 @@
 package run.plansays.watch
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.result.ActivityResultLauncher
 import androidx.browser.auth.AuthTabIntent
@@ -12,10 +14,19 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
+import kotlin.concurrent.thread
+import run.plansays.watch.LocalNetwork.Access
+
+private const val LOCAL_NETWORK = "localNetwork"
 
 // Open for the tests, which run it without an activity. Capacitor calls its methods on a thread of
 // their own, one at a time
-@CapacitorPlugin(name = "ServerConnect")
+@CapacitorPlugin(
+    name = "ServerConnect",
+    permissions = [Permission(alias = LOCAL_NETWORK, strings = [Manifest.permission.ACCESS_LOCAL_NETWORK])],
+)
 open class ServerConnectPlugin : Plugin() {
     private val signIn = SignIn()
     private lateinit var authTab: ActivityResultLauncher<Intent>
@@ -79,6 +90,43 @@ open class ServerConnectPlugin : Plugin() {
     override fun handleOnPause() = signIn.paused()
 
     override fun handleOnResume() = signIn.resumed()
+
+    // Asks the runner when Android keeps the address from the app until they allow it
+    @PluginMethod
+    fun allowLocalNetwork(call: PluginCall) {
+        val address = call.getString("url")
+        if (address == null || !isWebAddress(address)) {
+            return call.reject("url must be an http(s) address", "invalidUrl")
+        }
+        // The lookup of a name can take seconds, in which every other call would wait
+        thread {
+            val access = try {
+                LocalNetwork().access(address, mayUseLocalNetwork())
+            } catch (e: Exception) {
+                return@thread call.reject("The address could not be checked (${e.javaClass.simpleName})", "failed")
+            }
+            if (access == null) askForLocalNetwork(call) else answer(call, access)
+        }
+    }
+
+    private fun askForLocalNetwork(call: PluginCall) = activity.runOnUiThread {
+        // Android asks nothing for an app the runner has left
+        if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            return@runOnUiThread call.reject("There is no screen to ask from", "failed")
+        }
+        requestPermissionForAlias(LOCAL_NETWORK, call, "localNetworkAnswered")
+    }
+
+    // Without a call when Android ended the app meanwhile
+    @PermissionCallback
+    private fun localNetworkAnswered(call: PluginCall?) {
+        if (call != null) answer(call, if (mayUseLocalNetwork()) Access.GRANTED else Access.DENIED)
+    }
+
+    private fun mayUseLocalNetwork() =
+        context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+
+    private fun answer(call: PluginCall, access: Access) = call.resolve(JSObject().put("access", access.code))
 
     @PluginMethod
     fun getKey(call: PluginCall) = withKeys(call) { keys ->

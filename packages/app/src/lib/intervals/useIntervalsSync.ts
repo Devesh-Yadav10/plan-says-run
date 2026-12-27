@@ -30,7 +30,7 @@ export type GarminState =
   | Exclude<SyncResult, { kind: 'on' }>;
 
 export type GarminSync = {
-  available: boolean; // only on the iPhone
+  available: boolean; // only in the phone app, iPhone or Android
   name: string | undefined; // the athlete's, while connected
   state: GarminState;
   // How removing the workouts after disconnecting stands; undefined when done. notKept: the disconnect

@@ -246,15 +246,26 @@ async function alone(
 export const connect = (address: string, deps: ConnectDeps): Promise<ConnectResult> =>
   alone(deps, () => connectOnce(address, deps));
 
+// A check that fails stops nobody: most servers need no permission, and the probe finds out the rest
+async function mayReach(origin: string, plugin: ServerConnectPlugin): Promise<boolean> {
+  try {
+    return (await plugin.allowLocalNetwork({ url: origin })).access !== 'denied';
+  } catch (e) {
+    console.error('Could not check the access to the home network', nameOf(e));
+    return true;
+  }
+}
+
 async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectResult> {
   pending = undefined;
   const origin = checkAddress(address);
   if (origin === undefined) return failed('badAddress');
+  const android = Capacitor.getPlatform() === 'android';
+  if (android && !(await mayReach(origin, deps.plugin))) return failed('noLocalNetwork');
   const client = deps.client(origin);
   const found = await client.probe(origin);
   // Its sign-in page would refuse this app without a reason
   if (found === 'tooOld') return failed('updateServer');
-  const android = Capacitor.getPlatform() === 'android';
   if (found === 'offline' && android) return failed('offlineOrOld');
   if (found !== 'plansays') return failed('noServer');
 

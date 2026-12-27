@@ -7,6 +7,7 @@ import exampleJson from '../export/example-export.json';
 import { readRestoreFile } from '../restore/read';
 import type { RestoreFile } from '../restore/read';
 import type { KeyChanges } from '../restore/merge';
+import { WELCOME_KEY } from '../welcome';
 import { documentKeys } from './documentKeys';
 import { SYNC_KEY } from './state';
 import type { SyncState } from './types';
@@ -127,6 +128,15 @@ describe('replaceAll', () => {
     expect(localStorage.getItem(SYNC_KEY)).toBe(JSON.stringify(syncState(5)));
   });
 
+  // The restart comes while the storage is still on hold, so nothing can mark it afterwards
+  it('marks the welcome done in the commit, so the restarted app does not welcome again', async () => {
+    const { replaceAll, restart } = await launch();
+
+    await replaceAll(doc, new Map(), () => syncState(4), { restart });
+
+    expect(localStorage.getItem(WELCOME_KEY)).toBe('1');
+  });
+
   it('a runner who disconnected meanwhile gets the training without a sync state', async () => {
     localStorage.setItem(SYNC_KEY, JSON.stringify(syncState(3)));
     const { replaceAll, restart } = await launch();
@@ -226,6 +236,7 @@ describe('replaceAll', () => {
       replaceAll(noPlan, new Map([[runId, track]]), () => syncState(4), { hold, restart }),
     ).rejects.toThrow('disk full');
 
+    // Nor is the welcome marked done, as the key is not among those before
     expect(stored()).toEqual(before);
     expect(storage.storageHeld()).toBe(false);
     expect(restart).not.toHaveBeenCalled();

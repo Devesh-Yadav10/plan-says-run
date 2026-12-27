@@ -2,12 +2,13 @@ import type { FC } from 'react';
 import { Line } from './RestoreSheet';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
+import type { Device } from '@plansays/text';
 import { useText } from '../lib/text';
 
 export const DeleteSheet: FC<{
-  native: boolean;
+  device: Device;
   appleWatch: boolean;
-  calendar: boolean; // there may be a calendar on this iPhone
+  calendar: boolean; // there may be a calendar on this iPhone; never on Android
   host: string | undefined; // the server this phone is connected to
   unreadable: boolean; // some stored data could not be read at launch
   canExport: boolean;
@@ -19,7 +20,7 @@ export const DeleteSheet: FC<{
   onDelete: () => void;
   onCancel: () => void;
 }> = ({
-  native,
+  device,
   appleWatch,
   calendar,
   host,
@@ -35,7 +36,6 @@ export const DeleteSheet: FC<{
 }) => {
   const { data, shared } = useText();
   const words = data.remove;
-  const device = native ? 'iPhone' : 'browser';
   const busy = deleting || exporting;
   return (
     <SheetForm

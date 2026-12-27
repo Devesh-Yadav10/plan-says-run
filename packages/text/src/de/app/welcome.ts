@@ -1,6 +1,7 @@
 import type { Text } from '../../text.js';
 
-// The first launch, iPhone only. watch: whether this phone can have an Apple Watch
+// The first launch on a phone. how, without: iPhone only, except the title and the privacy line of how.
+// watch: whether this phone can have an Apple Watch
 export const WELCOME: Text['welcome'] = {
   how: {
     eyebrow: 'Willkommen',
@@ -34,6 +35,24 @@ export const WELCOME: Text['welcome'] = {
         : 'Als Nächstes fragt iOS nach dem Zugriff auf Health.',
   },
 
+  android: {
+    part: {
+      plan: {
+        title: 'Dein Plan',
+        text: 'Wähle ein Ziel, und Plan Says Run stellt die Wochen zusammen.',
+      },
+      watch: {
+        title: 'Auf deiner Uhr',
+        text: 'Deine Läufe gehen an deine Uhr von Garmin, COROS oder Suunto, Schritt für Schritt mit ihren Paces. Suunto ist experimentell.',
+      },
+      afterRun: {
+        title: 'Nach einem Lauf',
+        text: 'Trag ihn als erledigt ein, und dein Plan richtet sich danach, wie er war.',
+      },
+    },
+    connect: 'Uhr verbinden',
+  },
+
   // Before going on without the Watch and Health
   without: {
     title: 'Ohne Zugriff fortfahren?',
@@ -57,10 +76,13 @@ export const WELCOME: Text['welcome'] = {
     title: 'Wo soll dein Training gespeichert werden?',
     why: 'Du kannst das später in den Einstellungen ändern.',
     label: 'Speicherort deines Trainings',
-    option: {
+    option: (device) => ({
       phone: {
         label: 'Nur auf diesem Telefon',
-        detail: 'Du fängst neu an. Dein Training wird auf diesem iPhone gespeichert.',
+        detail:
+          device === 'android'
+            ? 'Du fängst neu an. Dein Training wird auf diesem Telefon gespeichert.'
+            : 'Du fängst neu an. Dein Training wird auf diesem iPhone gespeichert.',
       },
       server: {
         label: 'Auf meinem Plan-Says-Run-Server',
@@ -72,7 +94,7 @@ export const WELCOME: Text['welcome'] = {
         detail:
           'Stelle einen Export wieder her, den Plan Says Run auf einem anderen Telefon erstellt hat.',
       },
-    },
+    }),
     pickFile: 'Datei zum Wiederherstellen auswählen',
   },
 };

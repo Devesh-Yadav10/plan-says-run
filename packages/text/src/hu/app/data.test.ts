@@ -58,6 +58,7 @@ it('speaks of no phone when a change made in a browser is undone', () => {
 
 it.each([
   ['iPhone', undefined, 'Az adataidat töröltük erről az iPhone-ról.'],
+  ['android', undefined, 'Az adataidat töröltük erről a telefonról.'],
   ['browser', undefined, 'Az adataidat töröltük ebből a böngészőből.'],
   [
     'iPhone',
@@ -109,6 +110,7 @@ it('says that the stored data is of another version', () => {
   expect(older.body('browser')).toBe(
     'A korábbi tesztverziók olyan formában mentették a terveket, amelyet ez a verzió nem tud beolvasni. Töröld az adatokat erről az eszközről, és állítsd be újra a Plan Says Runt.',
   );
+  expect(older.body('android')).toBe(older.body('browser'));
   expect(older.body('iPhone')).toBe(
     'A korábbi tesztverziók olyan formában mentették a terveket, amelyet ez a verzió nem tud beolvasni. Töröld az adatokat erről az eszközről, és állítsd be újra a Plan Says Runt. A futásaidat az Egészség appból újra be lehet olvasni.',
   );

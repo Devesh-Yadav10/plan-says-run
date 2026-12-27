@@ -381,7 +381,7 @@ already have a web server: use it as the proxy in place of Caddy.
 | "Form refused" on the server's page                                                             | The address in the browser differs from `PUBLIC_URL`. They must be the same, including `www` and the port.                                                         |
 | "Too many tries"                                                                                | Wait 15 minutes. If it happens to everyone at once behind a proxy, set `TRUST_PROXY=true`.                                                                         |
 | "Update your Plan Says Run server" or "Update Plan Says Run"                                                | Update the side it names.                                                                                                                                          |
-| "Can't reach the server" or "Your server couldn't be reached", but `/health` opens on the phone | Your proxy may refuse large requests. Allow 64 MB; nginx allows only 1 MB unless you set `client_max_body_size 64m`. On Android 17 or later, see [the address](#build-the-android-app). |
+| "Can't reach the server" or "Your server couldn't be reached", but `/health` opens on the phone | Your proxy may refuse large requests. Allow 64 MB; nginx allows only 1 MB unless you set `client_max_body_size 64m`. On Android 17 or later, a server on your home network also needs the permission [Nearby devices](#build-the-android-app). |
 | "It's too large for your server" or "Your training is too large for this server"                | It is over the server's own limit of 64 MB. A proxy setting doesn't change that.                                                                                   |
 | "Can't sync" after you restored a backup                                                        | The phone is ahead of the server. Select Disconnect, then connect again and keep This phone's.                                                                     |
 | "You're signed out, so nothing is saved here anymore." in the browser                           | Sign in again. A sign-in lasts 14 days, and ends earlier when you sign out in another tab or change the password.                                                  |
@@ -489,8 +489,12 @@ Two things differ from the iPhone app when you connect it to your server:
 
 - **Certificate:** use one that Android trusts by itself, as all three ways in step 2 give you. This test
   build also accepts one from a private authority that you installed on the phone, but a later release won't.
-- **Android 17 and later:** the app can't reach a server at an address of your home network, also not
-  through a name that leads to one, such as to 192.168.1.20. A domain that leads to your public address and
-  Cloudflare Tunnel aren't affected. By
+- **Android 17 and later:** when you connect to a server at an address of your home network, also through a
+  name that leads to one, such as to 192.168.1.20, Android asks whether the app may connect to nearby
+  devices. Select Allow. If you refused, allow **Nearby devices** for the app in Android's settings, under
+  its permissions, and connect again. If you need it only later, such as after turning Tailscale off, you can
+  allow it there at any time, or disconnect the server and connect it again. A domain that leads to your
+  public address and Cloudflare Tunnel don't need this, unless that address is an IPv6 one in the network the
+  phone is in. By
   [Android's description](https://developer.android.com/privacy-and-security/local-network-definition),
-  neither is a VPN such as Tailscale.
+  neither does a VPN such as Tailscale while it is on.

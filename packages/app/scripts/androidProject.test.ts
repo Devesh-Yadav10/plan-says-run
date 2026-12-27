@@ -59,6 +59,17 @@ it('asks in its own manifest only for the internet and vibration', () => {
   );
 });
 
+it("asks in the plugin's manifest only for the home network, where a server can be", () => {
+  const plugin = new DOMParser().parseFromString(
+    readFileSync('../capacitor-watch/android/src/main/AndroidManifest.xml', 'utf8'),
+    'text/xml',
+  );
+  const asked = [...plugin.querySelectorAll('uses-permission, uses-permission-sdk-23')];
+  expect(asked.map((el) => [el.tagName, el.getAttribute('android:name')])).toEqual([
+    ['uses-permission', 'android.permission.ACCESS_LOCAL_NETWORK'],
+  ]);
+});
+
 it('allows no connection without encryption', () => {
   expect(read('app/src/main/AndroidManifest.xml')).not.toContain('usesCleartextTraffic');
   expect(read('app/src/main/res/xml/network_security_config.xml')).not.toContain('cleartext');

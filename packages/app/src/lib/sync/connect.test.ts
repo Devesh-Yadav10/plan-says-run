@@ -92,7 +92,10 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
   const bearers: (string | undefined)[] = [];
   let server = o.server;
   const client = {
-    probe: vi.fn<Client['probe']>(() => Promise.resolve('plansays')),
+    probe: vi.fn<Client['probe']>(() => {
+      calls.push('probe');
+      return Promise.resolve('plansays');
+    }),
     token: vi.fn<Client['token']>(() => {
       calls.push('token');
       return Promise.resolve(KEY);
@@ -155,6 +158,10 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
       return Promise.resolve();
     }),
     deleteKey: vi.fn<ServerConnectPlugin['deleteKey']>(() => Promise.resolve()),
+    allowLocalNetwork: vi.fn<ServerConnectPlugin['allowLocalNetwork']>(() => {
+      calls.push('allowLocalNetwork');
+      return Promise.resolve({ access: 'granted' });
+    }),
   };
   const storage = memoryStorage();
   const replaceAll = vi.fn<ConnectDeps['replaceAll']>(() => {
@@ -319,6 +326,56 @@ describe('signing in', () => {
     client.probe.mockResolvedValue('offline');
     expect(await connect(address, deps)).toEqual({ kind: 'failed', problem });
     expect(plugin.signIn).not.toHaveBeenCalled();
+  });
+
+  it.each(['granted', 'notNeeded'] as const)(
+    'on Android asks for the home network before the first request, and goes on when %s',
+    async (access) => {
+      device.platform = 'android';
+      const { plugin, deps, calls } = setup({ phone: phoneDoc });
+      plugin.allowLocalNetwork.mockImplementation(() => {
+        calls.push('allowLocalNetwork');
+        return Promise.resolve({ access });
+      });
+      expect(await connect(`${address}/`, deps)).toMatchObject({ kind: 'connected' });
+      expect(plugin.allowLocalNetwork.mock.calls).toEqual([[{ url: address }]]);
+      expect(calls.slice(0, 2)).toEqual(['allowLocalNetwork', 'probe']);
+    },
+  );
+
+  it('on Android stops before any request when the home network is refused', async () => {
+    device.platform = 'android';
+    const { client, plugin, storage, deps } = setup({ phone: phoneDoc });
+    plugin.allowLocalNetwork.mockResolvedValue({ access: 'denied' });
+    expect(await connect(address, deps)).toEqual({ kind: 'failed', problem: 'noLocalNetwork' });
+    expect(client.probe).not.toHaveBeenCalled();
+    expect(plugin.signIn).not.toHaveBeenCalled();
+    expect(stored(storage)).toBeNull();
+  });
+
+  // Most servers need no permission
+  it('on Android goes on when the check of the home network fails', async () => {
+    device.platform = 'android';
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { plugin, deps } = setup({ phone: phoneDoc });
+    plugin.allowLocalNetwork.mockRejectedValue(new Error(`no answer for ${address}`));
+    expect(await connect(address, deps)).toMatchObject({ kind: 'connected' });
+    expect(error.mock.calls).toEqual([['Could not check the access to the home network', 'Error']]);
+    error.mockRestore();
+  });
+
+  it.each(['ios', 'web'])('on %s nothing asks for the home network', async (platform) => {
+    device.platform = platform;
+    const { plugin, deps } = setup({ phone: phoneDoc });
+    expect(await connect(address, deps)).toMatchObject({ kind: 'connected' });
+    expect(plugin.allowLocalNetwork).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for the home network for an address it cannot use', async () => {
+    device.platform = 'android';
+    const { plugin, deps } = setup({});
+    expect(await connect('http://192.168.1.20', deps)).toMatchObject({ problem: 'badAddress' });
+    expect(plugin.allowLocalNetwork).not.toHaveBeenCalled();
   });
 
   it('says what stopped it before any training is read', async () => {

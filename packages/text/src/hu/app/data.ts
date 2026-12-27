@@ -37,6 +37,7 @@ const OPERATIONS: Record<SyncedOperation, string> = {
 
 const DELETED: Record<Device, string> = {
   iPhone: 'Az adataidat töröltük erről az iPhone-ról.',
+  android: 'Az adataidat töröltük erről a telefonról.',
   browser: 'Az adataidat töröltük ebből a böngészőből.',
 };
 
@@ -53,8 +54,10 @@ const LEFT: Record<LeftByDelete, string> = {
 const UNREADABLE_HERE =
   'Néhány mentett fájlt most nem lehet beolvasni. Nyisd meg újra a Plan Says Runt, és próbáld újra.';
 
+const UNDONE_ON_PHONE = 'Hiba történt, ezért ezen a telefonon visszavontuk.';
 const UNDONE: Record<Device, string> = {
-  iPhone: 'Hiba történt, ezért ezen a telefonon visszavontuk.',
+  iPhone: UNDONE_ON_PHONE,
+  android: UNDONE_ON_PHONE,
   browser: 'Hiba történt, ezért visszavontuk.',
 };
 
