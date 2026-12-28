@@ -45,7 +45,13 @@ it('says how the finished runs come in', () => {
     '1 Lauf ließ sich noch nicht lesen. Plan Says Run versucht es erneut.',
     '2 Läufe ließen sich noch nicht lesen. Plan Says Run versucht es erneut.',
   ]);
+  expect(runs.closed('android', 'on').sub).toBe(
+    'Health Connect ist verbunden. Vielleicht kommen die Läufe von dort, wenn die App Garmin Connect sie damit teilt. Bis dahin trägst du sie selbst als erledigt ein.',
+  );
   expect(runs.closed('android').sub).toBe('Trag deine Läufe vorerst selbst als erledigt ein.');
+  expect(runs.closed('android', 'off').sub).toBe(
+    'Verbinde in den Einstellungen Health Connect. Vielleicht kommen die Läufe dann von dort, wenn die App Garmin Connect sie damit teilt. Bis dahin trägst du sie selbst als erledigt ein.',
+  );
 });
 
 it('says how adding the past runs goes', () => {
@@ -70,10 +76,11 @@ it('says that it can tell when a run is in, and how that stands', () => {
   expect(garmin.runs.notice).toEqual({
     explain: {
       title: 'Erfahre, wann dein Lauf da ist',
-      body: [
-        'An Tagen mit einem harten Lauf kann Plan Says Run bei intervals.icu danach suchen, während die App geschlossen ist, höchstens zweimal am Tag. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
+      body: 'An Tagen mit einem harten Lauf kann Plan Says Run bei intervals.icu danach suchen, während die App geschlossen ist, höchstens zweimal am Tag. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
+      phoneAsks:
         'Als Nächstes fragt dich dein Telefon um Erlaubnis. Ohne sie sucht Plan Says Run nur, wenn du die App öffnest.',
-      ],
+      startsNow:
+        'Die Suche beginnt, sobald du auf „Weiter“ tippst. Um sie zu beenden, schalte die Benachrichtigungen in den Android-Einstellungen aus.',
     },
     arrived: 'Dein Lauf ist da',
     row: {

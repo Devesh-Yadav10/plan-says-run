@@ -1,7 +1,7 @@
 import { ENGINE_VERSION } from '@plansays/engine';
 import type { RunRecord, TrackPoint } from '@plansays/engine';
 import type { SyncedChange } from '@plansays/text';
-import { applyOperation, fingerprint, recordsToStore } from '@plansays/training';
+import { applyOperation, fingerprint, recordsToStore, trackToStore } from '@plansays/training';
 import type { Operation, TrainingDocument } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
 import { trackJson, trackedIds } from '../trainingStore';
@@ -119,26 +119,36 @@ function tracksOf(
 ): readonly Pick<RunRecord, 'id' | 'track'>[] {
   if (op.op === 'recordRuns') return recordsToStore(before, op.args.records);
   if (op.op === 'addRunDetails') {
-    const { runId, track } = op.args;
-    return applyOperation(before, op).doc === before ? [] : [{ id: runId, track }];
+    const track = trackToStore(before, op.args);
+    return track.length === 0 ? [] : [{ id: op.args.runId, track }];
   }
   if (op.op !== 'importRuns') return [];
   const { outcome } = applyOperation(before, op);
   return outcome.kind === 'import' ? outcome.records : [];
 }
 
-// The tracks the queued changes add to `doc`; every change applies, as after a rebuild
+// The run whose stored track the operation replaces
+const replacedBy = (before: TrainingDocument, op: Operation): string | undefined =>
+  op.op === 'addRunDetails' && op.args.replacesTrack && trackToStore(before, op.args).length > 0
+    ? op.args.runId
+    : undefined;
+
+// The tracks the queued changes add to `doc`, and the runs whose track they replace; every change
+// applies, as after a rebuild
 function queuedTracks(
   doc: TrainingDocument,
   queue: readonly QueueEntry[],
-): Map<string, readonly TrackPoint[]> {
+): { tracks: Map<string, readonly TrackPoint[]>; replaced: ReadonlySet<string> } {
   const tracks = new Map<string, readonly TrackPoint[]>();
+  const replaced = new Set<string>();
   let before = doc;
   for (const { operation } of queue) {
+    const id = replacedBy(before, operation);
+    if (id !== undefined) replaced.add(id);
     for (const { id, track } of tracksOf(before, operation)) tracks.set(id, track);
     before = applyOperation(before, operation).doc;
   }
-  return tracks;
+  return { tracks, replaced };
 }
 
 // The fingerprint covers the plan only; the rest of what is shown is compared as JSON
@@ -266,22 +276,29 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
 
   // Rebuilds what is shown from the confirmed document and the queue; tracks: those catch-up
   // brought. Runs that had none here also get those of the queue: the app can be killed after the queue
-  // is on disk, but before the track is
-  async function show(tracks: ReadonlyMap<string, string> = new Map()): Promise<void> {
+  // is on disk, but before the track is. replaced: the runs whose track catch-up replaces, which can
+  // leave the document as it was; a waiting change that replaces it too comes after that
+  async function show(
+    tracks: ReadonlyMap<string, string> = new Map(),
+    replaced: ReadonlySet<string> = new Set(),
+  ): Promise<void> {
     if (state === undefined) return;
     const { doc, state: next, dropped } = rebuild(state);
     if (dropped.length > 0) commit(next);
     report(dropped);
     const shown = store.doc();
-    if (sameShown(shown, doc)) return;
+    if (sameShown(shown, doc) && replaced.size === 0) return;
     const had = trackedIds(shown);
     const tracked = trackedIds(doc);
-    const queued = [...queuedTracks(next.confirmed.doc, next.queue)];
+    const waiting = queuedTracks(next.confirmed.doc, next.queue);
+    const queued = [...waiting.tracks].map(([id, track]) => [id, JSON.stringify(track)] as const);
     const known = new Map([
-      ...queued.map(([id, track]) => [id, JSON.stringify(track)] as const),
+      ...queued,
       ...tracks,
+      ...queued.filter(([id]) => waiting.replaced.has(id)),
     ]);
-    await store.replace(doc, new Map([...known].filter(([id]) => tracked.has(id) && !had.has(id))));
+    const isNew = (id: string) => !had.has(id) || replaced.has(id) || waiting.replaced.has(id);
+    await store.replace(doc, new Map([...known].filter(([id]) => tracked.has(id) && isNew(id))));
   }
 
   async function disconnected(): Promise<void> {
@@ -308,6 +325,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     const logged = new Set<string>();
     const read = new Set<string>();
     const tracks = new Map<string, string>();
+    const replaced = new Set<string>();
     const unlinked = new Set<string>();
     let seen: Seen = next.confirmed;
     let replays = true;
@@ -325,7 +343,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         });
       }
       for (const id of unlinked) store.forgetTreadmill(id);
-      await show(tracks);
+      await show(tracks, replaced);
     };
     const holdAfter = async (why: string): Promise<false> => {
       await keep(false);
@@ -392,6 +410,8 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         for (const [id, json] of trackJson(tracksOf(before, entry.operation))) {
           tracks.set(id, json);
         }
+        const id = replacedBy(before, entry.operation);
+        if (id !== undefined) replaced.add(id);
       }
       if (!page.more) break;
     }
@@ -500,7 +520,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     });
     report(dropped);
     // The queued changes' runs keep their tracks
-    for (const [id, track] of queuedTracks(got.doc, next.queue)) tracks.set(id, [...track]);
+    for (const [id, track] of queuedTracks(got.doc, next.queue).tracks) tracks.set(id, [...track]);
     const kept = trackedIds(doc);
     const { confirmed } = state;
     const sent = state.queue.filter(isContained);

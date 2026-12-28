@@ -74,6 +74,7 @@ it('names the places Back can lead to', () => {
   expect(placeOf({ name: 'settingsServer' })).toBe('server');
   expect(placeOf({ name: 'settingsCalendar' })).toBe('calendar');
   expect(placeOf({ name: 'settingsGarmin' })).toBe('garmin');
+  expect(placeOf({ name: 'settingsHealth' })).toBe('healthConnect');
   expect(placeOf({ name: 'settingsData' })).toBe('data');
   expect(placeOf({ name: 'settingsDeveloper' })).toBe('developer');
   expect(placeOf({ name: 'weeks' })).toBe('weeks');

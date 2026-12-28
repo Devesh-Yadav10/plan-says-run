@@ -30,10 +30,20 @@ describe('data saved in format 8', () => {
       'recordRuns',
       'addRunDetails',
       'addRunDetails',
+      'addRunDetails',
     ]);
     for (const op of operations) expect(parseOperation(op, '2026-12-28')).toEqual(op);
-    const [record, details] = operations as [Operation, Operation];
+    const [record, details, , completing] = operations as [
+      Operation,
+      Operation,
+      Operation,
+      Operation,
+    ];
     const recorded = applyOperation(emptyDocument, record).doc;
-    expect(applyOperation(recorded, details).doc).toEqual(golden('document.json'));
+    const detailed = applyOperation(recorded, details).doc;
+    expect(detailed).toEqual(golden('document.json'));
+    // A climb and a curve that came late; the average the run has stays
+    const { runs } = applyOperation(detailed, completing).doc;
+    expect(runs[1]).toMatchObject({ ascentM: 25, avgHr: 141, bests: [{ timeS: 290 }, {}] });
   });
 });

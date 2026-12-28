@@ -57,7 +57,7 @@ class RunCheckTest {
         }
     }
 
-    private val store = Store(CheckState(plan))
+    private val store = Store(CheckState(plan, wasAsked = true))
     private val notices = Notices()
     private val list = Source { Answer.Runs(listOf(run)) }
     private var hasAccess = true
@@ -80,7 +80,7 @@ class RunCheckTest {
     fun `sends nothing without days, or once the access ended`() {
         store.state = CheckState()
         assertEquals(Outcome.None, check.run(ONE))
-        store.state = CheckState(plan, hasEnded = true)
+        store.state = CheckState(plan, wasAsked = true, hasEnded = true)
         assertEquals(Outcome.None, check.run(ONE))
         assertEquals(emptyList<String>(), events)
     }
@@ -93,10 +93,17 @@ class RunCheckTest {
     }
 
     @Test
+    fun `sends nothing before the runner chose Continue, also when it may notify`() {
+        store.state = CheckState(plan)
+        assertEquals(Outcome.None, check.run(ONE))
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test
     fun `sends nothing when no check is due`() {
         assertEquals(Outcome.Next, check.run(ONE.minusMinutes(1)))
         assertEquals(Outcome.Next, check.run(ONE.plusDays(1)))
-        store.state = CheckState(plan, used = Slot(TODAY, 0))
+        store.state = CheckState(plan, wasAsked = true, used = Slot(TODAY, 0))
         assertEquals(Outcome.Next, check.run(ONE))
         assertEquals(emptyList<String>(), events)
     }
@@ -165,7 +172,7 @@ class RunCheckTest {
 
     @Test
     fun `asks for nothing from before the runner allowed it`() {
-        store.state = CheckState(plan.copy(since = TODAY))
+        store.state = CheckState(plan.copy(since = TODAY), wasAsked = true)
         check.run(ONE)
         assertEquals("asked 2026-12-28 2026-12-29", events[1])
     }
@@ -215,7 +222,7 @@ class RunCheckTest {
     @Test
     fun `tries at the next check time after any other failure`() {
         for (answer in listOf({ Answer.Failed }, { throw IllegalStateException("secret") })) {
-            store.state = CheckState(plan)
+            store.state = CheckState(plan, wasAsked = true)
             list.answer = answer
             assertEquals(Outcome.Next, newCheck().run(ONE))
             assertEquals(Slot(TODAY, 0), store.state.used)
@@ -226,7 +233,7 @@ class RunCheckTest {
     fun `gives no notification when the days were replaced during the request`() {
         for (other in listOf(null, plan.copy(since = TODAY))) {
             events.clear()
-            store.state = CheckState(plan)
+            store.state = CheckState(plan, wasAsked = true)
             list.answer = {
                 store.state = store.state.withPlan(other)
                 Answer.Runs(listOf(run))
@@ -273,7 +280,7 @@ class RunCheckTest {
             events.clear()
             notices.isAppOnScreen = false
             notices.isAllowed = true
-            store.state = CheckState(plan)
+            store.state = CheckState(plan, wasAsked = true)
             list.answer = {
                 change()
                 Answer.Runs(listOf(run))

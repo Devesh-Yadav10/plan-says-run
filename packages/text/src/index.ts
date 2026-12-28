@@ -9,6 +9,7 @@ export type {
   ExportNote,
   FitnessSource,
   GarminConnectProblem,
+  HealthConnectPart,
   LeftByDelete,
   LostData,
   NamedDistance,

@@ -9,7 +9,7 @@ import type { Phone } from './phone';
 const NOTHING: Phone = {
   native: false,
   appleWatch: false,
-  health: false,
+  health: undefined,
   calendar: false,
   watchServices: false,
   runChecks: false,
@@ -22,7 +22,7 @@ it('can do everything on the iPhone', () => {
   expect(phone()).toEqual({
     native: true,
     appleWatch: true,
-    health: true,
+    health: 'apple',
     calendar: true,
     watchServices: true,
     runChecks: false,
@@ -31,11 +31,12 @@ it('can do everything on the iPhone', () => {
   });
 });
 
-it('has the native functions, intervals.icu, its background check and the welcome on Android, and nothing of the iPhone', () => {
+it('has the native functions, intervals.icu, Health Connect, its background check and the welcome on Android, and nothing of the iPhone', () => {
   platform.name = 'android';
   expect(phone()).toEqual({
     ...NOTHING,
     native: true,
+    health: 'connect',
     watchServices: true,
     runChecks: true,
     welcome: true,

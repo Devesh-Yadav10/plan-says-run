@@ -10,7 +10,8 @@ vi.mock('@capacitor/core', () => ({
   registerPlugin: () => ({}),
 }));
 const runChecks = vi.hoisted(() => ({ reset: vi.fn() }));
-vi.mock('@plansays/capacitor-watch', () => ({ RunChecks: runChecks }));
+const runImport = vi.hoisted(() => ({ reset: vi.fn() }));
+vi.mock('@plansays/capacitor-watch', () => ({ RunChecks: runChecks, RunImport: runImport }));
 
 // No files to read; the device is faked below
 const fs = vi.hoisted(() => ({
@@ -65,6 +66,7 @@ beforeEach(() => {
   native.on = false;
   native.platform = 'ios';
   runChecks.reset.mockReset().mockResolvedValue(undefined);
+  runImport.reset.mockReset().mockResolvedValue(undefined);
   device.marked.mockReset().mockResolvedValue(false);
   device.mark.mockReset().mockResolvedValue(undefined);
   device.unmark.mockReset().mockResolvedValue(undefined);
@@ -90,6 +92,7 @@ describe('runWipe in a browser', () => {
     expect(localStorage.getItem('other')).toBe('x');
     expect(keychain.deleteKey).not.toHaveBeenCalled();
     expect(runChecks.reset).not.toHaveBeenCalled();
+    expect(runImport.reset).not.toHaveBeenCalled();
   });
 });
 
@@ -244,24 +247,53 @@ describe('runWipe on Android', () => {
     expect(logged()).toEqual([['Could not delete the data (background check): TypeError']]);
   });
 
+  it('disconnects Health Connect once the delete is marked, also when the check cannot be stopped', async () => {
+    const { runWipe } = await launch();
+    runChecks.reset.mockRejectedValue(new TypeError('private details'));
+    runImport.reset.mockImplementation(async () => {
+      expect(device.mark).toHaveBeenCalledOnce();
+      throw new RangeError('private details');
+    });
+    expect(await runWipe()).toBe('deleted');
+    expect(runImport.reset).toHaveBeenCalledOnce();
+    expect(logged()).toEqual([
+      ['Could not delete the data (background check): TypeError'],
+      ['Could not delete the data (Health Connect): RangeError'],
+    ]);
+  });
+
+  it('still deletes when Health Connect never answers', async () => {
+    const { runWipe } = await launch();
+    vi.useFakeTimers();
+    runImport.reset.mockReturnValue(new Promise(() => undefined));
+    const wiped = runWipe();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await wiped).toBe('deleted');
+    expect(logged()).toEqual([['Could not delete the data (Health Connect): timeout']]);
+    vi.useRealTimers();
+  });
+
   it('goes on with the check when the delete failed', async () => {
     const { runWipe } = await launch();
     device.mark.mockRejectedValue(new TypeError('private details'));
     expect(await runWipe()).toBe('failed');
     expect(runChecks.reset).not.toHaveBeenCalled();
+    expect(runImport.reset).not.toHaveBeenCalled();
   });
 
-  it('leaves the check alone when the delete is not what the runner was asked about', async () => {
+  it('leaves the check and Health Connect alone when the delete is not what the runner was asked about', async () => {
     const { runWipe } = await launch();
     expect(await runWipe(() => false)).toBe('changed');
     expect(runChecks.reset).not.toHaveBeenCalled();
+    expect(runImport.reset).not.toHaveBeenCalled();
   });
 
-  it('has no check to stop on the iPhone', async () => {
+  it('has no check to stop on the iPhone, and resets the import only after the restart', async () => {
     native.platform = 'ios';
     const { runWipe } = await launch();
     expect(await runWipe()).toBe('deleted');
     expect(runChecks.reset).not.toHaveBeenCalled();
+    expect(runImport.reset).not.toHaveBeenCalled();
   });
 });
 

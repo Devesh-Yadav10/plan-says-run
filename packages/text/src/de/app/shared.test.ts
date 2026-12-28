@@ -42,6 +42,7 @@ it('names each place, and the way back to it', () => {
     ['settings', 'Einstellungen', 'Zurück zu den Einstellungen'],
     ['calendar', 'Kalender', 'Zurück zum Kalender'],
     ['garmin', 'Garmin, COROS und Suunto', 'Zurück zu Garmin, COROS und Suunto'],
+    ['healthConnect', 'Health Connect', 'Zurück zu Health Connect'],
     ['server', 'Dein Server', 'Zurück zu deinem Server'],
     ['data', 'Deine Daten', 'Zurück zu deinen Daten'],
     ['developer', 'Für Entwickler', 'Zurück zur Seite für Entwickler'],

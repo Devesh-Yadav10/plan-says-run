@@ -28,7 +28,10 @@ private const val NOTIFICATIONS = "notifications"
     name = "RunChecks",
     permissions = [Permission(alias = NOTIFICATIONS, strings = [Manifest.permission.POST_NOTIFICATIONS])],
 )
-open class RunChecksPlugin : Plugin() {
+open class RunChecksPlugin(private val sdk: Int = Build.VERSION.SDK_INT) : Plugin() {
+    // Below Android 13 notifications are on without a question
+    private val phoneAsks get() = sdk >= Build.VERSION_CODES.TIRAMISU
+
     private val store by lazy { RunCheckStore(context) }
     private val notice by lazy { RunNotice(context) }
 
@@ -41,13 +44,10 @@ open class RunChecksPlugin : Plugin() {
             .put("notifications", notifications(state))
             .put("offered", state.isOffered)
             .put("found", state.isRunWaiting(LocalDate.now(), readHandledRuns(context.filesDir)))
+            .put("phoneAsks", phoneAsks)
     }
 
-    private fun notifications(state: CheckState) = notificationsOf(
-        notice.isAllowed,
-        canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
-        state.wasAsked,
-    )
+    private fun notifications(state: CheckState) = notificationsOf(notice.isAllowed, phoneAsks, state.wasAsked)
 
     @PluginMethod
     fun setOffered(call: PluginCall) = saving(call) {
@@ -58,6 +58,7 @@ open class RunChecksPlugin : Plugin() {
     @PluginMethod
     fun requestNotifications(call: PluginCall) {
         if (notifications(store.read()) != "ask") return call.resolve(statusNow())
+        if (!phoneAsks) return agreed(call)
         val screen = bridge?.activity ?: return call.reject("There is no screen to ask from", "failed")
         screen.runOnUiThread {
             // Android asks nothing for an app the runner has left
@@ -70,7 +71,9 @@ open class RunChecksPlugin : Plugin() {
 
     // Without a call when Android ended the app meanwhile
     @PermissionCallback
-    private fun notificationsAnswered(call: PluginCall?) {
+    private fun notificationsAnswered(call: PluginCall?) = agreed(call)
+
+    private fun agreed(call: PluginCall?) {
         try {
             store.locked {
                 store.change { it.copy(wasAsked = true) }
@@ -149,8 +152,9 @@ open class RunChecksPlugin : Plugin() {
     }
 
     private fun scheduleAfterApp() {
-        val outcome = if (notice.isAllowed) store.read().afterApp(ZonedDateTime.now()) else Outcome.None
-        scheduleRunCheck(context, outcome)
+        val state = store.read()
+        val isWanted = notice.isAllowed && state.wasAsked
+        scheduleRunCheck(context, if (isWanted) state.afterApp(ZonedDateTime.now()) else Outcome.None)
     }
 
     private fun saving(call: PluginCall, save: () -> Unit) = try {

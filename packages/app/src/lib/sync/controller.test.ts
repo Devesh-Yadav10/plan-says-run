@@ -311,6 +311,105 @@ describe('sync controller', () => {
       expect(replaced[0]?.tracks).toEqual(new Map([['r1', '[{"t":60,"d":180}]']]));
     });
 
+    const replacing = (t: number) =>
+      make({
+        op: 'addRunDetails',
+        args: { runId: 'r1', steps: [], track: [{ t, d: t * 3, hr: 140 }], replacesTrack: true },
+      });
+    const jsonOf = (t: number) => `[{"t":${t},"d":${t * 3},"hr":140}]`;
+    const tracked = { ...empty, confirmed: { version: 3, doc: after(doc, listed, details(60)) } };
+
+    it('arrive with a track that replaces the one here, also when nothing else changed', async () => {
+      const { sync, replaced } = setup(tracked, {
+        operations: () => page([{ version: 4, id: 'other-1', operation: replacing(60) }]),
+      });
+      await sync.syncNow();
+      expect(replaced.map((r) => r.tracks)).toEqual([new Map([['r1', jsonOf(60)]])]);
+    });
+
+    it('bring no track when they only fill what the run came without', async () => {
+      const filling = make({
+        op: 'addRunDetails',
+        args: { runId: 'r1', steps: [], track: [{ t: 90, d: 270 }], avgHr: 140 },
+      });
+      const { sync, replaced } = setup(tracked, {
+        operations: () => page([{ version: 4, id: 'other-1', operation: filling }]),
+      });
+      await sync.syncNow();
+      expect(replaced).toHaveLength(1);
+      expect(replaced[0]?.doc.runs).toMatchObject([{ avgHr: 140, hasTrack: true }]);
+      expect(replaced[0]?.tracks).toEqual(new Map());
+    });
+
+    it('leave the track of a waiting change that replaces theirs', async () => {
+      const { sync, replaced } = setup(enqueue(tracked, replacing(90), doc, 'mine'), {
+        send: () => Promise.resolve({ status: 'offline' }),
+        operations: () => page([{ version: 4, id: 'other-1', operation: replacing(60) }]),
+      });
+      await sync.syncNow();
+      expect(replaced[0]?.tracks).toEqual(new Map([['r1', jsonOf(90)]]));
+    });
+
+    it('that wait to be sent are shown with their track when it was not written', async () => {
+      const waiting = make({
+        op: 'addRunDetails',
+        args: { ...replacing(90).args, avgHr: 140 },
+      } as Parameters<typeof make>[0]);
+      const { sync, store, replaced } = setup(enqueue(tracked, waiting, doc, 'mine'), {
+        send: () => Promise.resolve({ status: 'offline' }),
+      });
+      await store.replace(tracked.confirmed.doc, new Map());
+      replaced.length = 0;
+      await sync.syncNow();
+      expect(replaced.map((r) => r.tracks)).toEqual([new Map([['r1', jsonOf(90)]])]);
+    });
+
+    it('keep their recording among the tracks while they wait', async () => {
+      const { sync, change, recorded, storage } = setup(tracked, {
+        send: () => Promise.resolve({ status: 'offline' }),
+      });
+      change(replacing(90));
+      await sync.syncNow();
+      expect([...recorded.values()]).toEqual([{ r1: [{ t: 90, d: 270, hr: 140 }] }]);
+      expect(stored(storage)?.queue).toMatchObject([
+        { operation: { args: { track: [], replacesTrack: true } }, recordings: ['r1'] },
+      ]);
+    });
+
+    it('of Health Connect wait with their recording among the tracks, not in the backed-up state', async () => {
+      const id = '5a4b8b1e-0b8f-3c43-9d6c-0f2f1f2f7a01';
+      const { start, end, date, distanceM, movingS, elapsedS } = recordOf(id);
+      const hr = [{ t: 60, d: 200, hr: 151 }];
+      const found = {
+        ...{ workoutId: id, start, end, date, distanceM, movingS, elapsedS },
+        ...{ indoor: false, steps: [], track: hr },
+        source: { bundleId: 'com.garmin.android.apps.connectmobile', name: 'Garmin Connect' },
+      };
+      const { sync, change, recorded, storage } = setup(empty, {
+        send: () => Promise.resolve({ status: 'offline' }),
+      });
+      change(
+        make({
+          op: 'importRuns',
+          args: {
+            ...{ runs: [found], unreadable: [], sent: {}, recordOnly: false },
+            ...{ fromWatch: [], treadmill: [], efforts: [], moveEntryId: 'm1' },
+          },
+        }),
+      );
+      const late = [{ t: 60, d: 200, hr: 152 }];
+      change(
+        make({
+          op: 'addRunDetails',
+          args: { runId: id, steps: [], track: late, distanceM, replacesTrack: true },
+        }),
+      );
+      await sync.syncNow();
+      expect([...recorded.values()]).toEqual([{ [id]: hr }, { [id]: late }]);
+      expect(stored(storage)?.queue).toMatchObject([{ recordings: [id] }, { recordings: [id] }]);
+      expect(storage.getItem(SYNC_KEY)).not.toMatch(/"hr":15[12]/);
+    });
+
     it('keep their track when a later change lists the run again', async () => {
       const { sync, replaced } = setup(empty, {
         operations: () =>

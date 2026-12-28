@@ -9,6 +9,7 @@ import { StatusNotes, exportNote, restoreNote } from '../components/RestoreRow';
 import type { ServerSync } from '../components/ServerGroup';
 import { Button } from '../components/ui/Button';
 import { useExport } from '../lib/export/useExport';
+import type { HealthConnectSync } from '../lib/health/useHealthConnect';
 import type { GarminSync } from '../lib/intervals/useIntervalsSync';
 import { onFirstClick } from '../lib/navigation';
 import { OWN_WORDS } from '../lib/ownWords';
@@ -34,7 +35,7 @@ type IPhone = {
   onAllow(): Promise<void>;
   onNotNow(): void;
 };
-type Android = { garmin: GarminSync };
+type Android = { garmin: GarminSync; health: HealthConnectSync };
 type Props = (IPhone | Android) & { server: ServerSync; onDone(): void; restart?: () => void };
 
 // On a phone's first launch. Page 1 explains how the app works and asks for what this phone needs,
@@ -86,7 +87,8 @@ export const Welcome: FC<Props> = (props) => {
   };
 
   if (page === 'how') {
-    if ('garmin' in props) return <WelcomeHowAndroid garmin={props.garmin} onNext={toWhere} />;
+    if ('garmin' in props)
+      return <WelcomeHowAndroid garmin={props.garmin} health={props.health} onNext={toWhere} />;
     const { watchSupported, onAllow, onNotNow } = props;
     return (
       <WelcomeHowIPhone

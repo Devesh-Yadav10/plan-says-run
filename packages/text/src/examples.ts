@@ -1365,13 +1365,18 @@ export const EXAMPLES: Examples<Shown> = {
         ['2026-12-14', 9, 5],
       ],
       unread: [[1], [2]],
-      closed: [['iPhone'], ['android']],
+      closed: [['iPhone'], ['android'], ['android', 'off'], ['android', 'on']],
       past: {
         offer: [['2026-12-01']],
         progress: [[0], [1], [500, '2025-03-04']],
         done: [[0], [1], [700]],
       },
     },
+  },
+  healthConnect: {
+    since: [['2026-12-28']],
+    missing: [[['distance']], [['distance', 'heartRate', 'speed', 'elevation']]],
+    waiting: [[1], [2]],
   },
   // Last, like their sections in the review list
   server: {

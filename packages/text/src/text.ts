@@ -4,6 +4,7 @@ import { demoText as germanDemo } from './de/app/demo.js';
 import { CALENDAR as GERMAN_CALENDAR } from './de/app/calendar.js';
 import { garminText as germanGarmin } from './de/app/garmin.js';
 import { healthText as germanHealth } from './de/app/health.js';
+import { healthConnectText as germanHealthConnect } from './de/app/healthConnect.js';
 import { planText as germanPlan } from './de/app/plan.js';
 import { progressText as germanProgress } from './de/app/progress.js';
 import { settingsText as germanSettings } from './de/app/settings.js';
@@ -28,6 +29,7 @@ import { demoText } from './en/app/demo.js';
 import { CALENDAR } from './en/app/calendar.js';
 import { garminText } from './en/app/garmin.js';
 import { healthText } from './en/app/health.js';
+import { healthConnectText } from './en/app/healthConnect.js';
 import { planText } from './en/app/plan.js';
 import { progressText } from './en/app/progress.js';
 import { settingsText } from './en/app/settings.js';
@@ -60,6 +62,7 @@ import { demoText as hungarianDemo } from './hu/app/demo.js';
 import { CALENDAR as HUNGARIAN_CALENDAR } from './hu/app/calendar.js';
 import { garminText as hungarianGarmin } from './hu/app/garmin.js';
 import { healthText as hungarianHealth } from './hu/app/health.js';
+import { healthConnectText as hungarianHealthConnect } from './hu/app/healthConnect.js';
 import { planText as hungarianPlan } from './hu/app/plan.js';
 import { progressText as hungarianProgress } from './hu/app/progress.js';
 import { settingsText as hungarianSettings } from './hu/app/settings.js';
@@ -108,6 +111,7 @@ function englishWith(format: Format) {
     format,
     garmin: garminText(format, plural),
     health: healthText(format, plan),
+    healthConnect: healthConnectText(format, plural),
     language: 'en' as Language,
     phaseName: PHASE_NAMES,
     plan,
@@ -158,6 +162,7 @@ export function hungarian(region?: string): Text {
     format,
     garmin: hungarianGarmin(format),
     health: hungarianHealth(format, plan),
+    healthConnect: hungarianHealthConnect(format),
     language: 'hu',
     phaseName: hungarianNames.PHASE_NAMES,
     plan,
@@ -203,6 +208,7 @@ export function german(region?: string): Text {
     format,
     garmin: germanGarmin(format),
     health: germanHealth(format, plan),
+    healthConnect: germanHealthConnect(format),
     language: 'de',
     phaseName: germanNames.PHASE_NAMES,
     plan,

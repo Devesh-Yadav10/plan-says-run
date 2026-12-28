@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import type { TrackPoint } from '@plansays/engine';
 import type { ConnectProblem } from '@plansays/text';
 import type { TrainingDocument } from '@plansays/training';
+import { forgetReplacedHealth } from '../health/forget';
 import { PAST_KEY, forgetReplacedPast } from '../intervals/past';
 import { RUNS_KEY, forgetReplaced } from '../intervals/runs';
 import type { PlanStorage } from '../planStore';
@@ -199,16 +200,22 @@ async function download(s: Session, deps: ConnectDeps, got: Download): Promise<C
   if ('status' in tracks) return failed(tracks.status);
   const state = stateOf(s, deps, got);
   const kept = new Set(got.doc.runs.map((r) => r.id));
-  const phoneRuns = deps.store.doc().runs.map((r) => r.id);
+  const phone = deps.store.doc();
+  const phoneRuns = phone.runs.map((r) => r.id);
   // Before the replacing, which restarts the app. When that fails the phone still holds the runs
   const replaced = new Set(phoneRuns.filter((id) => !kept.has(id)));
   const goOnNoting = forgetReplaced(deps.storage, replaced);
   forgetReplacedPast(deps.storage, replaced);
+  const keptActivities = new Set(got.doc.activities.map((a) => a.id));
+  const activities = phone.activities.map((a) => a.id).filter((id) => !keptActivities.has(id));
+  const health = forgetReplacedHealth(new Set([...replaced, ...activities]));
   try {
+    await health.forgotten;
     await flushStorage([RUNS_KEY, PAST_KEY]);
     await deps.replaceAll(got.doc, tracks, () => state);
   } catch (e) {
     goOnNoting();
+    health.goOn();
     console.error('Could not replace the training from the server', nameOf(e));
     return failed('notReplaced');
   }

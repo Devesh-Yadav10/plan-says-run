@@ -100,6 +100,7 @@ export const SECTIONS = {
   calendar: ['calendar'],
   garmin: ['garmin'],
   android: ['shell.oldWebView'],
+  healthConnect: ['healthConnect'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type SectionId = keyof typeof SECTIONS;

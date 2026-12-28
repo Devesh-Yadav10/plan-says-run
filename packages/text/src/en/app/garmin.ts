@@ -140,22 +140,28 @@ export const garminText = (f: Format, plural: Plural) => ({
       }),
     failed: { title: "Couldn't get your runs", sub: AGAIN },
     ended: { title: 'Access ended', sub: 'Connect again to get your new runs.' },
-    closed: (device: Device) => ({
+    // healthConnect: on Android, once it is known and where the phone can have it
+    closed: (device: Device, healthConnect?: 'on' | 'off') => ({
       title: 'Garmin no longer shares your runs this way',
       sub:
         device === 'iPhone'
           ? 'Turn on saving to Apple Health in the Garmin Connect app, and Plan Says Run gets them from there.'
-          : 'Mark your runs as done by hand for now.',
+          : healthConnect === 'on'
+            ? 'Health Connect is connected, so the runs may come in from there, if the Garmin Connect app shares them with it. Until then, mark them as done by hand.'
+            : healthConnect === 'off'
+              ? 'Connect Health Connect in Settings, and the runs may come in from there, if the Garmin Connect app shares them with it. Until then, mark them as done by hand.'
+              : 'Mark your runs as done by hand for now.',
     }),
     // On Android: looking for a run while the app is closed, and the notification that it is in.
     // explain: before the phone asks
     notice: {
       explain: {
         title: 'Know when your run is in',
-        body: [
-          "On days with a hard run, Plan Says Run can look for it at intervals.icu while the app is closed, at most twice a day. When it's there, you get a notification and can add how it felt.",
+        body: "On days with a hard run, Plan Says Run can look for it at intervals.icu while the app is closed, at most twice a day. When it's there, you get a notification and can add how it felt.",
+        phoneAsks:
           'Your phone asks for your permission next. Without it, Plan Says Run only looks when you open it.',
-        ],
+        startsNow:
+          "The checks start when you tap Continue. To stop them, turn off notifications in Android's settings.",
       },
       // The notification
       arrived: 'Your run is here',

@@ -97,13 +97,30 @@ finished runs, which haven't been tried with a real account yet.
   when it covers at least half of it, and the laps fill in your rep paces when they fit the session. Runs
   since the day you allowed it come in by themselves, also when you haven't opened the app for a while.
   Runs from Strava don't come in. If you connected before, choose "Get your finished runs" on the same page.
-- **A notification when your run is in (Android).** With notifications on, the app looks for your run while
+- **A notification when your run is in (Android).** If you choose it, the app looks for your run while
   it's closed, on days with a hard run and at most twice a day. When it's there, it asks how the run felt.
 - **Add your past runs.** One tap on that page also brings in the runs from before that day. You can stop
   and go on later. They count in your totals and don't change your plan. Their laps and heart rate curve
   come when you open a run on your phone, and until then a run only counts for a record with its whole
   distance.
-- **No run counts twice.** On an iPhone the same run can also come in through Apple Health. It counts once.
+- **No run counts twice.** The same run can also come in through Apple Health on an iPhone, or Health Connect
+  on Android. It counts once.
+
+## Health Connect
+
+This needs the app on an **Android** phone. Health Connect is where Android keeps what running and watch
+apps save. Up to Android 13 it is an app from the Play Store, which Plan Says Run offers to install. This is
+experimental: it hasn't been tried with a real watch yet.
+
+- **Finished runs come in.** Connect it under Settings, Health Connect, or in the welcome. Android then asks
+  what the app may read. New runs come in when you open the app. A run on the day of a planned one marks it
+  as done when it covers at least half of it.
+- **You choose which apps share.** Your running app or the app of your watch has to save its runs in Health
+  Connect, which you turn on in that app. What comes with a run depends on that app.
+- **You choose what is read.** Your runs need "Exercise", and "Distance" to mark a planned run as done. You
+  can leave out heart rate, speed and climb, and the page says what is missing.
+- **Other workouts too.** They show beside your runs. After a big one, it offers to go easier on the run that
+  follows.
 
 ## Runs and progress
 

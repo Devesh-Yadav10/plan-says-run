@@ -66,6 +66,7 @@ describe('parseHash', () => {
     ['settingsServer', '/settings/server'],
     ['settingsCalendar', '/settings/calendar'],
     ['settingsGarmin', '/settings/garmin'],
+    ['settingsHealth', '/settings/health'],
     ['settingsData', '/settings/data'],
     ['settingsDeveloper', '/settings/developer'],
     ['weeks', '/weeks'],

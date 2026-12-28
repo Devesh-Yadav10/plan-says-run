@@ -103,6 +103,7 @@ const PLACES: Partial<Record<Route['name'], NamedPlace>> = {
   settings: 'settings',
   settingsCalendar: 'calendar',
   settingsGarmin: 'garmin',
+  settingsHealth: 'healthConnect',
   settingsServer: 'server',
   settingsData: 'data',
   settingsDeveloper: 'developer',

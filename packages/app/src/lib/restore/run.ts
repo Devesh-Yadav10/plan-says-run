@@ -37,17 +37,17 @@ export async function putTracksBack(
   { tracks }: StorageHold,
   earlier: ReadonlyMap<string, string | undefined>,
 ): Promise<void> {
-  const attempt = async (id: string, change: Promise<void>) => {
+  const attempt = async (change: Promise<void>) => {
     try {
       await change;
     } catch (e) {
-      logFailure(`Could not put the track of run ${id} back after a failed change.`, e);
+      logFailure('Could not put the track of a run back after a failed change.', e);
     }
   };
   // Removing first makes room for the earlier texts
-  for (const id of earlier.keys()) await attempt(id, tracks.remove(id));
+  for (const id of earlier.keys()) await attempt(tracks.remove(id));
   for (const [id, text] of earlier) {
-    if (text !== undefined) await attempt(id, tracks.write(id, text));
+    if (text !== undefined) await attempt(tracks.write(id, text));
   }
 }
 

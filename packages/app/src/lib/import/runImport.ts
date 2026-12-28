@@ -1,10 +1,16 @@
 import { countsForPaceCheck, isInstant, logFor, paceCheck, plannedId } from '@plansays/engine';
-import type { IsoDate, Plan } from '@plansays/engine';
+import type { IsoDate, Plan, RunSummary, TrackPoint } from '@plansays/engine';
 import type { Text } from '@plansays/text';
-import { ImportInvariantError, runAt } from '@plansays/training';
-import type { ImportInput, ImportOutcome, ImportState, TrainingDocument } from '@plansays/training';
-import type { Notice, RunImportPlugin } from '@plansays/capacitor-watch';
-import { localToday } from '../dates';
+import { ImportInvariantError, recordOf, runAt } from '@plansays/training';
+import type {
+  ImportInput,
+  ImportOutcome,
+  ImportState,
+  OperationBody,
+  TrainingDocument,
+} from '@plansays/training';
+import type { NativeFoundRun, Notice, RunImportPlugin } from '@plansays/capacitor-watch';
+import { isValidIsoDate, localToday } from '../dates';
 import { isIntervalsRun } from '../intervals/foundRun';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
@@ -18,25 +24,55 @@ type Deps = {
   unsaved: ImportState | undefined;
 };
 
-// The day the run ended, on this phone
-export const dated = <T extends { readonly end: string }>(
+// The day the run ended, where it was run when that is known, else on this phone
+export function dated<T extends { readonly end: string; readonly date?: string }>(
   run: T,
   today: IsoDate,
-): T & { date: IsoDate } => ({
-  ...run,
-  date: isInstant(run.end) ? localToday(new Date(run.end)) : today,
-});
+): T & { date: IsoDate } {
+  if (run.date !== undefined && isValidIsoDate(run.date)) return { ...run, date: run.date };
+  return { ...run, date: isInstant(run.end) ? localToday(new Date(run.end)) : today };
+}
+
+const hasHeartRate = (track: readonly TrackPoint[]) => track.some((p) => p.hr !== undefined);
+
+// What a run read again has for the one the app holds. track: the stored one of `held`, when it has
+// one. Its curve gives way only for the first with a heart rate. undefined when the run makes no sense
+export function lateDetails(
+  run: NativeFoundRun,
+  held: RunSummary,
+  track: readonly TrackPoint[] | undefined,
+): Extract<OperationBody, { op: 'addRunDetails' }>['args'] | undefined {
+  const record = recordOf(run, held.date, () =>
+    console.warn('Left out details of a run that make no sense'),
+  );
+  if (record === undefined) return undefined;
+  const replacesTrack = held.hasTrack && hasHeartRate(record.track) && !hasHeartRate(track ?? []);
+  return {
+    runId: held.id,
+    steps: record.steps ?? [],
+    track: held.hasTrack && !replacesTrack ? [] : record.track,
+    distanceM: record.distanceM,
+    ...(record.ascentM !== undefined && { ascentM: record.ascentM }),
+    ...(record.avgHr !== undefined && { avgHr: record.avgHr }),
+    ...(replacesTrack && { replacesTrack }),
+  };
+}
 
 // What an import needs from Health and the phone: the found runs with the day each ended, the sent
 // record, the import state and the Watch ratings. The ratings are read for every found run and every
 // workout the state names, except in record-only mode, which changes no log. Not for those from
 // intervals.icu: Health refuses a whole request for one id it can't have given.
+// late: runs handled before, with data they came without.
 // The move's undo entry id is left to the sender, made when it sends the import.
 export async function gatherImport(
   deps: Deps,
   today: IsoDate,
   recordOnly: boolean,
-): Promise<{ input: Omit<ImportInput, 'moveEntryId'>; failed: number }> {
+): Promise<{
+  input: Omit<ImportInput, 'moveEntryId'>;
+  failed: number;
+  late?: readonly NativeFoundRun[];
+}> {
   const { sent, readable } = readSent(deps.storage);
   if (!readable) {
     console.warn(
@@ -44,7 +80,7 @@ export async function gatherImport(
     );
   }
   const { fromWatch, treadmill } = deps.unsaved ?? loadImportState(deps.storage);
-  const { runs, failed, unreadable } = await deps.plugin.foundRuns();
+  const { runs, failed, unreadable, late } = await deps.plugin.foundRuns();
   const workoutIds = [
     ...new Set([
       ...runs.map((r) => r.workoutId),
@@ -78,6 +114,7 @@ export async function gatherImport(
       efforts,
     },
     failed,
+    ...(late && { late }),
   };
 }
 

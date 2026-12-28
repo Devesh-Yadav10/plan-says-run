@@ -31,7 +31,7 @@ import { SENT_KEY, createWatchSync, loadSent } from '../watch/sync';
 import { saveImportState } from './importState';
 import { importPass } from '../../test/importPass';
 import { recorded } from '../../test/laps';
-import { gatherImport } from './runImport';
+import { dated, gatherImport } from './runImport';
 
 const text = textFor('en');
 
@@ -182,6 +182,18 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
     },
   };
 }
+
+describe('dated', () => {
+  const end = endOn(TODAY);
+  it.each([
+    ['its own when it has one', { end, date: '2026-01-02' }, '2026-01-02'],
+    ['that of its end here without one', { end }, TODAY],
+    ['that of its end here when its own is none', { end, date: '2026-02-30' }, TODAY],
+    ['today when its end is no time either', { end: 'x', date: '' }, '2026-01-01'],
+  ])('gives a run the day: %s', (_, run, date) => {
+    expect(dated(run, '2026-01-01')).toEqual({ ...run, date });
+  });
+});
 
 const unlogged = (workoutId: string, date: IsoDate) => ({
   id: `unlogged-${workoutId}`,

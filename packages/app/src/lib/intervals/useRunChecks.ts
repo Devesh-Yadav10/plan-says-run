@@ -19,6 +19,7 @@ export type RunChecksState = {
   // undefined: not on this device, not known yet, or no runs come through the connection (any more)
   notifications: RunCheckStatus['notifications'] | undefined;
   asking: boolean; // the sheet that explains it is wanted
+  phoneAsks: boolean; // the phone itself asks after the sheet
   shown(): void; // the sheet is on screen
   explain(): void;
   allow(): Promise<void>;
@@ -171,6 +172,7 @@ export function useRunChecks({
   return {
     notifications,
     asking: notifications === 'ask' && (sheet === 'open' || opensItself),
+    phoneAsks: status?.phoneAsks === true,
     shown: useCallback(() => {
       if (!available || storageHeld()) return;
       setSheet('open');

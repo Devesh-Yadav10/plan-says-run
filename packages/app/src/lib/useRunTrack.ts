@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { RunSummary, TrackPoint } from '@plansays/engine';
 import { loadTrack } from './runStore';
 import { trackStore } from './storage';
+import { errorName } from './wipe/launch';
 
 export type TrackState =
   { kind: 'loading' } | { kind: 'ready'; track: readonly TrackPoint[] } | { kind: 'unreadable' };
@@ -33,7 +34,7 @@ export function useRunTrack(run: RunSummary | undefined, isWaiting = false): Tra
     loadTrack(trackStore(), id).then(
       (track) => show(track ? { kind: 'ready', track } : { kind: 'unreadable' }),
       (e: unknown) => {
-        console.warn(`Could not read the track of run ${id}`, e);
+        console.warn(`Could not read the track of a run: ${errorName(e)}`);
         show({ kind: 'unreadable' });
       },
     );

@@ -232,6 +232,11 @@ describe('runRestore', () => {
     });
     expect(await runRestore(file, now)).toBe('noSpace');
     expect(Object.keys(stored())).toEqual([trackKey(tracked)]);
+    expect(vi.mocked(console.error).mock.calls).toContainEqual([
+      'Could not put the track of a run back after a failed change.',
+      'Error',
+    ]);
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(tracked);
     expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(true);
   });
 

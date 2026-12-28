@@ -110,20 +110,25 @@ export const garminText = (f: Format): Text['garmin'] => ({
       title: 'Megszűnt a hozzáférés',
       sub: 'Csatlakozz újra, hogy megkapd az új futásaidat.',
     },
-    closed: (device) => ({
+    closed: (device, healthConnect) => ({
       title: 'A Garmin így már nem adja tovább a futásaidat',
       sub:
         device === 'iPhone'
           ? 'Kapcsold be a Garmin Connect appban az Egészség appba való mentést, és a Plan Says Run onnan kapja meg őket.'
-          : 'Egyelőre te jelöld teljesítettként a futásaidat.',
+          : healthConnect === 'on'
+            ? 'A Health Connect csatlakoztatva van: ha a Garmin Connect app megosztja vele a futásaidat, onnan megérkezhetnek. Addig te jelöld őket teljesítettként.'
+            : healthConnect === 'off'
+              ? 'Csatlakoztasd a Beállításokban a Health Connectet: ha a Garmin Connect app megosztja vele a futásaidat, onnan megérkezhetnek. Addig te jelöld őket teljesítettként.'
+              : 'Egyelőre te jelöld teljesítettként a futásaidat.',
     }),
     notice: {
       explain: {
         title: 'Tudd meg, ha megérkezett a futásod',
-        body: [
-          'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti az intervals.icu oldalon, amikor az app be van zárva, naponta legfeljebb kétszer. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
+        body: 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti az intervals.icu oldalon, amikor az app be van zárva, naponta legfeljebb kétszer. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
+        phoneAsks:
           'A telefonod ezután engedélyt kér tőled. Enélkül a Plan Says Run csak akkor keresi, amikor megnyitod.',
-        ],
+        startsNow:
+          'A keresés akkor indul, amikor a „Tovább” gombra koppintasz. Ha le szeretnéd állítani, kapcsold ki az értesítéseket az Android beállításaiban.',
       },
       arrived: 'Megérkezett a futásod',
       row: {

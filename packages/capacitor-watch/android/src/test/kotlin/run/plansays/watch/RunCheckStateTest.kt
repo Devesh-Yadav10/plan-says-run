@@ -96,10 +96,21 @@ class RunCheckStateTest {
     }
 
     @Test
-    fun `Android asks once, from Android 13 on`() {
-        assertEquals("on", notificationsOf(isAllowed = true, canAsk = true, wasAsked = false))
-        assertEquals("ask", notificationsOf(isAllowed = false, canAsk = true, wasAsked = false))
-        assertEquals("off", notificationsOf(isAllowed = false, canAsk = true, wasAsked = true))
-        assertEquals("off", notificationsOf(isAllowed = false, canAsk = false, wasAsked = false))
+    fun `the checks ask until the runner chose Continue, and are off once nothing can turn them on`() {
+        for ((isAllowed, canAsk, wasAsked, expected) in listOf(
+            Case(isAllowed = true, canAsk = true, wasAsked = true, "on"),
+            Case(isAllowed = true, canAsk = true, wasAsked = false, "ask"),
+            Case(isAllowed = true, canAsk = false, wasAsked = true, "on"),
+            Case(isAllowed = true, canAsk = false, wasAsked = false, "ask"),
+            Case(isAllowed = false, canAsk = true, wasAsked = true, "off"),
+            Case(isAllowed = false, canAsk = true, wasAsked = false, "ask"),
+            Case(isAllowed = false, canAsk = false, wasAsked = true, "off"),
+            Case(isAllowed = false, canAsk = false, wasAsked = false, "off"),
+        )) {
+            val input = "isAllowed=$isAllowed canAsk=$canAsk wasAsked=$wasAsked"
+            assertEquals(input, expected, notificationsOf(isAllowed, canAsk, wasAsked))
+        }
     }
+
+    private data class Case(val isAllowed: Boolean, val canAsk: Boolean, val wasAsked: Boolean, val expected: String)
 }

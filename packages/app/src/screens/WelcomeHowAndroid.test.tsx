@@ -1,15 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerSync } from '../components/ServerGroup';
+import type { HealthConnectSync } from '../lib/health/useHealthConnect';
 import type { GarminSync } from '../lib/intervals/useIntervalsSync';
 import { pressBack } from '../lib/navigation';
 import { garminSync } from '../test/garminSync';
+import { healthConnected, healthConnectSync, healthStatus } from '../test/healthConnectSync';
 import { Welcome } from './Welcome';
 
 const HOW = 'How Plan Says Run works';
 const WHERE = 'Where should your training live?';
 
-function show(first: Partial<GarminSync> = {}) {
+function show(first: Partial<GarminSync> = {}, firstHealth: Partial<HealthConnectSync> = {}) {
   const server: ServerSync = {
     sync: undefined,
     status: undefined,
@@ -23,11 +25,22 @@ function show(first: Partial<GarminSync> = {}) {
     }),
   };
   const garmin = garminSync(first);
-  const page = (over: Partial<GarminSync> = {}) => (
-    <Welcome garmin={{ ...garmin, ...over }} server={server} onDone={vi.fn()} />
+  const health = healthConnectSync({ status: undefined, ...firstHealth });
+  const page = (over: Partial<GarminSync> = {}, healthOver: Partial<HealthConnectSync> = {}) => (
+    <Welcome
+      garmin={{ ...garmin, ...over }}
+      health={{ ...health, ...healthOver }}
+      server={server}
+      onDone={vi.fn()}
+    />
   );
   const { rerender } = render(page());
-  return { garmin, becomes: (over: Partial<GarminSync>) => rerender(page(over)) };
+  return {
+    garmin,
+    health,
+    becomes: (over: Partial<GarminSync>) => rerender(page(over)),
+    healthBecomes: (over: Partial<HealthConnectSync>) => rerender(page({}, over)),
+  };
 }
 
 const heading = (name: string) => screen.getByRole('heading', { level: 1, name });
@@ -120,4 +133,64 @@ it('a watch disconnected before can be connected again', () => {
   show({ removal: 'left' });
   click('Connect your watch');
   sheet().getByText(/^Runs of the next 14 days may still be in intervals\.icu/);
+});
+
+describe('the row on what follows a run', () => {
+  const CONNECT = 'Connect Health Connect';
+  const byHand = 'After a run Mark it as done, and your plan follows how it went.';
+  const row = () => screen.getAllByRole('listitem')[2]?.textContent;
+
+  it.each([
+    ['is not known', undefined],
+    ['is not available', healthStatus({ phone: 'unavailable' })],
+  ])('says to mark the run while Health Connect %s', (_, status) => {
+    show({}, { status });
+    expect(row()).toBe(byHand);
+    expect(screen.queryByRole('button', { name: CONNECT })).toBeNull();
+  });
+
+  it('connects Health Connect after the sheet, and stays on the page', () => {
+    const { health, healthBecomes } = show({}, { status: healthStatus() });
+    expect(row()).toContain('Finished runs can come back from Health Connect');
+    click(CONNECT);
+    const ask = within(screen.getByRole('dialog', { name: 'Get your runs from Health Connect' }));
+    expect(health.connect).not.toHaveBeenCalled();
+    fireEvent.click(ask.getByRole('button', { name: 'Continue' }));
+    expect(health.connect).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    healthBecomes({ busy: true });
+    click('Connecting…');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    healthBecomes({ status: healthConnected() });
+    expect(row()).toBe(
+      'After a run Health Connect is connected. Your finished runs come back from there.',
+    );
+    expect(screen.queryByRole('button', { name: CONNECT })).toBeNull();
+    heading(HOW);
+    screen.getByRole('button', { name: 'Connect your watch' });
+    screen.getByRole('button', { name: 'Not now' });
+  });
+
+  it.each([
+    ['install', 'Install Health Connect'],
+    ['update', 'Update Health Connect'],
+  ] as const)('opens the store to %s it', (phone, name) => {
+    const { health } = show({}, { status: healthStatus({ phone }) });
+    click(name);
+    expect(health.openStore).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each([
+    [
+      'refused',
+      /^After a run Your runs weren't allowed\. You can still allow them later in Settings\./,
+    ],
+    ['failed', /^After a run Something went wrong with Health Connect\. .*open it again\.Connect/],
+  ] as const)('says when connecting was %s, and can try again', (problem, said) => {
+    show({}, { status: healthStatus(), problem });
+    expect(row()).toMatch(said);
+    click(CONNECT);
+    screen.getByRole('dialog');
+  });
 });

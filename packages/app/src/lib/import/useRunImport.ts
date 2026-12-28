@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { RunImport } from '@plansays/capacitor-watch';
-import type { NativeActivity } from '@plansays/capacitor-watch';
+import type { NativeActivity, NativeFoundRun } from '@plansays/capacitor-watch';
 import { ImportInvariantError, makeOperation, recordOf, renamedIn } from '@plansays/training';
 import type {
   ChainState,
@@ -11,16 +11,19 @@ import type {
   TrainingDocument,
 } from '@plansays/training';
 import { localToday } from '../dates';
+import { answerInTime } from '../health/answerInTime';
+import { isTrainingReplaced } from '../health/forget';
 import { goToHash } from '../navigation';
 import { ACTIVITIES_KEY } from '../activityStore';
 import type { ImportFound } from '../intervals/runs';
 import { phone } from '../phone';
 import { PLAN_KEY, newId } from '../planStore';
-import { RUN_SUMMARIES_KEY } from '../runStore';
-import { flushStorage, readWriteStorage } from '../storage';
+import { RUN_SUMMARIES_KEY, loadTrack } from '../runStore';
+import { flushStorage, readWriteStorage, trackStore } from '../storage';
 import { useText } from '../text';
 import type { TrainingStore } from '../trainingStore';
 import { forgetSent, withSentRenamed } from '../watch/sync';
+import { errorName } from '../wipe/launch';
 import { activityRecordsOf } from './activityImport';
 import {
   clearImportFailure,
@@ -37,7 +40,8 @@ import {
   withoutTreadmillRun,
 } from './importState';
 import type { PendingTreadmill } from './importState';
-import { dated, gatherImport, noticesOf } from './runImport';
+import { warnLeftOut } from './leftOut';
+import { dated, gatherImport, lateDetails, noticesOf } from './runImport';
 
 type Options = {
   // The chain the app shows
@@ -94,7 +98,27 @@ function followingChanges(
   };
 }
 
-const listenerFailed = (e: unknown) => console.error('Run import listener failed', e);
+// Android's log names no run: ids and values are left out
+const logFailure = (what: string, e: unknown) =>
+  phone().health === 'connect' ? console.error(`${what}: ${errorName(e)}`) : console.error(what, e);
+const warnOf = (message: string) =>
+  phone().health === 'connect' ? warnLeftOut(message) : console.warn(message);
+
+// undefined without an answer: nothing is read then, and nothing waits for it
+async function isHealthConnected(): Promise<boolean | undefined> {
+  try {
+    return (await answerInTime(RunImport.status())).historyAsked;
+  } catch (e) {
+    console.warn(`Could not ask Health Connect for runs: ${errorName(e)}`);
+    return undefined;
+  }
+}
+
+// The runner can disconnect, or take the permissions away, while a pass reads
+const isDisconnected = async (): Promise<boolean> =>
+  phone().health === 'connect' && (await isHealthConnected()) === false;
+
+const listenerFailed = (e: unknown) => logFailure('Run import listener failed', e);
 
 // Returns the cleanup; a listener that cannot be added or removed is logged
 function listen(add: () => Promise<PluginListenerHandle>): () => void {
@@ -105,7 +129,8 @@ function listen(add: () => Promise<PluginListenerHandle>): () => void {
   return () => void handle.then((h) => h?.remove()).catch(listenerFailed);
 }
 
-// Logs the runs the watch finished: on start, when HealthKit reports new runs and on resume
+// Logs the finished runs of Apple Health or Health Connect: on start, when the phone reports new runs
+// and on resume
 // active: passes run, on start, on resume and when Health reports runs
 // settled: no pass runs, or the first pass since launch has ended, however it ended
 export function useRunImport({
@@ -127,7 +152,7 @@ export function useRunImport({
   importFailedActivitiesOnly: boolean;
   active: boolean;
   settled: boolean;
-  // Runs of another source than Health
+  // Runs of intervals.icu
   importFound: ImportFound;
   // A pass runs, or waits for its turn or for the phone to be unlocked
   isImporting: () => boolean;
@@ -191,7 +216,7 @@ export function useRunImport({
   const followDeletions = useCallback(async () => {
     const { workoutIds, anchor } = await RunImport.deletedRuns();
     const held = docRef.current();
-    if (held.chain === undefined) return;
+    if (health !== 'connect' && held.chain === undefined) return;
     const deleted = new Set(workoutIds);
     const goneActivities = held.activities.filter((a) => deleted.has(a.id)).map((a) => a.id);
     if (goneActivities.length > 0) {
@@ -212,8 +237,10 @@ export function useRunImport({
       }
       await flushStorage([RUN_SUMMARIES_KEY, PLAN_KEY]);
     }
+    // Else the training that takes its place would keep them
+    if (isTrainingReplaced()) return;
     await RunImport.confirmDeleted({ anchor });
-  }, []);
+  }, [health]);
 
   // Records the activities Health found; returns the ids to acknowledge. A failure is logged and
   // reported, and does not hold back the runs: the activities are read again on a later pass.
@@ -226,11 +253,12 @@ export function useRunImport({
       ({ activities } = await RunImport.foundActivities());
     } catch (e) {
       if (isLockedError(e)) throw e;
-      console.error('Could not read the activities', e);
+      if (await isDisconnected()) return { handled: [], failed: false };
+      logFailure('Could not read the activities', e);
       return { handled: [], failed: true };
     }
     const held = new Set(docRef.current().activities.map((a) => a.id));
-    const fresh = activityRecordsOf(activities).filter((a) => !held.has(a.id));
+    const fresh = activityRecordsOf(activities, warnOf).filter((a) => !held.has(a.id));
     // Acknowledged with the rest: one that cannot be recorded would only come back
     const handled = activities.map((a) => a.workoutId);
     if (fresh.length > 0) {
@@ -243,6 +271,32 @@ export function useRunImport({
     // Always, so an activity recorded earlier is not acknowledged before its write reached the disk
     await flushStorage([ACTIVITIES_KEY]);
     return { handled, failed: false };
+  }, []);
+
+  // Fills in what came after its run, without a change to a log; returns the ids to acknowledge. After a
+  // failure the runs are given again
+  const completeRuns = useCallback(async (late: readonly NativeFoundRun[]) => {
+    if (late.length === 0) return { handled: [], failed: false };
+    try {
+      for (const run of late) {
+        const held = docRef.current().runs.find((r) => r.id === run.workoutId);
+        // Deleted since
+        if (held === undefined) continue;
+        const track = held.hasTrack ? await loadTrack(trackStore(), held.id) : undefined;
+        const args = lateDetails(run, held, track);
+        if (args === undefined) continue;
+        const op = operationOf(() => ({ op: 'addRunDetails' as const, args }));
+        if (!(await dispatchRunsRef.current(op)).saved) {
+          throw new NotSavedError('The details of a run were not saved');
+        }
+      }
+      // Always, so that nothing filled in earlier is acknowledged before it is on disk
+      await flushStorage([RUN_SUMMARIES_KEY]);
+      return { handled: late.map((run) => run.workoutId), failed: false };
+    } catch (e) {
+      logFailure('Could not complete the runs', e);
+      return { handled: [], failed: true };
+    }
   }, []);
 
   // Resolves once all of it is on disk; rejects when it isn't
@@ -264,7 +318,7 @@ export function useRunImport({
       if (outcome.kind !== 'import') {
         throw new ImportInvariantError('The import gave no import outcome');
       }
-      for (const warning of outcome.warnings) console.warn(warning);
+      for (const warning of outcome.warnings) warnOf(warning);
       // Unacknowledged runs come back on a later pass
       if (!saved) throw new NotSavedError('The imported runs were not saved');
       // Same content keeps the same list, so the watch sync does not run again for nothing
@@ -279,6 +333,21 @@ export function useRunImport({
     },
     [withoutForgotten],
   );
+
+  // Without a plan. Resolves once all of it is on disk; rejects when it isn't
+  const recordFound = useCallback(async (runs: ImportInput['runs']) => {
+    // A record takes the place of the held one, and with it its planned run and details
+    const held = new Set(docRef.current().runs.map((r) => r.id));
+    const records = runs
+      .filter((run) => !held.has(run.workoutId))
+      .flatMap((run) => recordOf(run, run.date, warnOf) ?? []);
+    // Also without any, as one held may still wait for its save
+    const op = operationOf(() => ({ op: 'recordRuns' as const, args: { records } }));
+    if (!(await dispatchRunsRef.current(op)).saved) {
+      throw new NotSavedError('The runs were not saved');
+    }
+    await flushStorage([RUN_SUMMARIES_KEY]);
+  }, []);
 
   const importFound = useCallback<ImportFound>(
     (found, isCurrent) =>
@@ -300,52 +369,72 @@ export function useRunImport({
           });
           return;
         }
-        const records = runs.flatMap((run) => recordOf(run, run.date, console.warn) ?? []);
-        const op = operationOf(() => ({ op: 'recordRuns' as const, args: { records } }));
-        if (!(await dispatchRunsRef.current(op)).saved) {
-          throw new NotSavedError('The runs were not saved');
-        }
-        await flushStorage([RUN_SUMMARIES_KEY]);
+        await recordFound(runs);
       }),
-    [inTurn, importIntoPlan],
+    [inTurn, importIntoPlan, recordFound],
   );
 
   // Saves before it acknowledges, so a run is only marked handled once its log is kept. A save
   // that failed leaves its changes to be written with the next one, so a later pass acknowledges
   // the runs once everything is on disk. Reports whether the pass failed; undefined when it ran no
-  // import.
+  // import and an earlier failure stands.
   const pass = useCallback(async (): Promise<boolean | 'activities' | undefined> => {
-    if (docRef.current().chain === undefined) return undefined;
+    // On Android the runs are recorded without a plan, as those of intervals.icu are
+    if (health !== 'connect' && docRef.current().chain === undefined) return undefined;
     // Until the runner answers the Health history prompt the read types (tracks, heart rate) read as
     // empty, and a run imported then would keep an empty track for good. Authorizing starts the
     // observers, whose first runsChanged runs the pass.
-    if (!(await RunImport.status()).historyAsked) return undefined;
+    if (health === 'connect') {
+      const isConnected = await isHealthConnected();
+      if (!isConnected) return isConnected;
+    } else if (!(await RunImport.status()).historyAsked) return undefined;
     const read = docRef.current();
-    const { input: gathered, failed } = await gatherImport(
+    const {
+      input: gathered,
+      failed,
+      late = [],
+    } = await gatherImport(
       { plugin: RunImport, storage: readWriteStorage, unsaved: unsavedImportRef.current() },
       localToday(new Date()),
       recordOnlyRef.current(),
     );
     const input = followingChanges(gathered, read, docRef.current());
-    const { before, after, outcome, today } = await importIntoPlan(input);
+    // Read now, as a plan can be made or ended while the runs are read
+    let imported: Awaited<ReturnType<typeof importIntoPlan>> | undefined;
+    if (health === 'connect' && docRef.current().chain === undefined) await recordFound(input.runs);
+    else imported = await importIntoPlan(input);
+    const completed = await completeRuns(late);
     const activities = await saveActivityPass();
-    // A notification that cannot be posted must not hold back the acknowledgement
-    const notices = noticesOf(before, after, outcome, today, textRef.current, input.runs);
+    // Android's own check tells about runs. A notification that cannot be posted must not hold back
+    // the acknowledgement
+    const notices =
+      health === 'apple' && imported
+        ? noticesOf(
+            imported.before,
+            imported.after,
+            imported.outcome,
+            imported.today,
+            textRef.current,
+            input.runs,
+          )
+        : [];
     for (const notice of notices) {
       await RunImport.notify(notice).catch((e: unknown) =>
         console.error('Could not post a run notification', e),
       );
     }
+    if (isTrainingReplaced()) return undefined;
+    const handled = imported?.outcome.handledWorkoutIds ?? input.runs.map((run) => run.workoutId);
     await RunImport.markHandled({
-      workoutIds: [...outcome.handledWorkoutIds, ...activities.handled],
+      workoutIds: [...handled, ...completed.handled, ...activities.handled],
     });
     // Only after the ack: a run that comes back must still find its sent workout, or the next
     // pass would report a logged run as one it could not log
-    forgetSent(readWriteStorage, outcome.handledPlanIds);
+    if (imported) forgetSent(readWriteStorage, imported.outcome.handledPlanIds);
     await followDeletions();
-    if (outcome.waiting || failed > 0) return true;
+    if (imported?.outcome.waiting || failed > 0 || completed.failed) return true;
     return activities.failed ? 'activities' : false;
-  }, [followDeletions, saveActivityPass, importIntoPlan]);
+  }, [health, followDeletions, completeRuns, saveActivityPass, importIntoPlan, recordFound]);
 
   // One pass at a time; requests made meanwhile run one more pass. finished() releases
   // the background time HealthKit gave the app, also after a failure.
@@ -359,14 +448,16 @@ export function useRunImport({
       do {
         again.current = false;
         locked.current = false;
-        const failed = await inTurn(pass).catch((e: unknown) => {
+        const failed = await inTurn(pass).catch(async (e: unknown) => {
           // The next pass after unlocking is not a retry of a failure
           if (isLockedError(e)) {
             console.info('Run import waits for the phone to unlock');
             locked.current = true;
             return undefined;
           }
-          console.error('Run import failed', e);
+          // Storage failed then, which has nothing to do with the connection
+          if (!(e instanceof NotSavedError) && (await isDisconnected())) return false;
+          logFailure('Run import failed', e);
           return true;
         });
         // Shown even when storage cannot keep it
@@ -387,12 +478,12 @@ export function useRunImport({
       busy.current = false;
       setPassEnded(true);
       await RunImport.finished().catch((e: unknown) =>
-        console.error('Could not end the run import', e),
+        logFailure('Could not end the run import', e),
       );
     }
   }, [pass, inTurn]);
 
-  const active = health && enabled;
+  const active = health !== undefined && enabled;
 
   useEffect(() => {
     if (!active) return;
@@ -410,7 +501,7 @@ export function useRunImport({
   }, [active, run]);
 
   useEffect(() => {
-    if (!health) return;
+    if (health !== 'apple') return;
     return listen(() =>
       RunImport.addListener('notificationTap', ({ route }) => {
         if (route.startsWith('#/')) goToHash(route);

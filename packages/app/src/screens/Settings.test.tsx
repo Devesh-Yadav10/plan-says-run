@@ -4,6 +4,7 @@ import { afterEach, vi } from 'vitest';
 import { openPlace } from '../lib/navigation';
 import { fixturePlans, milesPlan, repeatedWeekPlan } from '../test/plans';
 import { calendarSwitch } from '../test/calendarSwitch';
+import { healthConnected, healthConnectSync, healthStatus } from '../test/healthConnectSync';
 import { proposing } from '../test/propose';
 import type { CalendarSwitch } from '../lib/calendar/useCalendarSync';
 import type { SyncStatus } from '../lib/sync/controller';
@@ -500,4 +501,54 @@ it('shows the group it is given first', () => {
   expect(screen.getByText('The demo group').nextElementSibling).toBe(
     screen.getByRole('region', { name: 'You' }),
   );
+});
+
+describe('the Health Connect row', () => {
+  const row = (name: string) => screen.getByRole('link', { name });
+  const android = (health: Parameters<typeof healthConnectSync>[0]) =>
+    show({ device: 'android', appleWatch: false, healthConnect: healthConnectSync(health) });
+
+  it('stands in the group Watch and opens its page', () => {
+    android({ status: healthConnected() });
+    const link = row('Health Connect On');
+    expect(link.getAttribute('href')).toBe('#/settings/health?date=2026-12-15');
+    expect(link.closest('.group')?.querySelector('h2')?.textContent).toBe('Watch');
+  });
+
+  it.each([
+    ['Health Connect Off', { status: healthStatus() }],
+    ['Health Connect Off', { status: healthStatus({ phone: 'install' }) }],
+    [
+      'Health Connect Not available on this phone Off',
+      { status: healthStatus({ phone: 'unavailable' }) },
+    ],
+    [
+      'Health Connect Not everything is allowed On',
+      { status: healthConnected({ granted: ['runs'] }) },
+    ],
+    ["Health Connect Didn't answer On", { status: healthConnected(), problem: 'failed' }],
+    ["Health Connect Didn't answer", { status: undefined, problem: 'failed' }],
+    ['Health Connect', { status: undefined }],
+  ] as const)('says %s', (name, health) => {
+    android(health);
+    expect(row(name)).toBeTruthy();
+  });
+
+  it.each([
+    ["Health Connect Isn't being updated On", healthConnected({ granted: ['runs'] })],
+    ['Health Connect Off', healthStatus()],
+  ])('says while stored training is unreadable: %s', (name, status) => {
+    show({
+      device: 'android',
+      appleWatch: false,
+      healthConnect: healthConnectSync({ status }),
+      trainingUnread: true,
+    });
+    expect(row(name)).toBeTruthy();
+  });
+
+  it('is not there on an iPhone', () => {
+    show();
+    expect(screen.queryByText('Health Connect')).toBeNull();
+  });
 });

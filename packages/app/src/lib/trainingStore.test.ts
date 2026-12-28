@@ -16,7 +16,7 @@ import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './fitnessLog';
 import { HR_KEY } from './hrSetting';
 import { IMPORT_KEY } from './import/importState';
 import { PLAN_KEY, saveChain } from './planStore';
-import { RUN_SUMMARIES_KEY } from './runStore';
+import { RUN_SUMMARIES_KEY, loadTrack } from './runStore';
 import { flushStorage, holdStorage, readWriteStorage, storageHeld, trackStore } from './storage';
 import { START_TIMES_KEY, START_TIMES_REJECTED_KEY } from './startTimeStore';
 import type { TrackStore } from './trackStore';
@@ -264,10 +264,12 @@ describe('createTrainingStore', () => {
   });
 
   it('when a track cannot be written, writes neither its summary nor the chain, and retries them', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { storage, tracks, store } = started();
     tracks.failing.add('w1');
     const result = await store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
     expect(result.saved).toBe(false);
+    expect(warn.mock.calls).toEqual([['Could not save the track of a run: Error']]);
     expect(storage.writes).toEqual([]);
     expect(store.doc().runs.map((r) => r.id)).toEqual(['w1']);
     tracks.failing.clear();
@@ -384,6 +386,27 @@ describe('createTrainingStore', () => {
       expect((await store.dispatchRuns(details(300))).saved).toBe(true);
       expect((await store.dispatchRuns(recordOnly)).saved).toBe(true);
       expect(storage.writes).toEqual([]);
+    });
+
+    it('writes a track that replaces the stored one, and only then', async () => {
+      const { storage, tracks, store } = started();
+      await store.dispatchRuns(recordOnly);
+      await store.dispatchRuns(details(200));
+      const better = [{ t: 60, d: 200, hr: 140 }];
+      const args = { runId: 'r1', steps: [], track: better, avgHr: 140 };
+      storage.writes.length = 0;
+      // Fills the average, and keeps the track
+      expect((await store.dispatchRuns(runsOp({ op: 'addRunDetails', args }))).saved).toBe(true);
+      expect(storage.writes).toEqual([RUN_SUMMARIES_KEY]);
+      expect(await loadTrack(tracks.tracks, 'r1')).toEqual([{ t: 60, d: 200 }]);
+
+      storage.writes.length = 0;
+      const replacing = runsOp({ op: 'addRunDetails', args: { ...args, replacesTrack: true } });
+      const saving = store.dispatchRuns(replacing);
+      expect(store.isTrackWaiting('r1')).toBe(true);
+      expect((await saving).saved).toBe(true);
+      expect(storage.writes).toEqual(['track:r1', RUN_SUMMARIES_KEY]);
+      expect(await loadTrack(tracks.tracks, 'r1')).toEqual(better);
     });
 
     it('says that a track waits until it is on disk', async () => {
@@ -519,7 +542,8 @@ describe('createTrainingStore', () => {
     tracks.failing.add('r1');
     const deleted = await store.dispatchRuns(runsOp({ op: 'deleteRuns', args: { ids: ['r1'] } }));
     expect(deleted.saved).toBe(true);
-    expect(warn).toHaveBeenCalledWith('Could not remove the track of run r1', expect.any(Error));
+    // Neither the id nor the error, which names it
+    expect(warn.mock.calls).toEqual([['Could not remove the track of a deleted run: Error']]);
     expect(tracks.files.has('r1')).toBe(true);
     expect(store.dispatch(setHr).saved).toBe(true);
 

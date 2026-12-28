@@ -1,10 +1,11 @@
-import type { IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
+import type { ActivityRecord, IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
 import { applyOperation, emptyDocument, makeOperation } from '@plansays/training';
 import type { TrainingDocument } from '@plansays/training';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
+import { isTrainingReplaced } from '../health/forget';
 import { PAST_KEY } from '../intervals/past';
 import { createPause } from '../intervals/pause';
 import { RUNS_KEY, createRunsCheck } from '../intervals/runs';
@@ -32,8 +33,15 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   return { ...core, Capacitor: { ...core.Capacitor, getPlatform: () => device.platform } };
 });
 
+const forget = vi.hoisted(() => vi.fn());
+vi.mock('@plansays/capacitor-watch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@plansays/capacitor-watch')>()),
+  HealthConnect: { forget },
+}));
+
 beforeEach(() => {
   device.platform = 'ios';
+  forget.mockReset().mockResolvedValue(undefined);
 });
 
 const today = '2026-12-16' as IsoDate;
@@ -592,6 +600,64 @@ describe('first connect', () => {
     await runs.check('2026-12-01', () => true);
     const noted = JSON.parse(storage.getItem(RUNS_KEY) ?? '{}') as { handled?: string[] };
     expect(noted.handled ?? []).toEqual(handled);
+  });
+
+  describe('and Health Connect', () => {
+    const walk = (id: string): ActivityRecord => ({
+      ...{ id, source: { bundleId: 'com.example.watch' }, type: 'walk', durationS: 1500 },
+      ...{ start: '2026-12-15T09:00:00.000Z', end: '2026-12-15T09:25:00.000Z', date: '2026-12-15' },
+    });
+    const phone = {
+      ...withRun(withRun(phoneDoc, 'both'), 'icu-phone'),
+      activities: [walk('walk-both'), walk('walk-phone')],
+    };
+    const both: Server = {
+      ...server,
+      doc: { ...withRun(serverDoc, 'both'), activities: [walk('walk-both')] },
+    };
+
+    it('lets what only the phone had come again, before the app restarts', async () => {
+      device.platform = 'android';
+      const { replaceAll, deps } = setup({ phone, server: both });
+      await connect(address, deps);
+      expect(forget).not.toHaveBeenCalled();
+      // What there was when it replaced. A failure, so that the state of this module is as before
+      const before: unknown[] = [];
+      replaceAll.mockImplementationOnce(() => {
+        before.push([...forget.mock.calls], isTrainingReplaced());
+        return Promise.reject(new Error('full'));
+      });
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      expect((await finishChoice('server', deps)).kind).toBe('failed');
+      expect(before).toEqual([[[{ workoutIds: ['phone-run', 'walk-phone'] }]], true]);
+      expect(isTrainingReplaced()).toBe(false);
+    });
+
+    it('replaces nothing when it cannot forget them', async () => {
+      device.platform = 'android';
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { replaceAll, deps } = setup({ phone, server: both });
+      await connect(address, deps);
+      forget.mockRejectedValue(new TypeError('private details'));
+      expect(await finishChoice('server', deps)).toEqual({
+        kind: 'failed',
+        problem: 'notReplaced',
+      });
+      expect(replaceAll).not.toHaveBeenCalled();
+      expect(isTrainingReplaced()).toBe(false);
+      expect(error.mock.lastCall).toEqual([
+        'Could not replace the training from the server',
+        'TypeError',
+      ]);
+    });
+
+    it('is not asked on the iPhone', async () => {
+      const { deps } = setup({ phone, server: both });
+      await connect(address, deps);
+      expect((await finishChoice('server', deps)).kind).toBe('connected');
+      expect(forget).not.toHaveBeenCalled();
+      expect(isTrainingReplaced()).toBe(false);
+    });
   });
 
   it('cancelling the export cancels the connect and keeps the key', async () => {

@@ -48,7 +48,13 @@ it('says how the finished runs come in', () => {
   expect(runs.closed('iPhone').sub).toBe(
     'Kapcsold be a Garmin Connect appban az Egészség appba való mentést, és a Plan Says Run onnan kapja meg őket.',
   );
+  expect(runs.closed('android', 'on').sub).toBe(
+    'A Health Connect csatlakoztatva van: ha a Garmin Connect app megosztja vele a futásaidat, onnan megérkezhetnek. Addig te jelöld őket teljesítettként.',
+  );
   expect(runs.closed('android').sub).toBe('Egyelőre te jelöld teljesítettként a futásaidat.');
+  expect(runs.closed('android', 'off').sub).toBe(
+    'Csatlakoztasd a Beállításokban a Health Connectet: ha a Garmin Connect app megosztja vele a futásaidat, onnan megérkezhetnek. Addig te jelöld őket teljesítettként.',
+  );
 });
 
 it('says how adding the past runs goes', () => {
@@ -71,10 +77,11 @@ it('says that it can tell when a run is in, and how that stands', () => {
   expect(garmin.runs.notice).toEqual({
     explain: {
       title: 'Tudd meg, ha megérkezett a futásod',
-      body: [
-        'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti az intervals.icu oldalon, amikor az app be van zárva, naponta legfeljebb kétszer. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
+      body: 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti az intervals.icu oldalon, amikor az app be van zárva, naponta legfeljebb kétszer. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
+      phoneAsks:
         'A telefonod ezután engedélyt kér tőled. Enélkül a Plan Says Run csak akkor keresi, amikor megnyitod.',
-      ],
+      startsNow:
+        'A keresés akkor indul, amikor a „Tovább” gombra koppintasz. Ha le szeretnéd állítani, kapcsold ki az értesítéseket az Android beállításaiban.',
     },
     arrived: 'Megérkezett a futásod',
     row: {

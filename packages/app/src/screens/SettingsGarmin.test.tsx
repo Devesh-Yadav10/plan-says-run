@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import type { HealthConnectStatus } from '@plansays/capacitor-watch';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PastState } from '../lib/intervals/usePastRuns';
@@ -6,6 +7,7 @@ import type { RunChecksState } from '../lib/intervals/useRunChecks';
 import type { RunsState } from '../lib/intervals/useIntervalsRuns';
 import type { GarminState, GarminSync } from '../lib/intervals/useIntervalsSync';
 import { garminSync } from '../test/garminSync';
+import { healthConnected, healthStatus } from '../test/healthConnectSync';
 import { pastSync } from '../test/pastSync';
 import { runChecks } from '../test/runChecks';
 import { runsSync } from '../test/runsSync';
@@ -16,13 +18,21 @@ const show = (
   state: RunsState = { kind: 'off' },
   pastState: PastState = { kind: 'off' },
   notifications?: RunChecksState['notifications'],
+  healthConnect?: HealthConnectStatus,
 ) => {
   const garmin = garminSync(overrides);
   const runs = runsSync({ state });
   const past = pastSync({ state: pastState });
   const checks = runChecks({ notifications });
   const { container } = render(
-    <SettingsGarmin date="2026-12-15" garmin={garmin} runs={runs} past={past} checks={checks} />,
+    <SettingsGarmin
+      date="2026-12-15"
+      garmin={garmin}
+      runs={runs}
+      past={past}
+      checks={checks}
+      healthConnect={healthConnect}
+    />,
   );
   return { garmin, runs, past, checks, container };
 };
@@ -57,6 +67,7 @@ describe('SettingsGarmin before connecting', () => {
     const page = (name?: string) => (
       <SettingsGarmin
         date="2026-12-15"
+        healthConnect={undefined}
         garmin={garminSync({ check, name })}
         runs={runsSync({ check: checkRuns })}
         past={pastSync({ check: checkPast })}
@@ -225,6 +236,7 @@ describe('the finished runs on SettingsGarmin', () => {
     'New runs from your watch come in when you open Plan Says Run, and mark their planned session as done. This is experimental.';
   const NOT_ALLOWED = /can mark their planned session as done, with the paces of your reps\./;
   const AGAIN = 'Plan Says Run will try again the next time you open it.';
+  const BY_HAND = 'Mark your runs as done by hand for now.';
   const CLOSED = 'Garmin no longer shares your runs this way';
   const part = () => within(screen.getByRole('region', { name: 'Finished runs' }));
   const dot = () =>
@@ -277,7 +289,7 @@ describe('the finished runs on SettingsGarmin', () => {
       'ios',
       'Turn on saving to Apple Health in the Garmin Connect app, and Plan Says Run gets them from there.',
     ],
-    ['android', 'Mark your runs as done by hand for now.'],
+    ['android', BY_HAND],
   ])('says what to do once Garmin no longer shares them: %s', (platform, sub) => {
     vi.spyOn(Capacitor, 'getPlatform').mockReturnValue(platform);
     show({ name: 'Anna', state: on() }, checked(new Date(), true));
@@ -286,6 +298,29 @@ describe('the finished runs on SettingsGarmin', () => {
     expect(part().queryByText(/^Last checked/)).toBeNull();
     expect(part().queryByText(ALLOWED)).toBeNull();
     expect(dot()).toBe('warn');
+  });
+
+  const OFFER =
+    'Connect Health Connect in Settings, and the runs may come in from there, if the Garmin Connect app shares them with it. Until then, mark them as done by hand.';
+  it.each([
+    ['is not connected', healthStatus(), OFFER],
+    ['has to be installed', healthStatus({ phone: 'install' }), OFFER],
+    [
+      'is connected',
+      healthConnected(),
+      'Health Connect is connected, so the runs may come in from there, if the Garmin Connect app shares them with it. Until then, mark them as done by hand.',
+    ],
+    ['is not available', healthStatus({ phone: 'unavailable' }), BY_HAND],
+  ])('says what to do then while Health Connect %s', (_, status, sub) => {
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+    show(
+      { name: 'Anna', state: on() },
+      checked(new Date(), true),
+      { kind: 'off' },
+      undefined,
+      status,
+    );
+    expect(part().getByText(sub)).toBeTruthy();
   });
 
   it('says that the access ended, and nothing of new runs coming in', () => {
@@ -301,6 +336,7 @@ describe('the finished runs on SettingsGarmin', () => {
     const page = (state: GarminState, runs: RunsState) => (
       <SettingsGarmin
         date="2026-12-15"
+        healthConnect={undefined}
         garmin={garminSync({ name: 'Anna', state, check })}
         runs={runsSync({ state: runs })}
         past={pastSync()}
@@ -398,6 +434,7 @@ describe('the notification after a run on SettingsGarmin', () => {
     const page = (notifications: RunChecksState['notifications']) => (
       <SettingsGarmin
         date="2026-12-15"
+        healthConnect={undefined}
         garmin={garminSync({ name: 'Anna', state: on() })}
         runs={runsSync({ state: RUNS })}
         past={pastSync()}
@@ -488,6 +525,7 @@ describe('the past runs on SettingsGarmin', () => {
     const page = (state: PastState) => (
       <SettingsGarmin
         date="2026-12-15"
+        healthConnect={undefined}
         garmin={garminSync(connected)}
         runs={runsSync({ state: RUNS })}
         past={pastSync({ state })}
@@ -560,6 +598,7 @@ describe('the past runs on SettingsGarmin', () => {
     const page = (state: GarminState, runs: RunsState, past: PastState) => (
       <SettingsGarmin
         date="2026-12-15"
+        healthConnect={undefined}
         garmin={garminSync({ name: 'Anna', state, check })}
         runs={runsSync({ state: runs, check: checkRuns })}
         past={pastSync({ state: past })}

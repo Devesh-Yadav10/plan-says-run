@@ -16,7 +16,7 @@ Last changed on 28 December 2026.
 - **Backups of an Android phone.** If you back up your Android phone, the backup can include what the app
   keeps, but only when Android encrypts it so that nobody else can read it. That includes health data:
   your answers in setup, your heart rate settings, your runs with their distance, times, laps, effort
-  and average heart rate, also those that came in from intervals.icu, and the average and highest heart
+  and average heart rate, also those that came in from intervals.icu or Health Connect, and the average and highest heart
   rate of other activities.
   Only the detailed recording along each run, its distance and heart rate from moment to moment, stays
   out. When you move straight from one phone to another, that comes along too.
@@ -42,14 +42,15 @@ This connection is off until you connect it, and only the app on a phone has it.
   allowed it. It takes the date, time, distance, climb, laps and heart rate of each run, and
   which service it came from. It asks for no map or position. Other activities, and everything from Strava,
   are left out. The app changes nothing about your runs there.
-- **While the app is closed (Android), only with notifications on.** On days with a hard run in your plan,
-  the app asks intervals.icu for the list of your activities from the day before to the day after, at most
-  twice a day, to tell you when your run is in. It uses the date, the time, the distance and the kind of
-  each, and which service it came from. For this it keeps the days of your hard runs in the next 14 days
-  with the shortest run that counts, and the numbers of the runs it told you about, on your phone and in no
-  backup. The notification says nothing about the run. From Android 13 on, notifications are off until you
-  allow them. On older versions they are on, so it looks from the start. Turn them off in Android's settings
-  and it stops looking. Disconnecting and Delete my data stop it at once.
+- **While the app is closed (Android), only once you choose it and with notifications on.** On days with a
+  hard run in your plan, the app asks intervals.icu for the list of your activities from the day before to
+  the day after, at most twice a day, to tell you when your run is in. It uses the date, the time, the
+  distance and the kind of each, and which service it came from. For this it keeps the days of your hard
+  runs in the next 14 days with the shortest run that counts, and the numbers of the runs it told you about,
+  on your phone and in no backup. The notification says nothing about the run. The app explains this first
+  and looks only after you tap Continue. From Android 13 on, Android then asks whether it may notify you;
+  older versions have notifications on and ask nothing. Turn them off in Android's settings and it stops
+  looking. Disconnecting and Delete my data stop it at once.
 - **Your past runs, only if you ask for them.** Runs from before that day are read only after you tap "Add
   your past runs". While the app is open, it then goes back through your whole list of activities there,
   until it is done or you stop it. It takes the date, time, distance, climb and average heart rate of each
@@ -68,6 +69,29 @@ This connection is off until you connect it, and only the app on a phone has it.
   If the access has already ended it can't, and tells you. Workouts of past days stay there until you
   delete them. No more finished runs or details of them are read, and the runs already in the app stay. You can also take the
   access away in the settings of intervals.icu.
+
+## Health Connect (Android)
+
+Health Connect is where Android keeps what running and watch apps save. This connection is off until you
+connect it, and the app explains it before Android asks what it may read.
+
+- **What is read.** Your runs and other workouts since the day you connected it: their date, time and kind,
+  their distance, speed, heart rate, climb and laps when there are any, and which app saved them. Android asks
+  about each kind of data. The workouts themselves, which Android calls Exercise, are needed, and Distance
+  to mark a planned run as done. You can leave out the rest. To find a workout that was under way when that day
+  began, the app also looks at those that began the day before, and keeps nothing of the ones already over.
+- **What isn't.** The app never reads the route of a run, and writes nothing to Health Connect.
+- **What it is for.** To mark your planned runs as done and to show your training. It is never used for
+  advertising and never sold.
+- **Where it is kept.** On your phone, like all your runs, and in its encrypted backup as described above,
+  without the detailed recording along each run. If you connect your own server or an assistant, it can reach
+  them too, as described below. It goes nowhere else.
+- **Stopping it.** Disconnect in the app, and it reads nothing more and gives its permissions back to Android.
+  You can also take them away in Health Connect. Without the one for Exercise the connection ends. Runs
+  already in the app stay until you delete them. A run that is deleted in Health Connect is deleted in the
+  app too when you next open it, but it can stay if that is a month later or more.
+- **Deleting your data.** Delete my data in the app also ends this connection and gives the permissions back.
+  What is in Health Connect stays there; you delete that in Health Connect.
 
 ## Your own server and an assistant
 

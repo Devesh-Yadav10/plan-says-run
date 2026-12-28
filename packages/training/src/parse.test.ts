@@ -383,6 +383,11 @@ describe('parseOperation', () => {
     ];
     refused({ track: back }).toThrow(/args\.track\[1\]\.t/);
     refused({ steps: [{ durationS: 0, distanceM: 15 }] }).toThrow(/args\.steps\[0\]\.durationS/);
+    refused({ distanceM: -1 }).toThrow(/args\.distanceM/);
+    refused({ distanceM: NaN }).toThrow(/args\.distanceM/);
+    refused({ ascentM: -1 }).toThrow(/args\.ascentM/);
+    refused({ avgHr: 10 }).toThrow(/args\.avgHr/);
+    refused({ replacesTrack: false }).toThrow(/args\.replacesTrack/);
     const hr = fixture('setHr');
     // Two years old on the operation's day
     const setting = { birthDate: addDays(TODAY, -800) };

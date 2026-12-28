@@ -1031,6 +1031,25 @@ describe('the details of a run from intervals.icu on RunRoute', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('show a better curve that comes while the page is open', async () => {
+    const { store, letGo } = await open();
+    const add = async (track: RunRecord['track'], replacesTrack?: true) => {
+      const args = { runId: id, steps: [], track, ...(replacesTrack && { replacesTrack }) };
+      await act(async () => {
+        const op = makeOperation({ op: 'addRunDetails', args }, stamp, []) as RunsOperation;
+        const saving = store.dispatchRuns(op);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        letGo();
+        await saving;
+      });
+    };
+    await add(withoutHr(tempo).track);
+    expect(await screen.findByRole('region', { name: 'Splits' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Heart rate' })).toBeNull();
+    await add(tempo.track, true);
+    expect(await screen.findByRole('region', { name: 'Heart rate' })).toBeTruthy();
+  });
+
   it('says that they could not be fetched, and what to do', async () => {
     const connection = { name: 'Anna', settings: true, runsSince: '2026-12-01' };
     const pause = createPause(() => 0);

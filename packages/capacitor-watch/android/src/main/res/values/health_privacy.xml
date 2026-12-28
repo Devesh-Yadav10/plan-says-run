@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From packages/text, here and in values-de and values-hu -->
+    <string name="health_privacy_title">Your data from Health Connect</string>
+    <string name="health_privacy_read">Plan Says Run reads your runs and other workouts from Health Connect, with their distance, speed, heart rate and climb. It uses them to mark your planned runs as done and to show your training.</string>
+    <string name="health_privacy_not_read">It never reads the route of a run, and writes nothing to Health Connect.</string>
+    <string name="health_privacy_kept">What it reads stays on this phone and in its encrypted backup. Only if you connect your own server does it go there too.</string>
+    <string name="health_privacy_never">It is never used for advertising and never sold.</string>
+    <string name="health_privacy_link">Read the whole privacy page</string>
+    <string name="health_privacy_address" translatable="false">https://plansays.run/privacy</string>
+
+    <!-- As bg and ink in tokens.css of the app, here and in values-night -->
+    <color name="health_privacy_background">#F3F3F1</color>
+    <color name="health_privacy_ink">#141416</color>
+
+    <style name="HealthPrivacy" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/health_privacy_background</item>
+    </style>
+
+    <style name="HealthPrivacy.Text" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">16dp</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+        <item name="android:textColor">@color/health_privacy_ink</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+
+    <style name="HealthPrivacy.Link" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">-12dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/health_privacy_ink</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

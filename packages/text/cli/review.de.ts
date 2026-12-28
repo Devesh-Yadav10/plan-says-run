@@ -70,6 +70,7 @@ export const GERMAN: ReviewWords = {
     calendar: 'Kalender auf dem iPhone',
     garmin: 'Garmin, COROS und Suunto',
     android: 'Android-App',
+    healthConnect: 'Health Connect',
   },
   unsure: [
     // Paces, sessions and races

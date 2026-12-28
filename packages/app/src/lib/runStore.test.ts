@@ -68,7 +68,7 @@ describe('run store', () => {
   });
 
   it('loads a valid track and refuses an invalid one', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const tracks = memoryTracks();
     expect(await loadTrack(tracks.store, 'none')).toBeUndefined();
     tracks.files.set('ok', JSON.stringify(base.track));
@@ -84,6 +84,11 @@ describe('run store', () => {
     expect(await loadTrack(tracks.store, 'bad')).toBeUndefined();
     tracks.files.set('junk', 'nope');
     expect(await loadTrack(tracks.store, 'junk')).toBeUndefined();
+    // Without the id
+    expect(warn.mock.calls).toEqual([
+      ['Ignoring the saved track of a run: InvalidRequestError'],
+      ['Ignoring the saved track of a run: SyntaxError'],
+    ]);
   });
 
   describe.each([
@@ -176,21 +181,21 @@ describe('sweepTracks', () => {
     const tracks = withTracks(['b', 'c']);
     const remove = tracks.store.remove;
     tracks.store.remove = async (id) => {
-      if (id === 'b') throw new Error('io');
+      if (id === 'b') throw new TypeError(`plansays-tracks/${id}.json`);
       await remove(id);
     };
     expect(await sweepTracks(storage, tracks.store)).toBe(1);
     expect([...tracks.files.keys()]).toEqual(['b']);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('b'), expect.any(Error));
+    expect(warn.mock.calls).toEqual([['Could not remove a track left without a run: TypeError']]);
   });
 
   it('removes nothing when the tracks cannot be listed', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const tracks = withTracks(['b']);
-    tracks.store.list = () => Promise.reject(new Error('io'));
+    tracks.store.list = () => Promise.reject(new TypeError('plansays-tracks/b.json'));
     expect(await sweepTracks(loadedStorage(), tracks.store)).toBe(0);
     expect([...tracks.files.keys()]).toEqual(['b']);
-    expect(warn).toHaveBeenCalledWith('Could not check the saved tracks', expect.any(Error));
+    expect(warn.mock.calls).toEqual([['Could not check the saved tracks: TypeError']]);
   });
 
   it('keeps every track when the stored files could not be read', async () => {
@@ -213,6 +218,6 @@ describe('sweepTracks', () => {
     };
     expect(await sweepTracks(storage, tracks.store)).toBe(0);
     expect([...tracks.files.keys()]).toEqual(['a']);
-    expect(warn).toHaveBeenCalledWith('Could not check the saved tracks', expect.any(TypeError));
+    expect(warn.mock.calls).toEqual([['Could not check the saved tracks: TypeError']]);
   });
 });

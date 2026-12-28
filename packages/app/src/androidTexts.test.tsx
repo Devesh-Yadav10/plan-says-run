@@ -27,11 +27,25 @@ import { loadTrainingDocument } from './lib/trainingStore';
 import { NewerData, OldData } from './screens/OldData';
 import { fixturePlans } from './test/plans';
 
-const notice = vi.hoisted(() => ({ status: { notifications: 'on', offered: true, found: false } }));
+const health = vi.hoisted(() => ({
+  status: { phone: 'ready', connected: false, granted: [] as string[], waiting: 0 } as object,
+}));
+const notice = vi.hoisted(() => ({
+  status: { notifications: 'on', offered: true, found: false, phoneAsks: true },
+}));
 // Any call of an iPhone part throws
 vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: {},
-  RunImport: {},
+  // Health Connect is there, but not connected
+  RunImport: {
+    status: async () => ({ available: true, asked: false, historyAsked: false }),
+    addListener: async () => ({ remove: async () => undefined }),
+    finished: async () => undefined,
+  },
+  HealthConnect: {
+    status: async () => health.status,
+    connect: async () => health.status,
+  },
   CalendarSync: {},
   RunChecks: {
     status: async () => notice.status,
@@ -125,7 +139,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   keys.clear();
   flow.answer = undefined;
-  notice.status = { notifications: 'on', offered: true, found: false };
+  notice.status = { notifications: 'on', offered: true, found: false, phoneAsks: true };
+  health.status = notConnected;
   delete window.plansaysSkipWelcome;
 });
 
@@ -263,8 +278,13 @@ const withNotice =
   (notifications: 'ask' | 'off', offered = true) =>
   () => {
     runsAllowed();
-    notice.status = { notifications, offered, found: false };
+    notice.status = { notifications, offered, found: false, phoneAsks: true };
   };
+const notConnected = { phone: 'ready', connected: false, granted: [], waiting: 0 };
+const healthIs = (over: object) => () => void (health.status = { ...notConnected, ...over });
+const healthOn = (granted: string[], waiting = 0) =>
+  healthIs({ connected: true, granted: ['runs', ...granted], since: TODAY, waiting });
+const ALL_PARTS = ['distance', 'heartRate', 'speed', 'elevation'];
 // The newest entry of the list is all that Garmin leaves
 const garminClosed = () => {
   runsAllowed();
@@ -318,7 +338,14 @@ const PAGES: Record<Route['name'], Record<string, Stop>> = {
     [at('/settings/garmin?runs')]: { seed: intervals, shows: 'Get your finished runs' },
     [at('/settings/garmin?closed')]: {
       seed: garminClosed,
-      shows: 'Mark your runs as done by hand',
+      shows: 'Connect Health Connect in Settings',
+    },
+    [at('/settings/garmin?closed&on')]: {
+      seed: () => {
+        garminClosed();
+        healthOn(ALL_PARTS)();
+      },
+      shows: 'Health Connect is connected',
     },
     [at('/settings/garmin?notice')]: { seed: runsAllowed, shows: 'Notification after a run' },
     [at('/settings/garmin?ask')]: {
@@ -329,6 +356,28 @@ const PAGES: Record<Route['name'], Record<string, Stop>> = {
       seed: withNotice('off'),
       shows: 'Notifications are off',
     },
+  },
+  settingsHealth: {
+    [at('/settings/health')]: { shows: 'Get your finished runs' },
+    [at('/settings/health?none')]: {
+      seed: healthIs({ phone: 'unavailable' }),
+      shows: 'Not available on this phone',
+    },
+    [at('/settings/health?install')]: {
+      seed: healthIs({ phone: 'install' }),
+      shows: 'Install Health Connect',
+    },
+    [at('/settings/health?update')]: {
+      seed: healthIs({ phone: 'update' }),
+      shows: 'Update Health Connect',
+    },
+    [at('/settings/health?refused')]: {
+      press: [/^Get your finished runs/, 'Continue'],
+      shows: "Your runs weren't allowed",
+    },
+    [at('/settings/health?on')]: { seed: healthOn(ALL_PARTS), shows: 'Runs since' },
+    [at('/settings/health?waiting')]: { seed: healthOn(ALL_PARTS, 1), shows: 'is waiting for' },
+    [at('/settings/health?missing')]: { seed: healthOn(['speed']), shows: 'Not allowed: distance' },
   },
   settingsServer: {
     [at('/settings/server')]: { shows: 'Connect a server' },
@@ -423,6 +472,20 @@ const SHEETS: Record<string, Record<string, Stop>> = {
       shows: 'Disconnect intervals.icu?',
     },
   },
+  SettingsHealth: {
+    [at('/settings/health')]: {
+      seed: healthOn(ALL_PARTS),
+      press: ['Disconnect'],
+      shows: 'Disconnect Health Connect?',
+    },
+  },
+  HealthConnectSheet: {
+    [at('/settings/health')]: {
+      press: [/^Get your finished runs/],
+      shows: 'Android asks next',
+    },
+    '/': { seed: firstLaunch, press: ['Connect Health Connect'], shows: 'Android asks next' },
+  },
   RunNoticeSheet: {
     [at('/today')]: { seed: withNotice('ask', false), shows: 'Know when your run is in' },
   },
@@ -478,6 +541,20 @@ const quiet = () => {
 };
 const OTHERS: Record<string, Stop> = {
   'the first launch, page 1': { seed: firstLaunch, shows: 'How Plan Says Run works' },
+  'the first launch, page 1, with Health Connect connected': {
+    seed: () => {
+      firstLaunch();
+      healthOn(ALL_PARTS)();
+    },
+    shows: 'Health Connect is connected',
+  },
+  'the first launch, page 1, without Health Connect': {
+    seed: () => {
+      firstLaunch();
+      healthIs({ phone: 'unavailable' })();
+    },
+    shows: 'Mark it as done',
+  },
   'the first launch, page 2': {
     seed: firstLaunch,
     press: ['Not now'],

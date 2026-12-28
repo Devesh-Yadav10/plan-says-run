@@ -1,6 +1,8 @@
 import {
   ACTIVITY_TYPES,
+  HR_SAMPLE_RANGE,
   InvalidRequestError,
+  MAX_CLIMB_M,
   MAX_REPEAT,
   RUN_NAME_IDS,
   checkActivityRecord,
@@ -88,6 +90,14 @@ function num(v: unknown, path: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) fail(path, 'is not a finite number');
   return v;
 }
+
+const within =
+  (min: number, max: number) =>
+  (v: unknown, path: string): number => {
+    const n = num(v, path);
+    if (n < min || n > max) fail(path, 'is out of range');
+    return n;
+  };
 
 function repeat(v: unknown, path: string): number {
   if (!Number.isInteger(v) || (v as number) < 1 || (v as number) > MAX_REPEAT) {
@@ -533,6 +543,10 @@ const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = 
     runId: id(a.runId, 'args.runId'),
     steps: engine(() => checkedSteps(a.steps, 'steps'), 'steps', 'args.steps'),
     track: engine(() => checkTrack(a.track, 'track'), 'track', 'args.track'),
+    ...opt(a, 'distanceM', 'args', within(0, Infinity)),
+    ...opt(a, 'ascentM', 'args', within(0, MAX_CLIMB_M)),
+    ...opt(a, 'avgHr', 'args', within(HR_SAMPLE_RANGE.min, HR_SAMPLE_RANGE.max)),
+    ...opt(a, 'replacesTrack', 'args', onlyTrue),
   }),
   linkRun: (a) => ({
     runId: id(a.runId, 'args.runId'),

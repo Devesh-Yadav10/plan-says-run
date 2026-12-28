@@ -713,6 +713,25 @@ describe('tracks', () => {
     expect(await stored()).toEqual(track(3, 140));
     expect((await current(ada)).document.runs).toMatchObject([{ steps: laps, hasTrack: true }]);
   });
+
+  it('are replaced only by details that say so, and the bests follow', async () => {
+    const run = runRecord('r1', 400);
+    await sendNow(ada, make({ op: 'recordRuns', args: { records: [run] } }));
+    const stored = async () => (await call('GET', '/api/tracks/r1', ada)).body.track;
+    const bests = async () => (await current(ada)).document.runs[0]?.bests;
+    const [first] = (await bests()) ?? [];
+    const better = track(400, 150).map((p) => ({ ...p, d: p.d * 1.5 }));
+    const args = { runId: 'r1', steps: [], track: better, avgHr: 150 };
+
+    await sendNow(ada, make({ op: 'addRunDetails', args }));
+    expect((await current(ada)).document.runs).toMatchObject([{ avgHr: 150 }]);
+    expect(await stored()).toEqual(run.track);
+    expect(await bests()).toContainEqual(first);
+
+    await sendNow(ada, make({ op: 'addRunDetails', args: { ...args, replacesTrack: true } }));
+    expect(await stored()).toEqual(better);
+    expect((await bests())?.[0]?.timeS).toBeLessThan(first?.timeS ?? 0);
+  });
 });
 
 describe('a database put back from a backup', () => {

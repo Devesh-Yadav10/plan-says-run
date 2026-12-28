@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { RunChecks } from '@plansays/capacitor-watch';
+import { RunChecks, RunImport } from '@plansays/capacitor-watch';
 import { phone } from '../phone';
 import { flushStorage, holdStorage } from '../storage';
 import type { StorageHold } from '../storage';
@@ -7,6 +7,7 @@ import { FORMAT_KEY } from '../storedFormat';
 import { ServerConnect } from '../sync/serverConnect';
 import { DELETED_FLAG, capacitorWipeDevice } from './device';
 import { errorName, type WipeDevice } from './launch';
+import { withinLimit } from './withinLimit';
 
 // openrun: what an older version left (see oldNames.ts)
 export const STORED_KEY = /^(plansays|openrun)\./;
@@ -47,6 +48,18 @@ async function stopRunChecks(): Promise<void> {
     await RunChecks.reset();
   } catch (e) {
     logFailure('background check', e);
+  }
+}
+
+// Also before the restart: Android takes the permissions away once the runner leaves the app
+async function stopHealthConnect(): Promise<void> {
+  if (phone().health !== 'connect') return;
+  try {
+    await withinLimit('delete the data (Health Connect)', () =>
+      RunImport.reset().then(() => undefined),
+    );
+  } catch (e) {
+    logFailure('Health Connect', e);
   }
 }
 
@@ -104,6 +117,7 @@ export async function runWipe(
       await markDevice();
       // Not before: they go on when the delete fails
       await stopRunChecks();
+      await stopHealthConnect();
     } else wipeWeb();
     return 'deleted';
   } catch (e) {

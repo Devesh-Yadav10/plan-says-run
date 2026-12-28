@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { FocusEvent } from 'react';
+import { useEffect, useState } from 'react';
+import type { HealthConnectStatus } from '@plansays/capacitor-watch';
 import type { IsoDate } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
@@ -10,23 +10,25 @@ import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Row } from '../components/ui/Row';
+import { StatusDot } from '../components/ui/StatusDot';
+import type { StatusTone } from '../components/ui/StatusDot';
 import { localToday } from '../lib/dates';
 import { garminRemovalText } from '../lib/intervals/removalText';
 import type { PastState, PastSync } from '../lib/intervals/usePastRuns';
 import type { RunsState, RunsSync } from '../lib/intervals/useIntervalsRuns';
 import type { RunChecksState } from '../lib/intervals/useRunChecks';
 import type { GarminState, GarminSync } from '../lib/intervals/useIntervalsSync';
-import { focusOn } from '../lib/pageFocus';
 import { device } from '../lib/phone';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
+import { useKeptFocus } from '../lib/useKeptFocus';
 
 const INTERVALS_SETTINGS = 'https://intervals.icu/settings';
 
 type Status = {
   title: string;
   sub?: string;
-  tone?: 'good' | 'warn' | 'off';
+  tone?: StatusTone;
   // settings, connections: those of intervals.icu
   action?: 'connect' | 'settings' | 'connections';
 };
@@ -57,7 +59,19 @@ function statusOf(state: GarminState, words: Text['garmin']): Status {
   }
 }
 
-function runsStatusOf(state: RunsState, words: Text['garmin']): Status {
+// undefined: not known yet, or this phone can't have it
+function healthConnectState(
+  healthConnect: HealthConnectStatus | undefined,
+): 'on' | 'off' | undefined {
+  if (healthConnect === undefined || healthConnect.phone === 'unavailable') return undefined;
+  return healthConnect.connected ? 'on' : 'off';
+}
+
+function runsStatusOf(
+  state: RunsState,
+  healthConnect: HealthConnectStatus | undefined,
+  words: Text['garmin'],
+): Status {
   const { runs } = words;
   switch (state.kind) {
     case 'off':
@@ -73,7 +87,9 @@ function runsStatusOf(state: RunsState, words: Text['garmin']): Status {
     case 'unreadable':
       return { ...words[state.kind], tone: 'warn' };
     case 'on': {
-      if (state.closed) return { ...runs.closed(device()), tone: 'warn' };
+      if (state.closed) {
+        return { ...runs.closed(device(), healthConnectState(healthConnect)), tone: 'warn' };
+      }
       const at = new Date(state.at);
       const day = localToday(at);
       const said = day === localToday(new Date()) ? 'today' : day;
@@ -118,9 +134,6 @@ function pastStatusOf(
   }
 }
 
-const StatusDot = ({ tone }: { tone: Status['tone'] | undefined }) =>
-  tone !== undefined && <span className="status-dot" data-tone={tone} aria-hidden="true" />;
-
 function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): void }) {
   const { garmin: words, shared } = useText();
   const ended = garmin.state.kind === 'ended';
@@ -156,28 +169,6 @@ function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): v
       <p className="sheet-note">{ended ? words.disconnect.ended : words.disconnect.note}</p>
     </SheetForm>
   );
-}
-
-// For the element around a row, whose control can be gone with a change of kind
-function useKeptFocus(kind: string | undefined) {
-  const ref = useRef<HTMLDivElement>(null);
-  const hasFocus = useRef(false);
-  useLayoutEffect(() => {
-    // A row that is gone hears no blur
-    if (!ref.current) hasFocus.current = false;
-    if (!hasFocus.current || !ref.current) return;
-    const control = ref.current.querySelector('button');
-    if (control === null) ref.current.tabIndex = -1;
-    const next = control ?? ref.current;
-    if (next !== document.activeElement) focusOn(next);
-  }, [kind]);
-  return {
-    ref,
-    onFocus: () => void (hasFocus.current = true),
-    // Still inside when the whole window loses it
-    onBlur: (e: FocusEvent<HTMLDivElement>) =>
-      void (hasFocus.current = e.currentTarget.contains(document.activeElement)),
-  };
 }
 
 function PastRuns({ past }: { past: PastSync }) {
@@ -233,17 +224,19 @@ function FinishedRuns({
   state,
   past,
   checks,
+  healthConnect,
   problem,
 }: {
   garmin: GarminSync;
   state: RunsState;
   past: PastSync;
   checks: RunChecksState;
+  healthConnect: HealthConnectStatus | undefined;
   problem: string | undefined;
 }) {
   const { garmin: words } = useText();
   const { runs } = words;
-  const { title, sub, tone } = runsStatusOf(state, words);
+  const { title, sub, tone } = runsStatusOf(state, healthConnect, words);
   if (state.kind === 'notAllowed')
     return (
       <Group
@@ -274,12 +267,14 @@ function Connected({
   runs,
   past,
   checks,
+  healthConnect,
   name,
 }: {
   garmin: GarminSync;
   runs: RunsState;
   past: PastSync;
   checks: RunChecksState;
+  healthConnect: HealthConnectStatus | undefined;
   name: string;
 }) {
   const { garmin: words } = useText();
@@ -334,6 +329,7 @@ function Connected({
         state={runs}
         past={past}
         checks={checks}
+        healthConnect={healthConnect}
         problem={isOfOffer ? problem : undefined}
       />
       {leaving && <DisconnectSheet garmin={garmin} onClose={() => setLeaving(false)} />}
@@ -347,12 +343,14 @@ export function SettingsGarmin({
   runs,
   past,
   checks,
+  healthConnect,
 }: {
   date: IsoDate;
   garmin: GarminSync;
   runs: RunsSync;
   past: PastSync;
   checks: RunChecksState;
+  healthConnect: HealthConnectStatus | undefined;
 }) {
   const { shared } = useText();
   const { check } = garmin;
@@ -389,6 +387,7 @@ export function SettingsGarmin({
           runs={runs.state}
           past={past}
           checks={checks}
+          healthConnect={healthConnect}
           name={garmin.name}
         />
       )}

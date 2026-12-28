@@ -74,6 +74,18 @@ export type PlanChangeBody =
 
 export type PlanChange = PlanChangeBody & { readonly entry: { id: string; note: ChangeNote } };
 
+// What a stored run came without. It only fills what is missing, and does nothing when the run is gone
+export type RunDetailsArgs = {
+  readonly runId: string;
+  readonly steps: readonly RecordedStep[];
+  readonly track: readonly TrackPoint[];
+  readonly distanceM?: number; // for a run stored with 0
+  readonly ascentM?: number;
+  readonly avgHr?: number;
+  // A track that isn't empty takes the place of the stored one
+  readonly replacesTrack?: true;
+};
+
 export type OperationBody =
   | PlanChange
   | { op: 'undo'; args: { entryId: string } }
@@ -97,11 +109,7 @@ export type OperationBody =
   | { op: 'recordRuns'; args: { records: readonly RunRecord[] } }
   // Also unlinks them in the current plan and the follower
   | { op: 'deleteRuns'; args: { ids: readonly string[] } }
-  // Laps and curves of a stored run that has none. Nothing when the run is gone or has a track by now
-  | {
-      op: 'addRunDetails';
-      args: { runId: string; steps: readonly RecordedStep[]; track: readonly TrackPoint[] };
-    }
+  | { op: 'addRunDetails'; args: RunDetailsArgs }
   // Links a stored run to a session of the current plan. moveEntryId: the undo entry when the session
   // moves to the day of the run; treadmill: the speeds typed for an indoor run with paced reps
   | {

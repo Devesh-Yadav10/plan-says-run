@@ -49,6 +49,15 @@ describe('useRunTrack', () => {
     await waitFor(() => expect(result.current).toEqual({ kind: 'unreadable' }));
   });
 
+  it('is unreadable when the read fails, and logs neither the run nor the file', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    tracks.read.mockRejectedValue(new TypeError(`plansays-tracks/${first.id}.json`));
+    const { result } = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(result.current).toEqual({ kind: 'unreadable' }));
+    expect(warn.mock.calls).toEqual([['Could not read the track of a run: TypeError']]);
+    warn.mockRestore();
+  });
+
   it('reads a track that is still being written only once it is there', async () => {
     tracks.read.mockResolvedValue(undefined);
     const { result, rerender } = renderHook(

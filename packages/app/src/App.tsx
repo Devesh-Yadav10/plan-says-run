@@ -80,6 +80,7 @@ import { isGarminStopped, useIntervalsSync } from './lib/intervals/useIntervalsS
 import { defaultDate, localToday } from './lib/dates';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { useBackfill } from './lib/import/useBackfill';
+import { useHealthConnect } from './lib/health/useHealthConnect';
 import { useHealthHistory } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
 import { goBack, leaveSetup, replaceHash } from './lib/navigation';
@@ -133,6 +134,7 @@ import { Settings } from './screens/Settings';
 import { SettingsData } from './screens/SettingsData';
 import { SettingsCalendar } from './screens/SettingsCalendar';
 import { SettingsGarmin } from './screens/SettingsGarmin';
+import { SettingsHealth } from './screens/SettingsHealth';
 import { SettingsServer } from './screens/SettingsServer';
 import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
@@ -299,7 +301,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     askReadBack,
     refresh: refreshHistory,
   } = useHealthHistory();
-  const importOn = !isWatchOff() || historyAccess === 'asked';
+  const healthConnect = useHealthConnect();
+  const { native, appleWatch, health, calendar: hasCalendar } = phone();
+  // On Android also until it is known whether Health Connect is connected, so that a run on the last day
+  // of a plan is logged in it before the plan is archived
+  const importOn =
+    health === 'connect'
+      ? (healthConnect.status?.connected ?? healthConnect.problem === undefined)
+      : !isWatchOff() || historyAccess === 'asked';
   const healthBirthDate = useHealthBirthDate(
     route.name === 'today' ||
       route.name === 'run' ||
@@ -320,7 +329,6 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const localeRef = useRef(locale);
   localeRef.current = locale;
   const localeNow = useCallback(() => localeRef.current, []);
-  const { native, appleWatch, calendar: hasCalendar } = phone();
   const noPage =
     (loadedPlan === undefined && needsPlan(route)) || (unreadable && route.name === 'setup');
   // Read again when the chain changes, as a switch adds an entry
@@ -399,6 +407,17 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return reported(saving);
   };
 
+  const planUnread = loaded.invalid && loadedPlan === undefined;
+  // With part of the training unread the calendar stays as it is: sending the rest would remove
+  // entries or their times. A new plan and new start times take the place of unreadable ones
+  const unread = ((): UnreadTraining | undefined => {
+    const { archiveReadable, runsReadable, activitiesReadable } = loaded;
+    if (unreadable || !archiveReadable || !runsReadable || !activitiesReadable) return 'records';
+    if (planUnread) return 'plan';
+    return loaded.startTimesReadable || doc.startTimes !== undefined ? undefined : 'startTimes';
+  })();
+  const recordsUnread = unread !== undefined && unread !== 'startTimes';
+
   // Set below, by the hooks for intervals.icu
   const runsAllowedRef = useRef(false);
   const isCheckingRef = useRef((): boolean => false);
@@ -417,8 +436,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     isImporting,
   } = useRunImport({
     chain: loadedPlan,
-    enabled: importOn && !welcoming,
-    recordOnly: () => isWatchOff() && !runsAllowedRef.current,
+    enabled: importOn && !welcoming && !(health === 'connect' && recordsUnread),
+    recordOnly: () => health !== 'connect' && isWatchOff() && !runsAllowedRef.current,
     doc: store.doc,
     dispatch: dispatchOp,
     dispatchRuns,
@@ -488,15 +507,6 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     historyAccess === undefined ? undefined : historyAccess === 'asked',
     unit,
   );
-  const planUnread = loaded.invalid && loadedPlan === undefined;
-  // With part of the training unread the calendar stays as it is: sending the rest would remove
-  // entries or their times. A new plan and new start times take the place of unreadable ones
-  const unread = ((): UnreadTraining | undefined => {
-    const { archiveReadable, runsReadable, activitiesReadable } = loaded;
-    if (unreadable || !archiveReadable || !runsReadable || !activitiesReadable) return 'records';
-    if (planUnread) return 'plan';
-    return loaded.startTimesReadable || doc.startTimes !== undefined ? undefined : 'startTimes';
-  })();
   const calendar = useCalendarSync(unread ?? doc, unit);
   const calendarStopped = isStopped(calendar.state);
   const [intervalsPause] = useState(() =>
@@ -516,7 +526,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const intervalsRuns = useIntervalsRuns({
     connection: garmin.connection,
     enabled: !welcoming,
-    unread: unread !== undefined && unread !== 'startTimes',
+    unread: recordsUnread,
     doc: store.doc,
     importFound,
     pause: intervalsPause,
@@ -529,7 +539,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     chain: loadedPlan,
     waiting: pendingIds,
     enabled: !welcoming,
-    unread: unread !== undefined && unread !== 'startTimes',
+    unread: recordsUnread,
     runs: intervalsRuns.state,
     isChecking: intervalsRuns.isChecking,
     check: intervalsRuns.check,
@@ -538,7 +548,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const pastRuns = usePastRuns({
     connection: garmin.connection,
     enabled: !welcoming,
-    unread: unread !== undefined && unread !== 'startTimes',
+    unread: recordsUnread,
     doc: store.doc,
     dispatchRuns,
     runsUnwritten: store.runsUnwritten,
@@ -668,6 +678,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     (route.name === 'settingsServer' && !native) ||
     (route.name === 'settingsCalendar' && !hasCalendar) ||
     (route.name === 'settingsGarmin' && !garmin.available) ||
+    (route.name === 'settingsHealth' && health !== 'connect') ||
     (route.name === 'settingsDeveloper' && !developer);
   useEffect(() => {
     if (noSettingsPage) replaceHash(toHash({ name: 'settings' }, date));
@@ -727,11 +738,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return sync.subscribe(take);
   }, [sync]);
 
-  // While runs are imported, the passes and checks advance the chain as they end
+  // While runs are imported, the passes and checks advance the chain as they end. On Android a pass can
+  // still run once the import is off
   useEffect(() => {
     if (importing) return;
     const advance = () => {
-      if (!isCheckingRef.current()) advanceRef.current();
+      if (isCheckingRef.current() || (health === 'connect' && isImporting())) return;
+      advanceRef.current();
     };
     advance();
     const onVisible = () => {
@@ -739,7 +752,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [importing, today]);
+  }, [importing, today, health, isImporting]);
 
   // The current plan, if any, is archived as abandoned; the archive notice says when it could not
   // be written
@@ -765,7 +778,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             : askReadBack,
           onNotNow: notNow,
         }
-      : { garmin };
+      : { garmin, health: healthConnect };
     return (
       <UnitContext.Provider value={unit}>
         <main className="shell">
@@ -994,7 +1007,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     try {
       await dispatchRuns(operation({ op: 'deleteRuns', args: { ids: [id] } }));
     } catch (e) {
-      console.error('Could not delete the run', e);
+      console.error(`Could not delete the run: ${errorName(e)}`);
     }
     // The runner may have left the page while the files were deleted
     const { route: open } = parseHash(window.location.hash);
@@ -1326,6 +1339,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onWatchOff={turnOff}
             calendar={hasCalendar ? calendar : undefined}
             garmin={garmin.available ? garmin : undefined}
+            healthConnect={health === 'connect' ? healthConnect : undefined}
+            trainingUnread={recordsUnread}
             health={{
               access: historyAccess,
               readBackAsked,
@@ -1373,7 +1388,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             runs={intervalsRuns}
             past={pastRuns}
             checks={checks}
+            healthConnect={healthConnect.status}
           />
+        )}
+        {route.name === 'settingsHealth' && health === 'connect' && (
+          <SettingsHealth date={date} health={healthConnect} unread={recordsUnread} />
         )}
         {route.name === 'settingsServer' && native && (
           <SettingsServer date={date} server={{ ...server, flow: connectFlow }} />
@@ -1457,6 +1476,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         splashOver &&
         (route.name === 'today' || route.name === 'settingsGarmin') && (
           <RunNoticeSheet
+            phoneAsks={checks.phoneAsks}
             onShown={checks.shown}
             onContinue={() => void checks.allow()}
             onNotNow={checks.notNow}

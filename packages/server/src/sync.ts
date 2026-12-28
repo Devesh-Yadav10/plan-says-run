@@ -17,6 +17,7 @@ import {
   needsExpect,
   parseOperation,
   recordsToStore,
+  trackToStore,
   type Operation,
   type Outcome,
   type TrainingDocument,
@@ -331,8 +332,9 @@ export function applyForAccount(
     if (result.outcome.kind === 'import') {
       recordTracks(db, accountId, after, result.outcome.records);
     }
-    if (op.op === 'addRunDetails' && after !== before && op.args.track.length > 0) {
-      writeTrack(db, accountId, op.args.runId, op.args.track);
+    if (op.op === 'addRunDetails') {
+      const track = trackToStore(before, op.args);
+      if (track.length > 0) writeTrack(db, accountId, op.args.runId, track);
     }
     if (op.op === 'deleteRuns') removeTracks(db, accountId, op.args.ids);
     return { status: 'applied', answer };

@@ -60,6 +60,10 @@ export interface NativeFoundRun {
   // metres, when Health has them
   ascentM?: number;
   descentM?: number;
+  // The two only on Android. YYYY-MM-DD: the day it ended where it was run
+  date?: string;
+  // Of the whole run, when its track has no heart rate
+  avgHr?: number;
 }
 // A Health workout that is not a run; type is one of the engine's activity types
 export interface NativeActivity {
@@ -98,11 +102,13 @@ export interface RunImportPlugin {
   // Rejects with code 'locked' while the phone is locked and HealthKit cannot be read; failed
   // counts the workouts skipped this pass because their plan could not be read; unreadable lists
   // workouts whose plan is still unreadable a day after they ended, for the app to record without
-  // a plan
+  // a plan; late, only on Android, lists whole runs handled in the last day that now have distance,
+  // heart rate, climb or laps they came without, again until markHandled
   foundRuns(): Promise<{
     runs: NativeFoundRun[];
     failed: number;
     unreadable: NativeHistoryRun[];
+    late?: NativeFoundRun[];
   }>;
   // Workouts that are not runs, from the import window; acknowledged with markHandled
   foundActivities(): Promise<{ activities: NativeActivity[] }>;
@@ -129,6 +135,7 @@ export interface RunImportPlugin {
   birthDate(): Promise<{ birthDate?: string }>;
   notify(options: Notice): Promise<void>;
   finished(): Promise<void>;
+  // On Android: there were too many runs for one pass
   addListener(event: 'runsChanged', listener: () => void): Promise<PluginListenerHandle>;
   addListener(
     event: 'notificationTap',
@@ -137,6 +144,39 @@ export interface RunImportPlugin {
 }
 
 export const RunImport = registerPlugin<RunImportPlugin>('RunImport');
+
+export type HealthPermission =
+  'runs' | 'distance' | 'heartRate' | 'speed' | 'elevation' | 'background' | 'history';
+export interface HealthConnectStatus {
+  // Up to Android 13 it is an app, to install or update; unavailable: not on this phone
+  phone: 'ready' | 'install' | 'update' | 'unavailable';
+  // The runner connected it and runs may be read
+  connected: boolean;
+  granted: HealthPermission[];
+  // YYYY-MM-DD: the day it was connected, the first whose runs come in; absent when it isn't
+  since?: string;
+  // Runs held back for up to an hour, until their distance is there
+  waiting: number;
+}
+// Android only; what it finds comes through RunImport. Each call but openStore and openSettings also
+// rejects with code 'failed' when Health Connect gives no answer
+export interface HealthConnectPlugin {
+  status(): Promise<HealthConnectStatus>;
+  // Asks for what is missing of runs, distance, heart rate, speed and elevation. Rejects with
+  // 'failed' when Android can't ask, or is still taking the permissions away after a disconnect
+  connect(): Promise<HealthConnectStatus>;
+  // Gives the permissions back, from Android 14 on once the runner leaves the app; granted has them
+  // until then. It is off also when that fails and this rejects
+  disconnect(): Promise<HealthConnectStatus>;
+  // Where to install or update Health Connect. Rejects with 'failed' when nothing can open it
+  openStore(): Promise<void>;
+  // Rejects with 'failed' when nothing can open them
+  openSettings(): Promise<void>;
+  // These may come in again
+  forget(options: { workoutIds: string[] }): Promise<void>;
+}
+
+export const HealthConnect = registerPlugin<HealthConnectPlugin>('HealthConnect');
 
 export type Theme = 'system' | 'light' | 'dark';
 // The colour of the clock and the icons beside it; default follows the theme
@@ -207,13 +247,15 @@ export interface RunCheckWords {
   body: string;
 }
 export interface RunCheckStatus {
-  // ask: Android hasn't asked yet and will when told to; off: refused or turned off in Android's
+  // ask: the runner hasn't chosen to have the checks yet; off: refused or turned off in Android's
   // settings
   notifications: 'on' | 'ask' | 'off';
   // The app has explained it once
   offered: boolean;
   // A notification told about a run today that the app hasn't handled yet
   found: boolean;
+  // Android itself asks next, from version 13 on
+  phoneAsks: boolean;
 }
 // Android only
 export interface RunChecksPlugin {

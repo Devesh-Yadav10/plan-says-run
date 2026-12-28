@@ -64,7 +64,10 @@ const recorded: Operation = makeOperation(
   [],
 );
 const detailed: Operation = makeOperation(
-  { op: 'addRunDetails', args: { runId: 'r5', steps: [], track: trackFrom(171) } },
+  {
+    op: 'addRunDetails',
+    args: { runId: 'r5', steps: [], track: trackFrom(171), distanceM: 187.75, replacesTrack: true },
+  },
   now,
   [],
 );

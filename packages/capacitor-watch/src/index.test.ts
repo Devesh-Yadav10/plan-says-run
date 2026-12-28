@@ -1,6 +1,8 @@
 import type {
   AppSettingsPlugin,
   CalendarSyncPlugin,
+  HealthConnectPlugin,
+  HealthConnectStatus,
   NativeCalendarEvent,
   NativeWorkout,
   NativeFoundRun,
@@ -21,16 +23,18 @@ vi.mock('@capacitor/core', () => ({
 }));
 
 it('registers RunImport next to WatchScheduler', async () => {
-  const { WatchScheduler, RunImport, AppSettings, CalendarSync, RunChecks } =
+  const { WatchScheduler, RunImport, HealthConnect, AppSettings, CalendarSync, RunChecks } =
     await import('./index');
   expect(WatchScheduler).toBeDefined();
   expect(RunImport).toBeDefined();
+  expect(HealthConnect).toBeDefined();
   expect(AppSettings).toBeDefined();
   expect(CalendarSync).toBeDefined();
   expect(RunChecks).toBeDefined();
   expect(registered).toEqual([
     'WatchScheduler',
     'RunImport',
+    'HealthConnect',
     'AppSettings',
     'CalendarSync',
     'RunChecks',
@@ -129,10 +133,36 @@ it('takes the days a run is expected on, and hands over a tapped notice', () => 
   >();
   expectTypeOf<RunCheckStatus['notifications']>().toEqualTypeOf<'on' | 'ask' | 'off'>();
   expectTypeOf<RunCheckStatus['found']>().toEqualTypeOf<boolean>();
+  expectTypeOf<RunCheckStatus['phoneAsks']>().toEqualTypeOf<boolean>();
   expectTypeOf<RunChecksPlugin['pausedUntil']>().returns.resolves.toEqualTypeOf<{
     until: number;
   }>();
   expectTypeOf<RunChecksPlugin['addListener']>().parameters.toEqualTypeOf<
     ['noticeTap', (data: { date: string }) => void]
+  >();
+});
+
+it('gives runs of Health Connect with their day, and again when their data came late', () => {
+  expectTypeOf<NativeFoundRun>().toHaveProperty('date').toEqualTypeOf<string | undefined>();
+  expectTypeOf<NativeFoundRun>().toHaveProperty('avgHr').toEqualTypeOf<number | undefined>();
+  expectTypeOf<Awaited<ReturnType<RunImportPlugin['foundRuns']>>>()
+    .toHaveProperty('late')
+    .toEqualTypeOf<NativeFoundRun[] | undefined>();
+});
+
+it('says how the phone, the permissions and the held runs of Health Connect stand', () => {
+  const status: HealthConnectStatus = {
+    phone: 'ready',
+    connected: true,
+    granted: ['runs', 'distance', 'heartRate'],
+    since: '2026-12-28',
+    waiting: 1,
+  };
+  expect(status.connected).toBe(true);
+  expectTypeOf<
+    HealthConnectPlugin['connect']
+  >().returns.resolves.toEqualTypeOf<HealthConnectStatus>();
+  expectTypeOf<HealthConnectPlugin['forget']>().parameters.toEqualTypeOf<
+    [{ workoutIds: string[] }]
   >();
 });

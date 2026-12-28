@@ -26,6 +26,7 @@ import type {
   RunRecord,
   RunSummary,
   SessionLog,
+  TrackPoint,
 } from '@plansays/engine';
 import {
   advance,
@@ -43,7 +44,7 @@ import { linkedRunIds } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
 import { chainOf, namingOperation, proposalOf } from './operation.js';
-import type { Operation } from './operation.js';
+import type { Operation, RunDetailsArgs } from './operation.js';
 import { applyProposal, newChainState, recordChange, undoTo, updatePlan } from './plan.js';
 import type { ChainState } from './plan.js';
 import { applyDeletions, importRuns, runAt, snapshot, withoutPlanned } from './runImport.js';
@@ -94,10 +95,8 @@ function withTypedSpeeds(
     withSpeeds = checkRunSummary(withRepKph(record, log.repKph, 'treadmill', log.repUnit));
   } catch (e) {
     if (!(e instanceof InvalidRequestError)) throw e;
-    return {
-      runs,
-      warnings: [`Keeping the run ${record.id} without the typed speeds: ${e.message}`],
-    };
+    // The phone logs it, so it names no run
+    return { runs, warnings: ['A run keeps its details without the typed speeds'] };
   }
   return { runs: runs.map((r) => (r === record ? withSpeeds : r)), warnings: [] };
 }
@@ -187,17 +186,39 @@ function withRecordedRuns(
   return records.length === 0 ? doc : { ...doc, runs: withRuns(doc.runs, records) };
 }
 
+// The track an addRunDetails stores: none when the run is gone or keeps the one it has
+export function trackToStore(
+  doc: TrainingDocument,
+  { runId, track, replacesTrack }: RunDetailsArgs,
+): readonly TrackPoint[] {
+  const run = doc.runs.find((r) => r.id === runId);
+  return run === undefined || (run.hasTrack && replacesTrack !== true) ? [] : track;
+}
+
 // What the run has by now stays, so the details of a second device change nothing
 function withRunDetails(
   doc: TrainingDocument,
   op: Extract<Operation, { op: 'addRunDetails' }>,
 ): TrainingDocument {
-  const { runId, steps, track } = op.args;
+  const { runId, steps, distanceM, ascentM, avgHr, replacesTrack } = op.args;
   const run = doc.runs.find((r) => r.id === runId);
-  if (run === undefined || run.hasTrack) return doc;
-  const addsSteps = run.steps === undefined && steps.length > 0;
-  if (track.length === 0 && !addsSteps) return doc;
-  const detailed = checkRunSummary(summarize({ ...run, ...(addsSteps && { steps }), track }));
+  if (run === undefined) return doc;
+  // Laps and a curve alone are for a run without a curve
+  const completes = [distanceM, ascentM, avgHr, replacesTrack].some((v) => v !== undefined);
+  if (run.hasTrack && !completes) return doc;
+  const missing = {
+    ...(run.steps === undefined && steps.length > 0 && { steps }),
+    ...(run.distanceM === 0 && distanceM !== undefined && distanceM > 0 && { distanceM }),
+    ...(run.ascentM === undefined && ascentM !== undefined && { ascentM }),
+    ...(run.avgHr === undefined && avgHr !== undefined && { avgHr }),
+  };
+  const track = trackToStore(doc, op.args);
+  if (track.length === 0 && Object.keys(missing).length === 0) return doc;
+  const completed = { ...run, ...missing };
+  // Without a new track the bests stay those of the stored one
+  const detailed = checkRunSummary(
+    track.length > 0 ? summarize({ ...completed, track }) : completed,
+  );
   return { ...doc, runs: doc.runs.map((r) => (r === run ? detailed : r)) };
 }
 

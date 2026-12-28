@@ -222,6 +222,24 @@ describe('replaceAll', () => {
     error.mockRestore();
   });
 
+  it('restarts when a track cannot be removed, and logs neither the run nor the file', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { storage, replaceAll, restart } = await launch();
+    const hold = () => {
+      const h = storage.holdStorage();
+      const remove = (id: string) => Promise.reject(new TypeError(`plansays-tracks/${id}.json`));
+      return { ...h, tracks: { ...h.tracks, remove } };
+    };
+
+    await replaceAll(doc, new Map(), () => syncState(4), { hold, restart });
+
+    expect(restart).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls).toEqual([
+      ['Could not remove the track of a run after replacing the training.', 'TypeError'],
+    ]);
+    error.mockRestore();
+  });
+
   it('a failed commit releases the hold and changes nothing', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { storage, replaceAll, restart } = await launch();

@@ -35,7 +35,7 @@ product and its own look. No points, no shop, no marketing.
 | Workout options | Pace targets on/off, pace targets on easy runs on/off, **open warm-up** (press to continue), **track mode** (open-distance reps for bad GPS) | All map cleanly onto WorkoutKit |
 | Adapt | B-race, holiday, **At altitude** (the runner sets dates and elevation; paces ease by Daniels' altitude rule, rep speed stays, and above 2,500 m the run goes by effort and heart rate), "not feeling 100%", missed-week realignment, pace update suggestion, move sessions by drag | Always as a proposal with a diff and undo |
 | Plan lifecycle | Queue: current → post-race recovery → next plan; plan history (completed / abandoned) | |
-| Activity detail | Summary, laps vs target, km or mile splits, pace/speed chart, elevation, HR chart, time in HR zones, best efforts in that run, shoe used | Data from HealthKit, or from intervals.icu |
+| Activity detail | Summary, laps vs target, km or mile splits, pace/speed chart, elevation, HR chart, time in HR zones, best efforts in that run, shoe used | Data from HealthKit, Health Connect or intervals.icu |
 | Progress | Volume over W/M/Y/All, PRs, estimated race times, all-time totals | |
 | Shoes | Mileage per shoe with a retirement threshold; default shoe; per-activity shoe | Cheap and loved by runners |
 | HR zones | Age-based default, editable, or set from lactate-threshold HR | |
@@ -43,6 +43,7 @@ product and its own look. No points, no shop, no marketing.
 | Settings | Units (km or miles; the plan can follow), theme, language, haptics, reminder time, data export, restore and delete, your server (sync between your devices) | Only what's needed |
 | Watch | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit | Own watch app later |
 | Finished runs from Garmin, COROS and Suunto | Through intervals.icu, on both phones, once the runner allows it (experimental) | See "Finished runs from intervals.icu" |
+| Finished runs from other apps on Android | Through Health Connect, once the runner allows it (experimental) | See "Finished runs from Health Connect" |
 | Calendar feed | A start time for a session, shown in the app. On the iPhone a switch in Settings, off by default, keeps the sessions in a calendar of their own; the runner's other calendars and own events are never touched. It is in a calendar account, iCloud first, and finished runs show their time and distance. With your own server, a link made on its account page (ICS) shows the sessions in any calendar app | |
 
 ### Change
@@ -161,7 +162,8 @@ Experimental: not proven with a real account yet.
   after the one before, it comes in without the laps or heart rate that can't be read. Until then the page
   says that it couldn't be read yet. One bad run doesn't block the others.
 - **When Garmin stops sharing.** An entry without details is never stored as a run. The page says so, and
-  points to Apple Health on the iPhone and to marking runs by hand on Android.
+  points to Apple Health on the iPhone, and on Android to Health Connect, where the phone can have it, and
+  to marking runs by hand until they come from there.
 - **While the app is closed (Android).** Only to say that the run is in; it is read and stored when the app
   is opened, so nothing in the training changes unseen.
   - Only on a day with an open session for which the app asks the effort, and not again on a day whose run
@@ -174,9 +176,9 @@ Experimental: not proven with a real account yet.
     A tap opens that day. Opening the app removes it.
   - Too many requests pause the app and this check together. An ended access, or Garmin no longer sharing,
     stops the checks until the app has looked again.
-  - With notifications off nothing is asked for. From Android 13 on the app explains it once before Android
-    asks, on Today or the Garmin, COROS and Suunto page, when there is such a day. Older versions have
-    notifications on and never ask; there the row on that page tells about it.
+  - With notifications off nothing is asked for. The app explains it once, on Today or the Garmin, COROS and
+    Suunto page, when there is such a day, and nothing looks until the runner chooses Continue. From Android
+    13 on Android then asks about notifications; older versions have them on and ask nothing.
   - Disconnect and Delete my data stop it at once.
 - **Past runs, when asked.** "Add your past runs" brings in the runs from before the day it was allowed, newest
   first, without their laps and curves. They never change the plan, mark a session as done or notify. It
@@ -194,6 +196,38 @@ Experimental: not proven with a real account yet.
 - **Few requests.** Past runs take one request per 500 activities and a last one that finds nothing older;
   the details of a run take two. That is why details wait until a run is opened.
 
+## Finished runs from Health Connect
+
+On Android, a run that a running or watch app saves in Health Connect marks its planned session as done, without
+intervals.icu. Experimental: not proven with a real watch yet, so no text promises laps, heart rate or a
+certain watch.
+
+- **Off until connected.** The runner connects it in Settings or the welcome; nothing is asked at launch. The
+  app explains what it reads before Android asks.
+- **Each part can be refused.** Runs come in with only runs and other workouts allowed, but one without distance
+  can't mark its session as done, which the app says before Android asks. The page says what isn't allowed. When
+  runs are taken away in Android's settings, the connection ends, and the runner connects again.
+- **Not while training is unreadable.** When stored runs or the plan can't be read, nothing comes in, and the
+  page and Settings say so.
+- **Read only.** Nothing is written to Health Connect, and the route of a run is never read.
+- **Which runs.** Those from the day it was connected. Connecting again starts a new first day. They come in when
+  the app is opened, also without a plan.
+- **As runs of other apps.** They follow the same rules as those from Apple Health: a run on the day of a
+  planned one marks it as done when it covers at least half of it. Other workouts come in as activities.
+- **One source app per run.** The distance and heart rate of a run are taken from the app that saved it, so two
+  apps are never added up.
+- **Late data.** A run without distance waits up to an hour for it, then comes in as it is. What reaches Health
+  Connect within a day after a run came in is filled in, and never changes a log.
+- **The same run twice.** A run that also comes from intervals.icu counts once, by the rules above. What the
+  runner logged, changed or unlinked is never touched.
+- **Deleted there.** A run deleted in Health Connect goes here too, and its session stays done. After about a
+  month without opening the app, Health Connect no longer says what was deleted, and the run stays.
+- **Disconnecting** stops the reading at once and gives the permissions back. From Android 14 on that
+  takes until the app was left for a while or closed, and connecting again can fail until then. Runs already here
+  stay.
+- **Where it isn't there.** Android 14 and later have it built in. Before that it is an app, and the page opens its
+  page in the Play Store when it is missing or too old. On a phone that can't have it, the page says so.
+
 ## Plan setup (onboarding)
 
 Our own flow, informed by Runna's.
@@ -201,9 +235,10 @@ Our own flow, informed by Runna's.
 On the first launch on a phone, two welcome pages come before Today. On the iPhone, page 1 explains
 the plan, the Apple Watch and Apple Health, and why Plan Says Run needs them; its Continue asks iOS
 for both (Settings can ask later too), and Not now confirms what is missed and asks nothing. On
-Android, page 1 explains the plan, a Garmin, COROS or Suunto watch and marking a run as done, and
-offers to connect the watch through intervals.icu; it asks for no permission, and Not now goes
-straight on. Page 2 asks where the training lives: this phone, the runner's own server, or a file
+Android, page 1 explains the plan, a Garmin, COROS or Suunto watch and what follows a run, and
+offers to connect the watch through intervals.icu and to connect Health Connect, or to mark runs as done
+where the phone doesn't have it. Android asks for a permission only after the runner chose to connect
+Health Connect, and Not now goes straight on. Page 2 asks where the training lives: this phone, the runner's own server, or a file
 from before. The web opens on Today. The welcome shows once per install, and again from page 1 after
 Delete my data. On the iPhone, page 1 is left out only when the Watch was asked before (or there is
 no WorkoutKit) and Health read-back was asked and not reset since (or Health is unavailable).

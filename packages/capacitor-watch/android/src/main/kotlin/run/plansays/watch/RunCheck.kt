@@ -11,7 +11,8 @@ internal data class Notified(val date: LocalDate, val ids: Set<String>)
 
 // What the checks remember. used: the last check time a request was sent for. pausedUntil: epoch
 // milliseconds, 0 for no pause. hasEnded: the access no longer works, until the app gives new days.
-// isOffered: the app has explained the checks. wasAsked: Android has asked about notifications.
+// isOffered: the app has explained the checks. wasAsked: the runner chose Continue there, and from
+// Android 13 on Android has asked about notifications.
 // untapped: the day of the last notification, until it is tapped
 internal data class CheckState(
     val plan: CheckPlan? = null,
@@ -133,7 +134,7 @@ internal class RunCheck(
         val today = now.toLocalDate()
         val state = store.read()
         val plan = state.plan ?: return Outcome.None
-        if (state.hasEnded || !notices.isAllowed) return Outcome.None
+        if (state.hasEnded || !state.wasAsked || !notices.isAllowed) return Outcome.None
         val slot = dueSlot(now, plan.days, state.used) ?: return Outcome.Next
         if (notices.isAppOnScreen) return Outcome.At(now.toInstant() + APP_WAIT)
         state.pauseEnd(now.toInstant())?.let { end ->

@@ -72,7 +72,7 @@ class RunNoticeTest {
     fun aCheckNotifiesOnceOfOneRun() {
         val now = ZonedDateTime.parse("2026-12-28T13:00:00+01:00[Europe/Budapest]")
         val store = RunCheckStore(phone.app)
-        store.change { it.withPlan(CheckPlan(today, listOf(CheckDay(today, 5000.0, null)), words)) }
+        store.change { it.withPlan(CheckPlan(today, listOf(CheckDay(today, 5000.0, null)), words)).copy(wasAsked = true) }
         val run = ListedActivity(
             id = "i1", source = "COROS", type = "Run", start = "2026-12-28T10:00:00Z",
             startLocal = "2026-12-28T11:00:00", elapsedS = 1900.0, movingS = 1800.0, distanceM = 6000.0,

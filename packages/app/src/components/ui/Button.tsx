@@ -9,22 +9,30 @@ export function Button({
   onClick,
   href,
   disabled = false,
+  label,
   children,
 }: {
   kind?: 'primary' | 'quiet';
   onClick?: OnClick;
   href?: string;
   disabled?: boolean;
+  label?: string; // for a screen reader, where the words need more beside them
   children: ReactNode;
 }) {
   const className = `button button-${kind}`;
   // A link cannot be disabled, so a disabled one is a button
   return href !== undefined && !disabled ? (
-    <a className={className} href={href} onClick={onClick}>
+    <a className={className} href={href} onClick={onClick} aria-label={label}>
       {children}
     </a>
   ) : (
-    <button type="button" className={className} onClick={onClick} disabled={disabled}>
+    <button
+      type="button"
+      className={className}
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+    >
       {children}
     </button>
   );

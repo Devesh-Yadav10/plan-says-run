@@ -31,6 +31,7 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
     [
       'a name',
       'garmin.service',
+      'shared.place.healthConnect',
       'data.exports.json.format',
       'data.exports.csv.format',
       'settings.source.licence',
@@ -120,6 +121,7 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
     [
       'a name',
       'garmin.service',
+      'shared.place.healthConnect',
       'data.exports.json.format',
       'data.exports.csv.format',
       'health.title',

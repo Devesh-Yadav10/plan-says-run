@@ -27,7 +27,7 @@ class RunCheckJobTest {
     @Before
     fun prepare() {
         phone.prepare()
-        store.change { it.withPlan(plan) }
+        store.change { it.withPlan(plan).copy(wasAsked = true) }
     }
 
     @After

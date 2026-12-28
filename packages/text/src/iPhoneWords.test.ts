@@ -37,6 +37,7 @@ it.each([
   ['en', 'Your runs go to your watch.'],
   ['en', 'Connect your watch'],
   ['en', 'A healthy week'],
+  ['en', 'Runs from Health Connect'],
   ['en', 'Workout'],
   ['de', 'Auf deine Uhr'],
   ['de', 'Deine Uhr verbinden'],

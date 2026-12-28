@@ -66,7 +66,7 @@ export async function replaceAll(
       try {
         await hold.tracks.remove(id);
       } catch (e) {
-        logFailure(`Could not remove the track of run ${id} after replacing the training.`, e);
+        logFailure('Could not remove the track of a run after replacing the training.', e);
       }
     }
   } catch (e) {

@@ -594,9 +594,9 @@ describe('useRunImport', () => {
     expect(order(store.dispatchRuns)).toBeLessThan(order(gatherImport, 1));
   });
 
-  it('calls nothing on Android, and is settled', async () => {
+  it('calls nothing on Android while Health Connect is not connected, and is settled', async () => {
     platform.name = 'android';
-    const { result: hook } = mount();
+    const { result: hook } = mount(false);
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
     expect(hook.current).toMatchObject({ active: false, settled: true });
     for (const call of Object.values(plugin)) expect(call).not.toHaveBeenCalled();
@@ -999,6 +999,8 @@ describe('useRunImport', () => {
         useRunImport(
           options({
             chain: real.doc().chain,
+            // Health Connect is not connected
+            enabled: platform.name === 'ios',
             doc: real.doc,
             dispatch: real.dispatch,
             dispatchRuns: real.dispatchRuns,
@@ -1223,8 +1225,11 @@ describe('useRunImport', () => {
       store = fakeStore(emptyDocument);
       const { result: hook } = renderHook(() => useRunImport(options({ chain: undefined })));
       expect(hook.current.settled).toBe(true);
-      // The pass finds no plan and imports nothing
+      // The pass finds no plan and asks Health nothing
       await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(plugin.status).not.toHaveBeenCalled();
+      expect(plugin.deletedRuns).not.toHaveBeenCalled();
+      expect(plugin.markHandled).not.toHaveBeenCalled();
       expect(gatherImport).not.toHaveBeenCalled();
     });
 

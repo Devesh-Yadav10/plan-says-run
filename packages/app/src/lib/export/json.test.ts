@@ -255,6 +255,16 @@ describe('jsonChunks', () => {
     expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain('secret');
   });
 
+  it('logs neither the run nor the file when a track cannot be read', async () => {
+    const { context } = setup([outdoor('private')], () =>
+      Promise.reject(new TypeError('plansays-tracks/private.json')),
+    );
+    await write(context);
+    expect(vi.mocked(console.warn).mock.calls).toEqual([
+      ['Could not read the track of a run: TypeError'],
+    ]);
+  });
+
   // A failure here means the format changed: bump EXPORT_VERSION and update docs/DATA_FORMAT.md
   it('the example export comes out unchanged', async () => {
     const example = exampleJson as unknown as Omit<

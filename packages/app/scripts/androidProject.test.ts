@@ -68,7 +68,7 @@ it('asks in its own manifest only for the internet and vibration', () => {
   );
 });
 
-it("asks in the plugin's manifest only for the home network and the checks for a run", () => {
+it("asks in the plugin's manifest only for the home network, the checks for a run and reading runs", () => {
   expect(askedIn(manifestOf(`${PLUGIN}/AndroidManifest.xml`))).toEqual([
     // Where a server can be
     ['uses-permission', 'android.permission.ACCESS_LOCAL_NETWORK'],
@@ -76,7 +76,79 @@ it("asks in the plugin's manifest only for the home network and the checks for a
     ['uses-permission', 'android.permission.POST_NOTIFICATIONS'],
     ['uses-permission', 'android.permission.RECEIVE_BOOT_COMPLETED'],
     ['uses-permission', 'android.permission.ACCESS_NETWORK_STATE'],
+    // From Health Connect: to read only, and without the route
+    ['uses-permission', 'android.permission.health.READ_EXERCISE'],
+    ['uses-permission', 'android.permission.health.READ_DISTANCE'],
+    ['uses-permission', 'android.permission.health.READ_HEART_RATE'],
+    ['uses-permission', 'android.permission.health.READ_SPEED'],
+    ['uses-permission', 'android.permission.health.READ_ELEVATION_GAINED'],
   ]);
+});
+
+it('shows its privacy text from the permission screens of Android, on 13 and older and on newer', () => {
+  const screens = [
+    ...manifestOf(`${PLUGIN}/AndroidManifest.xml`).querySelectorAll('activity, activity-alias'),
+  ].map((el) => ({
+    name: el.getAttribute('android:name'),
+    opens: el.getAttribute('android:targetActivity'),
+    permission: el.getAttribute('android:permission'),
+    exported: el.getAttribute('android:exported'),
+    filter: [...el.querySelectorAll('action, category')].map((f) => f.getAttribute('android:name')),
+  }));
+  expect(screens).toEqual([
+    {
+      name: '.HealthPrivacyActivity',
+      opens: null,
+      permission: null,
+      exported: 'true',
+      filter: ['androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE'],
+    },
+    {
+      name: '.HealthPermissionUsage',
+      opens: '.HealthPrivacyActivity',
+      permission: 'android.permission.START_VIEW_PERMISSION_USAGE',
+      exported: 'true',
+      filter: [
+        'android.intent.action.VIEW_PERMISSION_USAGE',
+        'android.intent.category.HEALTH_PERMISSIONS',
+      ],
+    },
+  ]);
+});
+
+const privacyTexts = (folder: string) =>
+  Object.fromEntries(
+    [...manifestOf(`${PLUGIN}/res/${folder}/health_privacy.xml`).querySelectorAll('string')].map(
+      (el) => [el.getAttribute('name')?.replace('health_privacy_', ''), el.textContent],
+    ),
+  );
+
+it.each(OFFERED)('has the privacy text of the text package: %s', (language) => {
+  const { title, read, notRead, kept, never, link } = textFor(language).healthConnect.privacy;
+  const { address, ...texts } = privacyTexts(language === 'en' ? 'values' : `values-${language}`);
+  expect(texts).toEqual({ title, read, not_read: notRead, kept, never, link });
+  expect(address).toBe(language === 'en' ? 'https://plansays.run/privacy' : undefined);
+});
+
+it('links to the privacy page of the website', () => {
+  const page = readFileSync('../site/privacy.html', 'utf8');
+  expect(page).toContain(`<link rel="canonical" href="${privacyTexts('values').address}" />`);
+});
+
+it('shows the privacy text in the colours of the app', () => {
+  const css = readFileSync('src/styles/tokens.css', 'utf8');
+  // The dark ones are there twice
+  const token = (name: string) => [
+    ...new Set([...css.matchAll(new RegExp(`--${name}: (#\\w+);`, 'g'))].map(([, c]) => c)),
+  ];
+  const colours = (name: string) =>
+    ['values', 'values-night'].map((folder) =>
+      manifestOf(`${PLUGIN}/res/${folder}/health_privacy.xml`)
+        .querySelector(`[name="health_privacy_${name}"]`)
+        ?.textContent?.toLowerCase(),
+    );
+  expect(colours('background')).toEqual(token('bg'));
+  expect(colours('ink')).toEqual(token('ink'));
 });
 
 it('gets no permission from the packages of Capacitor', () => {

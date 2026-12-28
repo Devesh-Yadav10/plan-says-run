@@ -43,6 +43,7 @@ import { DRAFT_KEY } from './lib/setup/storage';
 import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './lib/fitnessLog';
 import { START_TIMES_KEY, START_TIMES_REJECTED_KEY } from './lib/startTimeStore';
 import { HR_KEY } from './lib/hrSetting';
+import { ANSWER_LIMIT_MS } from './lib/health/answerInTime';
 import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
 import { IMPORT_FAILED_KEY } from './lib/import/importStatus';
@@ -134,6 +135,11 @@ const runChecks = vi.hoisted(() => ({
   reset: vi.fn(),
   addListener: vi.fn(),
 }));
+const healthConnect = vi.hoisted(() => ({
+  status: vi.fn(),
+  connect: vi.fn(),
+  disconnect: vi.fn(),
+}));
 const appSettings = vi.hoisted(() => ({
   region: vi.fn(),
   setLanguage: vi.fn(),
@@ -142,6 +148,7 @@ const appSettings = vi.hoisted(() => ({
 vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,
+  HealthConnect: healthConnect,
   RunChecks: runChecks,
   AppSettings: appSettings,
   CalendarSync: calendarPlugin,
@@ -247,6 +254,20 @@ const watchFinds = (
   runImport.foundRuns.mockResolvedValue({ runs, failed: 0, unreadable: [] });
 };
 
+const NOT_CONNECTED = { phone: 'ready', connected: false, granted: [], waiting: 0 };
+
+// On Android the app only finds out that Health Connect isn't connected
+const expectNothingOfTheIPhone = () => {
+  const asked = ['status', 'addListener', 'finished'];
+  const others = Object.entries(runImport).filter(([name]) => !asked.includes(name));
+  for (const part of [watchPlugin, Object.fromEntries(others), calendarPlugin]) {
+    for (const call of Object.values(part)) expect(call).not.toHaveBeenCalled();
+  }
+  expect(runImport.addListener.mock.calls.map(([event]) => event as string)).not.toContain(
+    'notificationTap',
+  );
+};
+
 // The benchmark race is on Sunday 24 January 2027
 const AFTER_RACE = new Date('2027-01-25T12:00:00');
 
@@ -301,6 +322,9 @@ beforeEach(() => {
   window.plansaysSkipWelcome = true;
   // As the iOS app has it
   window.webkit = { messageHandlers: { swipeBack: { postMessage: vi.fn() } } };
+  healthConnect.status.mockResolvedValue(NOT_CONNECTED);
+  runImport.finished.mockResolvedValue(undefined);
+  runImport.addListener.mockResolvedValue({ remove: async () => undefined });
   runImport.birthDate.mockResolvedValue({});
   runImport.deletedRuns.mockResolvedValue({ workoutIds: [], anchor: 'a0' });
   runImport.confirmDeleted.mockResolvedValue(undefined);
@@ -309,7 +333,12 @@ beforeEach(() => {
   runImport.foundActivities.mockResolvedValue({ activities: [] });
   runImport.efforts.mockResolvedValue({ efforts: [] });
   for (const call of Object.values(runChecks)) call.mockResolvedValue(undefined);
-  runChecks.status.mockResolvedValue({ notifications: 'on', offered: true, found: false });
+  runChecks.status.mockResolvedValue({
+    notifications: 'on',
+    offered: true,
+    found: false,
+    phoneAsks: true,
+  });
   runChecks.pausedUntil.mockResolvedValue({ until: 0 });
   runChecks.addListener.mockResolvedValue({ remove: async () => undefined });
 });
@@ -605,6 +634,15 @@ describe('App', () => {
       expect(fetched).not.toHaveBeenCalled();
     });
 
+    it('has neither a row nor a page of Health Connect on an iPhone', async () => {
+      storeFixture('benchmark');
+      window.location.hash = '#/settings/health?date=2026-12-11';
+      render(<App />);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+      await waitFor(() => expect(window.location.hash).toBe('#/settings?date=2026-12-11'));
+      expect(screen.queryByText('Health Connect')).toBeNull();
+    });
+
     it('offers to connect Garmin, COROS and Suunto', async () => {
       storeFixture('benchmark');
       window.location.hash = '#/settings/garmin?date=2026-12-11';
@@ -659,9 +697,7 @@ describe('App', () => {
         render(<App />);
         await screen.findAllByRole('heading');
         await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
-        for (const plugin of [watchPlugin, runImport, calendarPlugin]) {
-          for (const call of Object.values(plugin)) expect(call).not.toHaveBeenCalled();
-        }
+        expectNothingOfTheIPhone();
       },
     );
 
@@ -1580,6 +1616,174 @@ describe('App', () => {
     await waitFor(() => expect(storedRequest()?.kind).toBe('recovery'));
     const [archived] = loadArchive(localStorage).entries;
     expect(archived && logFor(archived.plan, run.id)).toBeDefined();
+  });
+
+  describe('with Health Connect on Android', () => {
+    const { benchmark } = fixturePlans;
+    const last = benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run' && s.date < '2027-01-24')
+      .at(-1) as RunSession;
+    const connected = { ...NOT_CONNECTED, connected: true, granted: ['runs'], since: last.date };
+    const run = {
+      workoutId: 'hc-1',
+      start: new Date(Date.parse(noonOn(last.date)) - 3_600_000).toISOString(),
+      end: noonOn(last.date),
+      date: last.date,
+      indoor: false,
+      distanceM: last.estimatedDistanceM as number,
+      movingS: 3600,
+      elapsedS: 3600,
+      steps: [],
+      track: [],
+      source: { bundleId: 'com.example.watch', name: 'Watch' },
+    };
+    const answersImport = (isAsked: boolean) =>
+      runImport.status.mockResolvedValue({
+        available: true,
+        asked: isAsked,
+        historyAsked: isAsked,
+      });
+
+    beforeEach(() => {
+      vi.setSystemTime(AFTER_RACE);
+      native.on = true;
+      native.platform = 'android';
+      storeFixture('benchmark');
+      runImport.foundRuns.mockResolvedValue({ runs: [run], failed: 0, unreadable: [], late: [] });
+      runImport.markHandled.mockResolvedValue(undefined);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    // OFF_KEY: as a backup of an iPhone can leave it
+    it('logs the last run of a plan before the plan that follows starts', async () => {
+      localStorage.setItem(OFF_KEY, '1');
+      let answer: () => void = () => undefined;
+      healthConnect.status.mockReturnValue(
+        new Promise((resolve) => (answer = () => resolve(connected))),
+      );
+      runImport.status.mockImplementation(async () => {
+        await healthConnect.status();
+        return { available: true, asked: true, historyAsked: true };
+      });
+      render(<App />);
+      await act(async () => {});
+      expect(storedRequest()?.kind).toBe('race');
+      answer();
+      await waitFor(() => expect(storedRequest()?.kind).toBe('recovery'));
+      const [archived] = loadArchive(localStorage).entries;
+      expect(archived && logFor(archived.plan, last.id)).toMatchObject({ runId: 'hc-1' });
+      expect(runImport.markHandled).toHaveBeenCalledWith({ workoutIds: ['hc-1'] });
+      expect(runImport.birthDate).not.toHaveBeenCalled();
+      expect(runImport.notify).not.toHaveBeenCalled();
+      expect(watchPlugin.status).not.toHaveBeenCalled();
+    });
+
+    it('moves on to the next plan and reads no run while it is not connected', async () => {
+      answersImport(false);
+      render(<App />);
+      await waitFor(() => expect(storedRequest()?.kind).toBe('recovery'));
+      expect(loadArchive(localStorage).entries).toHaveLength(1);
+      expectNothingOfTheIPhone();
+    });
+
+    it('moves on when it refuses to answer', async () => {
+      healthConnect.status.mockRejectedValue(new Error('private'));
+      runImport.status.mockRejectedValue(new Error('private'));
+      render(<App />);
+      await waitFor(() => expect(storedRequest()?.kind).toBe('recovery'));
+      expect(screen.queryByText(/couldn't be imported/)).toBeNull();
+    });
+
+    it('moves on when it never answers', async () => {
+      const wait = globalThis.setTimeout;
+      vi.spyOn(globalThis, 'setTimeout').mockImplementation(((task: () => void, ms?: number) =>
+        wait(task, ms === ANSWER_LIMIT_MS ? 0 : ms)) as typeof setTimeout);
+      const never = new Promise(() => undefined);
+      healthConnect.status.mockReturnValue(never);
+      runImport.status.mockReturnValue(never);
+      render(<App />);
+      await waitFor(() => expect(storedRequest()?.kind).toBe('recovery'));
+      expect(screen.queryByText(/couldn't be imported/)).toBeNull();
+    });
+
+    // The page's own question fails, while the pass reads on
+    it('waits with the next plan for a pass that still runs', async () => {
+      healthConnect.status.mockRejectedValue(new Error('private'));
+      answersImport(true);
+      let find: () => void = () => undefined;
+      runImport.foundRuns.mockReturnValue(
+        new Promise((resolve) => {
+          find = () => resolve({ runs: [run], failed: 0, unreadable: [], late: [] });
+        }),
+      );
+      render(<App />);
+      await waitFor(() => expect(runImport.foundRuns).toHaveBeenCalled());
+      await act(async () => {});
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(storedRequest()?.kind).toBe('race');
+      find();
+      await waitFor(() => expect(storedRequest()?.kind).toBe('recovery'));
+      const [archived] = loadArchive(localStorage).entries;
+      expect(archived && logFor(archived.plan, last.id)).toMatchObject({ runId: 'hc-1' });
+    });
+
+    it('records a run without a plan', async () => {
+      localStorage.removeItem(PLAN_KEY);
+      healthConnect.status.mockResolvedValue(connected);
+      answersImport(true);
+      render(<App />);
+      await waitFor(() =>
+        expect(runImport.markHandled).toHaveBeenCalledWith({ workoutIds: ['hc-1'] }),
+      );
+      expect(localStorage.getItem(RUN_SUMMARIES_KEY)).toContain('hc-1');
+      expect(localStorage.getItem(PLAN_KEY)).toBeNull();
+    });
+
+    it.each([
+      ['the plan', PLAN_KEY],
+      ['the runs', RUN_SUMMARIES_KEY],
+    ])('records and acknowledges nothing while %s cannot be read', async (_, key) => {
+      localStorage.setItem(key, 'null');
+      healthConnect.status.mockResolvedValue(connected);
+      answersImport(true);
+      render(<App />);
+      await act(async () => {});
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(healthConnect.status).toHaveBeenCalled();
+      expect(runImport.foundRuns).not.toHaveBeenCalled();
+      expect(runImport.markHandled).not.toHaveBeenCalled();
+      expect(localStorage.getItem(key)).toBe('null');
+    });
+
+    it('says that no runs come in while the runs cannot be read', async () => {
+      localStorage.setItem(RUN_SUMMARIES_KEY, 'null');
+      healthConnect.status.mockResolvedValue(connected);
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      const row = await screen.findByRole('link', {
+        name: "Health Connect Isn't being updated On",
+      });
+      expect(row).toBeTruthy();
+      window.location.hash = '#/settings/health?date=2026-12-11';
+      expect(await screen.findByText("Isn't being updated")).toBeTruthy();
+      expect(screen.queryByText(/New runs come in/)).toBeNull();
+    });
+
+    it('takes the runs in once the runner has connected it and comes back', async () => {
+      vi.setSystemTime(new Date(`${last.date}T18:00:00`));
+      answersImport(false);
+      render(<App />);
+      await waitFor(() => expect(runImport.finished).toHaveBeenCalled());
+      expect(runImport.foundRuns).not.toHaveBeenCalled();
+      healthConnect.status.mockResolvedValue(connected);
+      answersImport(true);
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() =>
+        expect(runImport.markHandled).toHaveBeenCalledWith({ workoutIds: ['hc-1'] }),
+      );
+      expect(localStorage.getItem(PLAN_KEY)).toContain('hc-1');
+    });
   });
 
   it('sends the recovery workouts of the coming week to the watch on race day', async () => {
@@ -3873,7 +4077,8 @@ describe('App run screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
     expect(await screen.findByText(UNSAVED_NOTICE)).toBeTruthy();
-    expect(error).toHaveBeenCalledWith('Could not delete the run', expect.any(Error));
+    // Not the error, which can name the file of the run
+    expect(error.mock.calls).toEqual([['Could not delete the run: Error']]);
   });
 
   it('leaves the run screen and says so when the unlinked plan cannot be saved', async () => {
@@ -4950,7 +5155,7 @@ describe('App sync', () => {
       vi.fn(async (input: string, init: RequestInit) => {
         // The version check before the first request
         if (input === `${ADDRESS}/health`) {
-          return new Response(JSON.stringify({ app: 'plansays', server: '0.8.0' }));
+          return new Response(JSON.stringify({ app: 'plansays', server: '0.9.0' }));
         }
         const call: Call = {
           method: init.method ?? 'GET',
@@ -5187,7 +5392,7 @@ describe('App sync', () => {
     appSettings.setLanguage.mockResolvedValue(undefined);
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).endsWith('/health')
-        ? new Response(JSON.stringify({ app: 'plansays', server: '0.8.0' }))
+        ? new Response(JSON.stringify({ app: 'plansays', server: '0.9.0' }))
         : new Response(JSON.stringify({ operations: [], more: false })),
     );
     const languages = () =>
@@ -5718,7 +5923,12 @@ describe('App runs from intervals.icu', () => {
       runChecks.setDays.mock.calls.map(([o]) => (o as { days: { date: string }[] }).days);
     const TITLE = 'Know when your run is in';
     const notAsked = (offered = false) =>
-      runChecks.status.mockResolvedValue({ notifications: 'ask', offered, found: false });
+      runChecks.status.mockResolvedValue({
+        notifications: 'ask',
+        offered,
+        found: false,
+        phoneAsks: true,
+      });
 
     it('hands over the days, and none for a run once it is in', async () => {
       on(session.date);
@@ -5748,7 +5958,12 @@ describe('App runs from intervals.icu', () => {
         const site = withRuns({ id: 'i1', session });
         const checkedAt = new Date(Date.now() - 5 * 60_000).toISOString();
         localStorage.setItem('plansays.intervals.runs', JSON.stringify({ checkedAt }));
-        runChecks.status.mockResolvedValue({ notifications: 'on', offered: true, found });
+        runChecks.status.mockResolvedValue({
+          notifications: 'on',
+          offered: true,
+          found,
+          phoneAsks: true,
+        });
         const lists = () => site.asked.filter((p) => p.endsWith('/activities'));
         storeFixture('benchmark');
         render(<App />);
@@ -5800,6 +6015,7 @@ describe('App runs from intervals.icu', () => {
         notifications: 'off',
         offered: true,
         found: false,
+        phoneAsks: true,
       });
       storeFixture('benchmark');
       window.location.hash = '#/settings/garmin?date=2026-12-11';
@@ -6408,12 +6624,6 @@ describe('App welcome', () => {
       fireEvent.click(screen.getByRole('button', { name: /^2\. Connect intervals\.icu/ }));
       await heading(WHERE);
     };
-    const expectNothingOfTheIPhone = () => {
-      for (const plugin of [watchPlugin, runImport, calendarPlugin]) {
-        for (const call of Object.values(plugin)) expect(call).not.toHaveBeenCalled();
-      }
-    };
-
     it('shows the welcome at once, and asks the phone for nothing to its end', async () => {
       onAndroid();
       render(<App />);

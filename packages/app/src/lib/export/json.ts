@@ -1,6 +1,7 @@
 import type { RunSummary, TrackPoint } from '@plansays/engine';
 import { loadTrack } from '../runStore';
 import type { TrackStore } from '../trackStore';
+import { errorName } from '../wipe/launch';
 import type { ExportSnapshot, Missing } from './collect';
 
 export const EXPORT_FORMAT = 'plansays-export';
@@ -24,9 +25,8 @@ export async function trackOf(
   try {
     const track = await loadTrack(context.tracks, run.id);
     if (track !== undefined) return track;
-  } catch {
-    // Only the id is logged: the error may carry the track's contents
-    console.warn(`Could not read the track of run ${run.id}`);
+  } catch (e) {
+    console.warn(`Could not read the track of a run: ${errorName(e)}`);
   }
   context.onMissing({ kind: 'track', id: run.id });
   return [];

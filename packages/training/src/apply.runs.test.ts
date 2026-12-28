@@ -18,7 +18,7 @@ import type {
   SessionLog,
   WatchWorkout,
 } from '@plansays/engine';
-import { applyOperation } from './apply.js';
+import { applyOperation, trackToStore } from './apply.js';
 import { rebuildNext, withNext } from './chain.js';
 import { checkDocument } from './check.js';
 import { emptyDocument, linkedRunIds } from './document.js';
@@ -502,6 +502,21 @@ describe('applyOperation: importRuns of runs from other apps', () => {
     const others = logWith({ steps: steps.slice(1) });
     expect(others).toMatchObject({ status: 'done', runId: 'g1' });
     expect(others).not.toHaveProperty('repKph');
+  });
+
+  it('logs a run whose day is still ahead on this phone, as after a run far to the east', () => {
+    const op = make({ op: 'importRuns', args: found([from('g1', first.date)]) });
+    const { doc, outcome } = applyOperation(docOf(plan), { ...op, today: addDays(first.date, -1) });
+    expect(runIdOf(doc, first)).toBe('g1');
+    expect(outcome).toMatchObject({ handledWorkoutIds: ['g1'], warnings: [] });
+    expect(() => checkDocument(doc)).not.toThrow();
+  });
+
+  it('changes nothing with a run that is given again, and acknowledges it', () => {
+    const once = imported(docOf(plan), found([from('g1', first.date)]));
+    const again = imported(once.doc, found([from('g1', first.date)], once.outcome.state));
+    expect(again.doc).toEqual(once.doc);
+    expect(again.outcome).toMatchObject({ handledWorkoutIds: ['g1'], records: [], logged: [] });
   });
 
   it('links one of two copies of a run', () => {
@@ -1467,6 +1482,96 @@ describe('applyOperation: runs and activities', () => {
       const after = applyOperation(detailed, make({ op: 'recordRuns', args: { records } })).doc;
       expect(after.runs.find((r) => r.id === 'w1')).toBe(detailed.runs[1]);
       expect(after.runs.map((r) => r.id).sort()).toEqual(['w1', 'w2', 'w3']);
+    });
+
+    const withoutHr = track.map(({ t, d }) => ({ t, d }));
+
+    it('fills the distance of a run that came without', () => {
+      const run = added(holding({ ...listed, distanceM: 0 }), { track: [], distanceM: 2010 })
+        .runs[1];
+      expect(run).toMatchObject({ distanceM: 2010, steps, hasTrack: false, bests: [] });
+    });
+
+    it('keeps a distance the run has', () => {
+      const doc = holding(listed);
+      expect(added(doc, { steps: [], track: [], distanceM: 2010 })).toBe(doc);
+    });
+
+    it('fills no distance with 0', () => {
+      const doc = holding({ ...listed, distanceM: 0 });
+      expect(added(doc, { steps: [], track: [], distanceM: 0 })).toBe(doc);
+    });
+
+    it('fills the climb and the average heart rate only when the run has none', () => {
+      const bare = holding(recordOf('w1', AT));
+      const figures = { steps: [], track: [], ascentM: 40, avgHr: 150 };
+      const filled = added(bare, figures);
+      expect(filled.runs[1]).toEqual({ ...bare.runs[1], ascentM: 40, avgHr: 150 });
+      expect(added(filled, { ...figures, ascentM: 50, avgHr: 160 })).toBe(filled);
+    });
+
+    it('fills what a run with a curve came without, and keeps its curve and bests', () => {
+      const doc = holding({ ...recordOf('w1', AT), track: withoutHr });
+      const faster = [
+        { t: 0, d: 0 },
+        { t: 200, d: 2000 },
+      ];
+      expect(added(doc, { track: faster, avgHr: 150 }).runs[1]).toEqual({
+        ...doc.runs[1],
+        steps,
+        avgHr: 150,
+      });
+    });
+
+    it('puts a curve with heart rate in place of one without', () => {
+      const old = [
+        { t: 0, d: 0 },
+        { t: 400, d: 1000 },
+      ];
+      const doc = holding({ ...listed, steps, track: old });
+      const args = { steps: [], track, replacesTrack: true } as const;
+      const after = added(doc, args);
+      expect(after.runs).toEqual([doc.runs[0], summarize({ ...listed, steps, track })]);
+      expect(after.runs[1]?.bests).not.toEqual(doc.runs[1]?.bests);
+      expect(trackToStore(doc, { runId: 'w1', ...args })).toBe(track);
+    });
+
+    it('keeps the curve without `replacesTrack`', () => {
+      const doc = holding({ ...listed, track: withoutHr });
+      const args = { steps: [], track, avgHr: 150 };
+      expect(added(doc, args)).toBe(doc);
+      expect(trackToStore(doc, { runId: 'w1', ...args })).toEqual([]);
+    });
+
+    it('keeps the curve when the one to replace it is empty', () => {
+      const doc = holding({ ...listed, track: withoutHr });
+      expect(added(doc, { steps: [], track: [], replacesTrack: true })).toBe(doc);
+    });
+
+    it('leaves the log, the link and an unlinked session alone', () => {
+      const log = { date: first.date, status: 'done', where: 'outdoors' } as const;
+      const linked = logSession(plan, { ...log, sessionId: first.id, runId: 'w1' }, TODAY);
+      const record = { ...listed, distanceM: 0, track: withoutHr };
+      for (const start of [linked, plan]) {
+        const doc = { ...docOf(start), runs: [summarize(record)] };
+        const before = structuredClone(doc);
+        const after = added(doc, { distanceM: 2010, ascentM: 40, replacesTrack: true });
+        expect(after.runs).toEqual([
+          summarize({ ...record, distanceM: 2010, ascentM: 40, steps, track }),
+        ]);
+        expect(after.runs[0]?.planned).toEqual(planned);
+        expect({ ...after, runs: before.runs }).toEqual(before);
+      }
+    });
+
+    it('brings no deleted run back', () => {
+      const doc = applyOperation(
+        holding(listed),
+        make({ op: 'deleteRuns', args: { ids: ['w1'] } }),
+      ).doc;
+      const args = { distanceM: 2010, ascentM: 40, avgHr: 150, replacesTrack: true } as const;
+      expect(added(doc, args)).toBe(doc);
+      expect(trackToStore(doc, { runId: 'w1', steps, track, ...args })).toEqual([]);
     });
 
     it('works out no bests for an indoor run', () => {

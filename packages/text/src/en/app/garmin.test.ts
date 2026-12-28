@@ -123,9 +123,13 @@ it('says where the runs of Garmin come from once it no longer shares them', () =
     title,
     sub: 'Turn on saving to Apple Health in the Garmin Connect app, and Plan Says Run gets them from there.',
   });
-  expect(garmin.runs.closed('android')).toEqual({
+  expect(garmin.runs.closed('android', 'on').sub).toBe(
+    'Health Connect is connected, so the runs may come in from there, if the Garmin Connect app shares them with it. Until then, mark them as done by hand.',
+  );
+  expect(garmin.runs.closed('android').sub).toBe('Mark your runs as done by hand for now.');
+  expect(garmin.runs.closed('android', 'off')).toEqual({
     title,
-    sub: 'Mark your runs as done by hand for now.',
+    sub: 'Connect Health Connect in Settings, and the runs may come in from there, if the Garmin Connect app shares them with it. Until then, mark them as done by hand.',
   });
 });
 
@@ -163,10 +167,11 @@ it('says that it can tell when a run is in, and how that stands', () => {
   expect(garmin.runs.notice).toEqual({
     explain: {
       title: 'Know when your run is in',
-      body: [
-        "On days with a hard run, Plan Says Run can look for it at intervals.icu while the app is closed, at most twice a day. When it's there, you get a notification and can add how it felt.",
+      body: "On days with a hard run, Plan Says Run can look for it at intervals.icu while the app is closed, at most twice a day. When it's there, you get a notification and can add how it felt.",
+      phoneAsks:
         'Your phone asks for your permission next. Without it, Plan Says Run only looks when you open it.',
-      ],
+      startsNow:
+        "The checks start when you tap Continue. To stop them, turn off notifications in Android's settings.",
     },
     arrived: 'Your run is here',
     row: {

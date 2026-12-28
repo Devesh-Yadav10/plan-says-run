@@ -262,6 +262,16 @@ describe('unitSplits', () => {
     expect(splits).toHaveLength(1);
   });
 
+  it('gives none for a distance nobody covers on foot in one go', () => {
+    const track = (km: number) => [
+      { t: 0, d: 0 },
+      { t: 3600, d: km * 1000 },
+    ];
+    expect(unitSplits(track(500), 'km')).toHaveLength(500);
+    expect(unitSplits(track(501), 'km')).toEqual([]);
+    expect(unitSplits(track(3_600_000), 'mi')).toEqual([]);
+  });
+
   it('averages the heart rate within each km', () => {
     const track = [
       { t: 0, d: 0, hr: 100 },

@@ -43,7 +43,7 @@ function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate 
           { label: progress.figure.time, value: format.totalTimeParts(total.movingS) },
         ]}
       />
-      <p className="activity-note">{progress.since(total.start, phone().health)}</p>
+      <p className="activity-note">{progress.since(total.start, phone().health === 'apple')}</p>
     </Panel>
   );
 }

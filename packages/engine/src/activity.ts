@@ -14,6 +14,7 @@ import {
   MAX_RESULT_TIME_S,
   MAX_RUN_ID_LENGTH,
   MAX_SOURCE_LENGTH,
+  MAX_SPLITS,
   MAX_TRACK_POINTS,
   RECORD_DISTANCES_M,
 } from './tables.js';
@@ -248,6 +249,7 @@ export function unitSplits(track: readonly TrackPoint[], unit: DistanceUnit): Sp
   const unitM = metresPer(unit);
   const last = track[track.length - 1];
   if (!last) return [];
+  if (last.d / unitM > MAX_SPLITS) return [];
   // Time at each full km or mile, interpolated between the points around it.
   const boundaries: number[] = [];
   for (let i = 1; i < track.length && boundaries.length < Math.floor(last.d / unitM); i++) {

@@ -794,7 +794,12 @@ the progress line but no close button.
     Health read-back was asked and not reset since (or Health is unavailable). Delete my data resets the
     Health read-back, so page 1 shows again and its Continue turns it back on.
 - **Page 1 on Android,** with the same title, privacy line and layout. The rows: your plan, on your watch
-  (Garmin, COROS or Suunto), after a run. Nothing is asked of the phone.
+  (Garmin, COROS or Suunto), after a run. Nothing is asked of the phone until the runner chooses it.
+  - **After a run** says that finished runs can come back from Health Connect, with a quiet button under the
+    text, "Connect Health Connect", that opens the sheet of the Health Connect page. Where it has to be
+    installed or updated first, the button says that and opens the Play Store. Once connected the row says
+    so, without a button. After a refusal it says that this can still be done in Settings. Where Health
+    Connect isn't available, or not known yet, the row says to mark the run as done.
   - **Connect your watch** opens a sheet with the two steps of the Garmin, COROS and Suunto page. Once
     connected, page 2 opens; a sign-in that was cancelled or failed stays in the sheet.
   - **Not now** opens page 2 at once, as no permission is missed.
@@ -847,12 +852,14 @@ light for the top level, T3 to T5 for the pages).
       "Change", and opens the same sheet.
   - **Heart rate zones:** the max heart rate and where it comes from. Opens the zones page.
 - **Watch and Health,** on iPhone. On Android the group is "Watch" and has only the Garmin, COROS and
-  Suunto row; the web has neither:
+  Suunto row and the Health Connect row; the web has neither:
   - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
   - **Garmin, COROS and Suunto:** "On" or "Off", with a short line when something is wrong, such as "Runs
     aren't reaching your watch". Opens the Garmin, COROS and Suunto page.
+  - **Health Connect** (Android): "On" or "Off", with a short line when something is wrong: "Isn't being updated",
+    "Not everything is allowed", "Didn't answer" or "Not available on this phone". Opens the Health Connect page.
   - **Calendar:** "On" or "Off". When something is wrong, a short line under the title says what, such as
     "Isn't being updated". Opens the Calendar page.
 - **Your server,** on a phone only, after the watch group: one row in a panel of its own, with no
@@ -906,7 +913,8 @@ with a note under it, and once connected a second one, "Finished runs". Back goe
     yet. Plan Says Run will try again." before that time (amber), "Checking for new runs…" (no
     dot), "Can't reach intervals.icu", "Couldn't get your runs", "Isn't being updated" and "Garmin no longer
     shares your runs this way" (amber), or "Access ended" (grey). The Garmin one says what to do instead:
-    Apple Health on the iPhone, marking runs by hand on Android.
+    Apple Health on the iPhone. On Android it is Health Connect, to connect or already connected, and marking runs
+    by hand until they come from there, or only by hand where Health Connect isn't available.
   - The note says that new runs come in when the app is opened, and that this is experimental. It is left out
     when the access ended or Garmin stopped sharing. Connect again stays in the first group only.
   - **Notification** (Android), a row under the status, left out when finished runs aren't allowed, their
@@ -925,9 +933,11 @@ with a note under it, and once connected a second one, "Finished runs". Back goe
     | Failed | Couldn't add all your past runs | The same. When the start itself could not be saved, only "Tap to try again." |
     | Access ended | Access ended | "Connect again to go on adding your past runs."; no tap |
     | Done | 612 past runs added, or No past runs found | "Tap to look again.", after a sentence on Garmin activities that were left out, if any |
-- **"Know when your run is in"** (Android 13 and later), a sheet before Android asks for notifications: what
-  the app looks for, how often, and that without the permission it only looks when opened. "Not now" asks
-  nothing. It comes once by itself, on Today or this page, when a hard run is planned within 14 days.
+- **"Know when your run is in"** (Android), a sheet before the app looks while closed: what it looks for
+  and how often. The second paragraph says, from Android 13 on, that the phone asks next and that without
+  the permission the app only looks when opened; on older versions, that the looking starts with Continue and
+  stops with notifications turned off in Android's settings. "Not now" asks and starts nothing. It comes once
+  by itself, on Today or this page, when a hard run is planned within 14 days.
 - **The notification** says "Your run is here" and "How did it feel?", never a distance or a name. It has a
   channel of its own, "Finished runs", and opens Today of that day.
 - Today has a row that leads here when runs don't reach the watch, never for a lost connection or for
@@ -936,6 +946,28 @@ with a note under it, and once connected a second one, "Finished runs". Back goe
   of a look that found nothing wrong, as all runners share the requests the app may make. For finished runs
   it is not within 15 minutes of a check that reached the list; after one that failed the app asks again at
   the next opening.
+
+**Health Connect page,** on Android only: the round back button and the title, then one panel with a note under
+it. Back goes to Settings. Nothing but the title shows until the state is known.
+
+| State | Rows |
+| --- | --- |
+| Not on this phone | "Not available on this phone", without a note |
+| Not installed, or too old | "Install Health Connect" or "Update Health Connect", which opens the Play Store |
+| Not connected | "Get your finished runs", which opens the sheet below. After a refusal also "Open Health Connect" |
+| Connected | A status row, and "Disconnect" with a sheet that says what stays |
+
+- **Status row,** the most pressing first: "Isn't being updated" with what to do when stored training can't be
+  read (amber, and no note then), "Health Connect didn't answer" (amber), "On" with "Not allowed:
+  distance, heart rate" (amber, a tap opens Health Connect), "On" with "1 run is waiting for its distance"
+  (green), and "On" with "Runs since 28 Dec 2026" (green). What isn't allowed has the names Android uses.
+- **The note** says that new runs come in when the app is opened, that the running app or the app of the watch
+  has to share them, that a run from intervals.icu too counts once, and that this is experimental. A refusal is
+  said before it, and so is a connection that failed: to try again in a moment, and if it keeps failing to close the
+  app and open it again.
+- **"Get your runs from Health Connect",** a sheet before Android asks: what is read, that the route isn't and
+  nothing is written, where it stays, that Android asks next, and that distance is needed to mark sessions as
+  done. Continue and Not now.
 
 **Your server page** (T3 connected, T4 not connected), on a phone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from
@@ -970,7 +1002,7 @@ from Today lands on Settings.
 
 **Web build:** Calendar, which needs the iPhone app, and the watches and Your server, which need the app on a
 phone, are left out; Your data is there. A link to their pages shows Settings. **Android** leaves out
-Calendar, and with it all of the Apple Watch and Apple Health.
+Calendar, and with it all of the Apple Watch and Apple Health. Only Android has the Health Connect page.
 
 **When the Watch is asked for:** once there is a plan, or without one once the Watch is turned on in
 Settings, a sheet explains it before iOS asks. When the Watch permission is refused, it asks only to

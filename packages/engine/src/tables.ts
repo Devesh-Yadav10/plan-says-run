@@ -556,6 +556,8 @@ export const ESTIMATED_VDOT_SPREAD = 1.5;
 export const EFFORT_RANGE = { min: 1, max: 10 } as const;
 // A recorded run: sanity caps on its track and id, and the heart rates a sample may carry
 export const MAX_TRACK_POINTS = 20_000;
+// A recorded run over more km or miles is a glitch and has no splits: a full track lasts 28 hours
+export const MAX_SPLITS = 500;
 export const HR_SAMPLE_RANGE = { min: 25, max: 250 } as const;
 export const MAX_RUN_ID_LENGTH = 100;
 export const MAX_SOURCE_LENGTH = 100;

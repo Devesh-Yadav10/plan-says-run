@@ -10,7 +10,7 @@ function accessOf({ available, historyAsked }: RunImportStatus): HistoryAccess {
   return historyAsked ? 'asked' : 'notAsked';
 }
 
-// Whether the Health read access Progress needs was asked; undefined while it is read
+// Whether the read access to Apple Health that Progress needs was asked; undefined while it is read
 export function useHealthHistory(): {
   access: HistoryAccess | undefined;
   readBackAsked: boolean | undefined;
@@ -18,7 +18,7 @@ export function useHealthHistory(): {
   askReadBack(): Promise<void>;
   refresh(): Promise<void>;
 } {
-  const { health } = phone();
+  const health = phone().health === 'apple';
   const [access, setAccess] = useState<HistoryAccess | undefined>(
     health ? undefined : 'unavailable',
   );

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="health_privacy_title">A Health Connectből olvasott adataid</string>
+    <string name="health_privacy_read">A Plan Says Run beolvassa a futásaidat és a többi edzésedet a Health Connectből, a távval, a sebességgel, a pulzussal és a szintemelkedéssel együtt. Ezek alapján jelöli késznek a tervezett futásaidat, és mutatja az edzéseidet.</string>
+    <string name="health_privacy_not_read">A futás útvonalát soha nem olvassa be, és semmit sem ír a Health Connectbe.</string>
+    <string name="health_privacy_kept">Amit beolvas, ezen a telefonon és a telefon titkosított biztonsági mentésében marad. Csak akkor kerül máshová, ha csatlakoztatod a saját szerveredet: akkor arra is.</string>
+    <string name="health_privacy_never">Soha nem használjuk hirdetésekhez, és soha nem adjuk el.</string>
+    <string name="health_privacy_link">A teljes adatvédelmi oldal elolvasása</string>
+</resources>

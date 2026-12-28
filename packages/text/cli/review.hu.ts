@@ -70,6 +70,7 @@ export const HUNGARIAN: ReviewWords = {
     calendar: 'Naptár az iPhone-on',
     garmin: 'Garmin, COROS és Suunto',
     android: 'Androidos app',
+    healthConnect: 'Health Connect',
   },
   unsure: [
     // The words the user was asked about

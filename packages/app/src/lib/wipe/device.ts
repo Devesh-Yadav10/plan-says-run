@@ -21,6 +21,7 @@ import { ServerConnect } from '../sync/serverConnect';
 import { TRACKS_FOLDER } from '../trackStore';
 import { CLEAR_KEY } from '../watch/sync';
 import { errorName, type WipeDevice } from './launch';
+import { withinLimit } from './withinLimit';
 
 // In sessionStorage after a delete in the browser, so the next launch can say it is done
 export const DELETED_FLAG = 'plansays-deleted';
@@ -50,30 +51,6 @@ async function isMarked(marker: typeof MARKER): Promise<boolean> {
   }
 }
 
-const CLEAR_LIMIT_MS = 10_000;
-
-// Runs before the first render, so a call that never answers must not block the launch.
-// task: the reason it failed, or undefined when it worked
-async function withinLimit(
-  what: string,
-  task: (limit: AbortSignal) => Promise<string | undefined>,
-): Promise<boolean> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new AbortController();
-  const expired = new Promise<string>((resolve) => {
-    timer = setTimeout(() => {
-      limit.abort();
-      resolve('timeout');
-    }, CLEAR_LIMIT_MS);
-  });
-  const failure = await Promise.race([task(limit.signal), expired]).finally(() =>
-    clearTimeout(timer),
-  );
-  if (failure === undefined) return true;
-  console.error(`Could not ${what}: ${failure}`);
-  return false;
-}
-
 // The reason the watch could not be emptied, or undefined when it is empty or has nothing to empty
 async function emptyWatch(limit: AbortSignal): Promise<string | undefined> {
   try {
@@ -101,7 +78,13 @@ export function capacitorWipeDevice(): WipeDevice {
       }
     },
     async resetNative() {
-      if (phone().health) await RunImport.reset();
+      const { health } = phone();
+      if (health === 'apple') await RunImport.reset();
+      if (health === 'connect') {
+        await withinLimit('disconnect Health Connect', () =>
+          RunImport.reset().then(() => undefined),
+        );
+      }
       if (phone().runChecks) await RunChecks.reset();
       await AppSettings.setTheme({ theme: 'system' });
     },

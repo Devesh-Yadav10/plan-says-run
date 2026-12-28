@@ -13,6 +13,7 @@ import {
   recordsToStore,
   renamedIn,
   seedFitnessLog,
+  trackToStore,
 } from '@plansays/training';
 import type {
   ChainState,
@@ -47,6 +48,7 @@ import { loadStartTimes, replaceStartTimes } from './startTimeStore';
 import type { TrackStore } from './trackStore';
 import { UNIT_KEY, loadUnit, saveUnit } from './unit';
 import { renameSent } from './watch/sync';
+import { errorName } from './wipe/launch';
 
 // saved: every key but the fitness log is on disk
 // archiveFailed: a past plan could not be written, so neither could the chain nor the log
@@ -229,8 +231,8 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     outcome: Outcome,
   ): ReadonlyMap<string, string> {
     if (op.op === 'addRunDetails') {
-      const { runId, track } = op.args;
-      return trackJson(after === doc || track.length === 0 ? [] : [{ id: runId, track }]);
+      const track = trackToStore(doc, op.args);
+      return trackJson(track.length === 0 ? [] : [{ id: op.args.runId, track }]);
     }
     let records: readonly RunRecord[] = [];
     if (outcome.kind === 'import') records = outcome.records;
@@ -318,7 +320,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       try {
         await tracks.write(id, track);
       } catch (e) {
-        console.warn('Could not save a run track', e);
+        console.warn(`Could not save the track of a run: ${errorName(e)}`);
         return false;
       }
       if (dirty.tracks.get(id) === track) {
@@ -350,7 +352,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
         await deps.tracks().remove(id);
         dirty.removedTracks.delete(id);
       } catch (e) {
-        console.warn(`Could not remove the track of run ${id}`, e);
+        console.warn(`Could not remove the track of a deleted run: ${errorName(e)}`);
       }
     }
   }

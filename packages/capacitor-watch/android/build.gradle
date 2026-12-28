@@ -1,6 +1,7 @@
 ext {
     androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
     androidxBrowserVersion = rootProject.ext.androidxBrowserVersion
+    androidxHealthConnectVersion = rootProject.ext.androidxHealthConnectVersion
     androidxWebkitVersion = rootProject.ext.androidxWebkitVersion
     junitVersion = rootProject.ext.junitVersion
     androidxJunitVersion = rootProject.ext.androidxJunitVersion
@@ -30,6 +31,7 @@ dependencies {
     implementation project(':capacitor-android')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.browser:browser:$androidxBrowserVersion"
+    implementation "androidx.health.connect:connect-client:$androidxHealthConnectVersion"
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

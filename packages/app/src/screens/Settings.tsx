@@ -20,6 +20,8 @@ import { Segmented } from '../components/ui/Segmented';
 import { SwitchRow } from '../components/ui/Switch';
 import { isStopped } from '../lib/calendar/useCalendarSync';
 import type { CalendarSwitch } from '../lib/calendar/useCalendarSync';
+import { missingParts } from '../lib/health/missingParts';
+import type { HealthConnectSync } from '../lib/health/useHealthConnect';
 import { isGarminStopped } from '../lib/intervals/useIntervalsSync';
 import type { GarminSync } from '../lib/intervals/useIntervalsSync';
 import type { HistoryAccess } from '../lib/import/useHealthHistory';
@@ -147,6 +149,41 @@ function GarminRow({ garmin, date }: { garmin: GarminSync; date: IsoDate }) {
   );
 }
 
+function healthProblem(
+  { status, problem }: HealthConnectSync,
+  unread: boolean,
+  { garmin, healthConnect: words }: Text,
+): string | undefined {
+  if (status?.phone === 'unavailable') return words.unavailable;
+  if (status !== undefined && !status.connected) return undefined;
+  if (status !== undefined && unread) return garmin.row.notUpdated;
+  if (problem === 'failed') return words.row.noAnswer;
+  return status !== undefined && missingParts(status).length > 0 ? words.row.missing : undefined;
+}
+
+function HealthConnectRow({
+  health,
+  unread,
+  date,
+}: {
+  health: HealthConnectSync;
+  unread: boolean;
+  date: IsoDate;
+}) {
+  const text = useText();
+  const { healthConnect: words, shared } = text;
+  const { status } = health;
+  return (
+    <Row
+      title={shared.place.healthConnect}
+      ownWords
+      sub={healthProblem(health, unread, text)}
+      value={status && (status.connected ? words.row.on : words.row.off)}
+      href={toHash({ name: 'settingsHealth' }, date)}
+    />
+  );
+}
+
 function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): void }) {
   const { health, shared } = useText();
   const words = health.access;
@@ -201,6 +238,8 @@ export type SettingsProps = {
   onWatchOff(): void;
   calendar?: CalendarSwitch | undefined; // only on the iPhone
   garmin?: GarminSync | undefined; // only in the phone app
+  healthConnect?: HealthConnectSync | undefined; // only on Android
+  trainingUnread?: boolean; // stored training can't be read, so no runs come in from there
   health: {
     access: HistoryAccess | undefined;
     readBackAsked: boolean | undefined;
@@ -235,6 +274,8 @@ export function Settings({
   onWatchOff,
   calendar,
   garmin,
+  healthConnect,
+  trainingUnread = false,
   health,
   theme,
   onTheme,
@@ -311,6 +352,9 @@ export function Settings({
             />
           )}
           {garmin && <GarminRow garmin={garmin} date={date} />}
+          {healthConnect && (
+            <HealthConnectRow health={healthConnect} unread={trainingUnread} date={date} />
+          )}
           {calendar && <CalendarRow calendar={calendar} date={date} />}
         </Group>
       )}

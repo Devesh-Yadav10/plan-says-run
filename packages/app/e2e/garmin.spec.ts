@@ -2,87 +2,13 @@ import { metresPer, pacedReps, watchWorkout } from '@plansays/engine';
 import { textFor } from '@plansays/text';
 import type { Page } from '@playwright/test';
 import { recorded } from '../src/test/laps';
+import { asPhone } from './phone';
 import { expect, test } from './test';
 import { DATA, expectFits, hard, open, seed, setTextSize, workout } from './textFit';
 
 test.use({ timezoneId: 'Europe/Berlin', reducedMotion: 'reduce' });
 // In the middle of the plan
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-15T12:00:00+01:00')));
-
-// The app as on a phone that holds these files and this key
-const asPhone = (
-  page: Page,
-  platform: 'ios' | 'android',
-  language: string,
-  data: Record<string, unknown>,
-  key?: string,
-) =>
-  page.addInitScript(
-    ({ platform, spoken, stored, key }) => {
-      const files = new Map(stored);
-      const keychain = { key };
-      type Options = { path?: string; data?: string; from?: string; to?: string; key?: string };
-      const missing = () => Object.assign(new Error('missing'), { code: 'OS-PLUG-FILE-0008' });
-      const read = (path = '') => {
-        const data = files.get(path);
-        if (data === undefined) throw missing();
-        return data;
-      };
-      const does: Record<string, (o: Options) => unknown> = {
-        readFile: ({ path }) => ({ data: read(path) }),
-        readdir: ({ path }) => ({
-          files: [...files.keys()]
-            .filter((f) => f.startsWith(`${path}/`))
-            .map((f) => ({ name: f.slice(`${path}/`.length) })),
-        }),
-        writeFile: async ({ path = '', data = '' }) => {
-          // As slow as on a phone, so that a page can't read a track too soon unnoticed
-          if (path.startsWith('plansays-tracks/')) await new Promise((r) => setTimeout(r, 200));
-          files.set(path, data);
-        },
-        rename: ({ from = '', to = '' }) => {
-          files.set(to, read(from));
-          files.delete(from);
-        },
-        deleteFile: ({ path = '' }) => {
-          read(path);
-          files.delete(path);
-        },
-        getKey: () => (keychain.key === undefined ? {} : { key: keychain.key }),
-        setKey: ({ key }) => void (keychain.key = key),
-        deleteKey: () => void (keychain.key = undefined),
-      };
-      const plugins = {
-        AppSettings: ['region', 'setLanguage', 'setStatusBar'],
-        Filesystem: ['readFile', 'readdir', 'writeFile', 'rename', 'deleteFile'],
-        ServerConnect: ['getKey', 'setKey', 'deleteKey', 'signIn'],
-      };
-      Object.assign(window, {
-        keychain,
-        files,
-        plansaysSkipWelcome: platform === 'ios',
-        plansaysPhone: { languages: [spoken] },
-        CapacitorCustomPlatform: { name: platform, plugins: {} },
-        Capacitor: {
-          nativePromise: async (_plugin: string, method: string, options: Options) =>
-            does[method]?.(options) ?? {},
-          PluginHeaders: Object.entries(plugins).map(([name, methods]) => ({
-            name,
-            methods: methods.map((method) => ({ name: method, rtype: 'promise' })),
-          })),
-        },
-      });
-    },
-    {
-      platform,
-      spoken: language,
-      stored: Object.entries(data).map(([name, value]): [string, string] => [
-        `plansays/${name}.json`,
-        typeof value === 'string' ? value : JSON.stringify(value),
-      ]),
-      key,
-    },
-  );
 
 type Event = { id: number; start_date_local: string; name: string; [field: string]: unknown };
 

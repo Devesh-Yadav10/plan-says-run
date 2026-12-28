@@ -3,22 +3,24 @@ import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { useText } from '../lib/text';
 
-// Before Android asks whether the app may post notifications
+// Before the checks start, and from Android 13 on before Android asks about notifications
 export function RunNoticeSheet({
+  phoneAsks,
   onShown,
   onContinue,
   onNotNow,
 }: {
+  phoneAsks: boolean;
   onShown: () => void;
   onContinue: () => void;
   onNotNow: () => void;
 }) {
   const { shared, garmin } = useText();
-  const { title, body } = garmin.runs.notice.explain;
+  const explain = garmin.runs.notice.explain;
   useEffect(() => onShown(), [onShown]);
   return (
     <SheetForm
-      title={title}
+      title={explain.title}
       onClose={onNotNow}
       actions={
         <>
@@ -29,11 +31,8 @@ export function RunNoticeSheet({
         </>
       }
     >
-      {body.map((paragraph, i) => (
-        <p key={i} className="body">
-          {paragraph}
-        </p>
-      ))}
+      <p className="body">{explain.body}</p>
+      <p className="body">{phoneAsks ? explain.phoneAsks : explain.startsNow}</p>
     </SheetForm>
   );
 }

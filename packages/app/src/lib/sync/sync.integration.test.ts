@@ -626,6 +626,27 @@ describe('sync against the real server', () => {
     await expectSame(phone);
   });
 
+  it('a better curve added on one phone replaces the one on the server and the other phone', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    const bare = track.map(({ t, d }) => ({ t, d }));
+    const record = { ...runRecord('run-late'), track: bare };
+    await change(phone, make({ op: 'recordRuns', args: { records: [record] } }));
+    await phone.sync.syncNow();
+    const other = await phoneWith(undefined);
+    const file = 'plansays.track.run-late';
+    expect(other.entries.get(file)).toBe(JSON.stringify(bare));
+
+    const args = { runId: 'run-late', steps: [], track, replacesTrack: true } as const;
+    await change(phone, make({ op: 'addRunDetails', args }));
+    await phone.sync.syncNow();
+    await other.sync.syncNow();
+    expect(phone.entries.get(file)).toBe(JSON.stringify(track));
+    expect(other.entries.get(file)).toBe(JSON.stringify(track));
+    expect(await clientOf(other, () => other.key).track('run-late')).toEqual(track);
+    await expectSame(phone);
+    await expectSame(other);
+  });
+
   // Both phones start on the same plan; the other changes the goal time first
   async function behind() {
     const phone = await phoneWith(example, exampleTracks);

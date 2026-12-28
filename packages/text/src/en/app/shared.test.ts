@@ -56,6 +56,7 @@ describe('places', () => {
       ['settings', 'Settings', 'Back to Settings'],
       ['calendar', 'Calendar', 'Back to Calendar'],
       ['garmin', 'Garmin, COROS and Suunto', 'Back to Garmin, COROS and Suunto'],
+      ['healthConnect', 'Health Connect', 'Back to Health Connect'],
       ['server', 'Your server', 'Back to Your server'],
       ['data', 'Your data', 'Back to Your data'],
       ['developer', 'Developer', 'Back to Developer'],

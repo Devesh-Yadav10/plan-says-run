@@ -4,6 +4,7 @@ import { describeError } from '@plansays/training';
 import type { PlanStorage } from './planStore';
 import { isRecordingId, recordingId, storedQueue } from './sync/recordings';
 import type { TrackStore } from './trackStore';
+import { errorName } from './wipe/launch';
 
 export const RUN_SUMMARIES_KEY = 'plansays.runSummaries'; // JSON array of run summaries
 // A copy of a list that was not readable whole, kept when a restore replaces it
@@ -79,7 +80,7 @@ export async function sweepTracks(
     );
   } catch (e) {
     // Launch goes on; the app reads the run list again and shows any error there
-    console.warn('Could not check the saved tracks', e);
+    console.warn(`Could not check the saved tracks: ${errorName(e)}`);
     return 0;
   }
   let removed = 0;
@@ -88,7 +89,7 @@ export async function sweepTracks(
       await tracks.remove(id);
       removed++;
     } catch (e) {
-      console.warn(`Could not remove the track ${id} left without a run`, e);
+      console.warn(`Could not remove a track left without a run: ${errorName(e)}`);
     }
   }
   return removed;
@@ -105,7 +106,7 @@ export async function loadTrack(
     return checkTrack(JSON.parse(stored), `track ${id}`);
   } catch (e) {
     if (e instanceof InvalidRequestError || e instanceof SyntaxError) {
-      console.warn(`Ignoring the saved track of run ${id}`);
+      console.warn(`Ignoring the saved track of a run: ${errorName(e)}`);
       return undefined;
     }
     throw e;

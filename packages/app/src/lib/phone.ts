@@ -1,11 +1,12 @@
 import { Capacitor } from '@capacitor/core';
 import type { Device } from '@plansays/text';
 
-// What this device can do. All false in a browser
+// What this device can do. Nothing of it in a browser
 export type Phone = {
   native: boolean; // files, server key, theme, haptics, save dialog
   appleWatch: boolean; // WatchScheduler
-  health: boolean; // RunImport
+  // RunImport. connect: Health Connect on Android, which also has HealthConnect
+  health: 'apple' | 'connect' | undefined;
   calendar: boolean; // CalendarSync
   watchServices: boolean; // intervals.icu
   runChecks: boolean; // RunChecks
@@ -21,7 +22,7 @@ export function phone(): Phone {
   return {
     native,
     appleWatch: iPhone,
-    health: iPhone,
+    health: iPhone ? 'apple' : android ? 'connect' : undefined,
     calendar: iPhone,
     watchServices: native,
     runChecks: android,

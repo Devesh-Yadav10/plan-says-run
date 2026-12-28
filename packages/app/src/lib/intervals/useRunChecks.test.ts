@@ -67,7 +67,7 @@ type Sent = { since: string; days: { date: string }[]; words: typeof WORDS };
 const sent = () => plugin.setDays.mock.calls.map(([options]) => options as Sent);
 const last = () => sent().at(-1);
 const status = (notifications: RunCheckStatus['notifications'], offered = false, found = false) =>
-  plugin.status.mockResolvedValue({ notifications, offered, found });
+  plugin.status.mockResolvedValue({ notifications, offered, found, phoneAsks: true });
 const warnings = () => vi.mocked(console.warn).mock.calls;
 
 beforeEach(() => {
@@ -82,6 +82,20 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe('the question the phone asks', () => {
+  it.each([true, false])('says whether the phone itself asks next: %s', async (phoneAsks) => {
+    plugin.status.mockResolvedValue({
+      notifications: 'ask',
+      offered: false,
+      found: false,
+      phoneAsks,
+    });
+    const t = open();
+    await settle();
+    expect(t.now().phoneAsks).toBe(phoneAsks);
+  });
 });
 
 describe('handing over the days', () => {
@@ -370,6 +384,7 @@ describe('the notification', () => {
       notifications: answer,
       offered: true,
       found: false,
+      phoneAsks: true,
     });
     const t = open();
     await settle();
@@ -390,9 +405,10 @@ describe('the notification', () => {
       notifications: 'off',
       offered: true,
       found: false,
+      phoneAsks: true,
     });
     await act(() => t.now().allow());
-    late({ notifications: 'ask', offered: true, found: false });
+    late({ notifications: 'ask', offered: true, found: false, phoneAsks: true });
     await settle();
     expect(t.now().notifications).toBe('off');
   });

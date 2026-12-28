@@ -340,7 +340,15 @@ export const parseFixtures: readonly { op: Operation; doc: TrainingDocument }[] 
   {
     op: make({
       op: 'addRunDetails',
-      args: { runId: 'r1', steps: [{ durationS: 5, distanceM: 15 }], track: record.track },
+      args: {
+        runId: 'r1',
+        steps: [{ durationS: 5, distanceM: 15 }],
+        track: record.track,
+        distanceM: 15,
+        ascentM: 2,
+        avgHr: 141.5,
+        replacesTrack: true,
+      },
     }),
     doc: withoutDetails,
   },

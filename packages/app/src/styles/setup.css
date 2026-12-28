@@ -487,6 +487,14 @@ legend.setup-label {
   background: var(--part);
 }
 
+/* Under the text it belongs to, however long its label is */
+:root .row > .row-icon.welcome-icon ~ .button {
+  max-width: calc(100% - 54px);
+  padding-block: var(--space-1);
+  margin-bottom: var(--space-1);
+  margin-left: 54px;
+}
+
 .welcome-without {
   display: flex;
   gap: var(--space-3);

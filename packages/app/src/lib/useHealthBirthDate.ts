@@ -6,7 +6,7 @@ import { describeError } from '@plansays/training';
 import { localToday } from './dates';
 import { phone } from './phone';
 
-// The birth date in Health, read on the phone the first time it is wanted while the Health import
+// The birth date in Apple Health, read on the phone the first time it is wanted while the Health import
 // is on; one that gives no valid age is dropped. Turning the import off forgets it
 export function useHealthBirthDate(wanted: boolean, importOn: boolean): IsoDate | undefined {
   const [birthDate, setBirthDate] = useState<IsoDate>();
@@ -20,7 +20,7 @@ export function useHealthBirthDate(wanted: boolean, importOn: boolean): IsoDate 
     setBirthDate(undefined);
   }, [importOn]);
   useEffect(() => {
-    if (!importOn || !wanted || asked.current || !phone().health) return;
+    if (!importOn || !wanted || asked.current || phone().health !== 'apple') return;
     asked.current = true;
     const turnedOff = offs.current;
     RunImport.birthDate()

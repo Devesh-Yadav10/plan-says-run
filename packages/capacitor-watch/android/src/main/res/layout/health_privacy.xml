@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/health_privacy"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/health_privacy_background"
+    android:clipToPadding="false">
+
+    <!-- Its padding is what the bars of the phone cover -->
+    <FrameLayout
+        android:id="@+id/health_privacy_texts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <TextView
+                style="@style/HealthPrivacy.Text"
+                android:accessibilityHeading="true"
+                android:text="@string/health_privacy_title"
+                android:textSize="28sp"
+                android:textStyle="bold" />
+
+            <TextView
+                style="@style/HealthPrivacy.Text"
+                android:text="@string/health_privacy_read" />
+
+            <TextView
+                style="@style/HealthPrivacy.Text"
+                android:text="@string/health_privacy_not_read" />
+
+            <TextView
+                style="@style/HealthPrivacy.Text"
+                android:text="@string/health_privacy_kept" />
+
+            <TextView
+                style="@style/HealthPrivacy.Text"
+                android:text="@string/health_privacy_never" />
+
+            <Button
+                android:id="@+id/health_privacy_link"
+                style="@style/HealthPrivacy.Link"
+                android:text="@string/health_privacy_link" />
+        </LinearLayout>
+    </FrameLayout>
+</ScrollView>

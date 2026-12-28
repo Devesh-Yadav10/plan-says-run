@@ -66,9 +66,10 @@ internal fun dayOf(intent: Intent): LocalDate? = try {
     null
 }
 
-// canAsk: Android asks from version 13 on. Swiping its question away counts as an answer
+// canAsk: Android asks from version 13 on. Swiping its question away counts as an answer. wasAsked: the
+// runner chose Continue, without which nothing looks, also where notifications are on by themselves
 internal fun notificationsOf(isAllowed: Boolean, canAsk: Boolean, wasAsked: Boolean): String = when {
-    isAllowed -> "on"
-    canAsk && !wasAsked -> "ask"
-    else -> "off"
+    !isAllowed && (!canAsk || wasAsked) -> "off"
+    wasAsked -> "on"
+    else -> "ask"
 }

@@ -126,20 +126,25 @@ export const garminText = (f: Format): Text['garmin'] => ({
       title: 'Zugriff beendet',
       sub: 'Verbinde intervals.icu noch einmal, damit deine neuen Läufe ankommen.',
     },
-    closed: (device) => ({
+    closed: (device, healthConnect) => ({
       title: 'Garmin gibt deine Läufe so nicht mehr weiter',
       sub:
         device === 'iPhone'
           ? 'Schalte in der App Garmin Connect das Speichern in Apple Health ein. Dann holt Plan Says Run deine Läufe von dort.'
-          : 'Trag deine Läufe vorerst selbst als erledigt ein.',
+          : healthConnect === 'on'
+            ? 'Health Connect ist verbunden. Vielleicht kommen die Läufe von dort, wenn die App Garmin Connect sie damit teilt. Bis dahin trägst du sie selbst als erledigt ein.'
+            : healthConnect === 'off'
+              ? 'Verbinde in den Einstellungen Health Connect. Vielleicht kommen die Läufe dann von dort, wenn die App Garmin Connect sie damit teilt. Bis dahin trägst du sie selbst als erledigt ein.'
+              : 'Trag deine Läufe vorerst selbst als erledigt ein.',
     }),
     notice: {
       explain: {
         title: 'Erfahre, wann dein Lauf da ist',
-        body: [
-          'An Tagen mit einem harten Lauf kann Plan Says Run bei intervals.icu danach suchen, während die App geschlossen ist, höchstens zweimal am Tag. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
+        body: 'An Tagen mit einem harten Lauf kann Plan Says Run bei intervals.icu danach suchen, während die App geschlossen ist, höchstens zweimal am Tag. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
+        phoneAsks:
           'Als Nächstes fragt dich dein Telefon um Erlaubnis. Ohne sie sucht Plan Says Run nur, wenn du die App öffnest.',
-        ],
+        startsNow:
+          'Die Suche beginnt, sobald du auf „Weiter“ tippst. Um sie zu beenden, schalte die Benachrichtigungen in den Android-Einstellungen aus.',
       },
       arrived: 'Dein Lauf ist da',
       row: {

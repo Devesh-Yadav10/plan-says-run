@@ -138,17 +138,36 @@ describe('removing the calendar at launch', () => {
 describe('on Android', () => {
   beforeEach(() => {
     platform.name = 'android';
+    runImport.reset.mockResolvedValue(undefined);
   });
   afterEach(() => {
     platform.name = 'ios';
     vi.resetAllMocks();
   });
 
-  it('resets the background check and the theme', async () => {
+  it('resets the background check, the connection with Health Connect and the theme', async () => {
     await capacitorWipeDevice().resetNative();
     expect(runChecks.reset).toHaveBeenCalledOnce();
     expect(settings.setTheme).toHaveBeenCalledExactlyOnceWith({ theme: 'system' });
-    expect(runImport.reset).not.toHaveBeenCalled();
+    expect(runImport.reset).toHaveBeenCalledOnce();
+  });
+
+  it('goes on when Health Connect never answers', async () => {
+    vi.useFakeTimers();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    runImport.reset.mockReturnValue(new Promise(() => undefined));
+    const reset = capacitorWipeDevice().resetNative();
+    await vi.advanceTimersByTimeAsync(LIMIT);
+    await reset;
+    expect(error.mock.calls).toEqual([['Could not disconnect Health Connect: timeout']]);
+    expect(settings.setTheme).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  // What the import keeps would stay, so the next launch deletes again
+  it('fails when Health Connect refuses', async () => {
+    runImport.reset.mockRejectedValue(new TypeError('private details'));
+    await expect(capacitorWipeDevice().resetNative()).rejects.toThrow(TypeError);
   });
 
   it('has no watch to empty and no calendar to remove', async () => {
@@ -171,6 +190,20 @@ describe('on Android', () => {
       }),
     );
   });
+});
+
+it('waits for the run import on the iPhone as long as it takes', async () => {
+  vi.useFakeTimers();
+  let answer: () => void = () => undefined;
+  runImport.reset.mockReturnValueOnce(new Promise<void>((resolve) => (answer = resolve)));
+  const reset = capacitorWipeDevice().resetNative();
+  await vi.advanceTimersByTimeAsync(2 * LIMIT);
+  expect(settings.setTheme).not.toHaveBeenCalled();
+  answer();
+  await reset;
+  expect(settings.setTheme).toHaveBeenCalledOnce();
+  vi.useRealTimers();
+  vi.resetAllMocks();
 });
 
 it('also resets the run import on the iPhone, which has no background check', async () => {
