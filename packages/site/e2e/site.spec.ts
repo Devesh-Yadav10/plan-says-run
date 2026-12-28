@@ -2,6 +2,8 @@ import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { SITE_RULES } from '../hosting';
 
+const GUIDES = 'https://github.com/akosbeke/plan-says-run/blob/release/docs/';
+const APK = 'https://github.com/akosbeke/plan-says-run/releases/latest/download/plan-says-run.apk';
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const PATHS = ['/', '/features', '/privacy', '/404.html'];
 const QUIET = 'rgb(220, 220, 216)';
@@ -78,7 +80,7 @@ for (const width of [320, 390, 1280]) {
       await expectNoSidewaysScroll(page);
     }
     await page.goto('/');
-    const intro = page.getByText('A free and open-source running coach.');
+    const intro = page.getByText('A free and open-source running coach for iPhone and Android.');
     const size = await intro.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(size).toBeGreaterThanOrEqual(36);
     await expectNoSidewaysScroll(page);
@@ -97,6 +99,59 @@ for (const [width, height] of [
     await page.goto('/');
     for (const link of await week(page).getByRole('link').all())
       await expect(link).toBeInViewport({ ratio: 1 });
+  });
+}
+
+const apps = (page: Page) => page.getByRole('group', { name: 'Get the app' }).getByRole('link');
+
+test('leads to both apps, and says how to install the Android one', async ({ page }) => {
+  await page.goto('/');
+  await expect(apps(page)).toHaveCount(3);
+  for (const [i, [name, href]] of [
+    ['Build it for iPhone', `${GUIDES}SELF_HOSTING.md#build-the-iphone-app`],
+    ['Download for Android', APK],
+    ['How to install on Android', `${GUIDES}INSTALL_ANDROID.md`],
+  ].entries()) {
+    await expect(apps(page).nth(i)).toHaveAccessibleName(name ?? '');
+    await expect(apps(page).nth(i)).toHaveAttribute('href', href ?? '');
+  }
+});
+
+for (const [width, height] of [
+  [360, 640],
+  [375, 667],
+  [390, 844],
+  [768, 1024],
+  [1280, 720],
+  [1366, 625],
+] as const) {
+  test(`shows both apps side by side without scrolling in ${width} x ${height} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    for (const link of await apps(page).all()) await expect(link).toBeInViewport({ ratio: 1 });
+    const [iPhone, android] = [
+      await apps(page).nth(0).boundingBox(),
+      await apps(page).nth(1).boundingBox(),
+    ];
+    expect(iPhone?.y).toBe(android?.y);
+    expect(iPhone?.height).toBeGreaterThanOrEqual(44);
+  });
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the app buttons stand out from a ${colorScheme} page`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    const button = apps(page).first();
+    await expect(button).toHaveCSS('background-color', 'rgb(20, 20, 22)');
+    await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(button).toHaveCSS('border-top-color', 'rgb(98, 98, 106)');
+    await page.keyboard.press('Tab');
+    await button.focus();
+    const ink = colorScheme === 'light' ? 'rgb(20, 20, 22)' : 'rgb(255, 255, 255)';
+    await expect(button).toHaveCSS('outline-color', ink);
   });
 }
 

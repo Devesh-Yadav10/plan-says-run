@@ -11,7 +11,8 @@ export const demoText: Text['demo'] = {
     own: 'Dein Plan liegt nur in diesem Browser. Für eine Kopie exportiere ihn unter „Deine Daten“.',
     noPlan:
       'Was du eingibst, bleibt in diesem Browser und geht verloren, wenn du seine Daten löschst.',
-    needsPhone: 'Läufe von der Watch und aus Health übernimmt nur die iPhone-App.',
+    needsPhone:
+      'Läufe von einer Uhr, aus Apple Health oder Health Connect übernimmt nur die App auf dem Telefon.',
   },
   start: {
     action: 'Eigenen Plan starten',

@@ -10,7 +10,8 @@ export const demoText: Text['demo'] = {
     label: 'Demó',
     own: 'A terved csak ebben a böngészőben van meg. Ha meg akarod őrizni, exportáld a Saját adatok oldalon.',
     noPlan: 'Amit megadsz, az ebben a böngészőben marad, és elvész, ha törlöd a böngésző adatait.',
-    needsPhone: 'Az Apple Watchról és az Egészségből csak az iPhone-alkalmazás tud futást átvenni.',
+    needsPhone:
+      'Óráról, az Apple Egészség appból vagy a Health Connectből csak a telefonos app tud futást átvenni.',
   },
   start: {
     action: 'Saját tervvel kezdem',

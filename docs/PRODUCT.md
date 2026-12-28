@@ -41,7 +41,8 @@ product and its own look. No points, no shop, no marketing.
 | HR zones | Age-based default, editable, or set from lactate-threshold HR | |
 | Quick session | "Give me a session now": easy / tempo / intervals / hills / long, sized to your plan | Runna's "Choose a workout" grid |
 | Settings | Units (km or miles; the plan can follow), theme, language, haptics, reminder time, data export, restore and delete, your server (sync between your devices) | Only what's needed |
-| Watch | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit | Own watch app later |
+| Apple Watch (iPhone) | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit | Own watch app later |
+| Garmin, COROS and Suunto | Planned runs of the next 14 days through intervals.icu, from both phones (Suunto is experimental) | |
 | Finished runs from Garmin, COROS and Suunto | Through intervals.icu, on both phones, once the runner allows it (experimental) | See "Finished runs from intervals.icu" |
 | Finished runs from other apps on Android | Through Health Connect, once the runner allows it (experimental) | See "Finished runs from Health Connect" |
 | Calendar feed | A start time for a session, shown in the app. On both phones a switch in Settings, off by default, keeps the sessions in a calendar of their own; the runner's other calendars and own events are never touched, and finished runs show their time and distance. On the iPhone it is in a calendar account, iCloud first. On Android it stays on the phone, in no account, and is left behind when the app is uninstalled with the switch on. With your own server, a link made on its account page (ICS) shows the sessions in any calendar app | |

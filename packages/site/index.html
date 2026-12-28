@@ -6,14 +6,14 @@
     <title>Plan Says Run: a free and open-source running coach</title>
     <meta
       name="description"
-      content="A free and open-source running coach. It writes your plan, puts each run on your Apple Watch, and adjusts when life gets in the way."
+      content="A free and open-source running coach for iPhone and Android. It writes your plan, sends each run to your Apple Watch, Garmin or COROS, and adjusts when life gets in the way."
     />
     <link rel="canonical" href="https://plansays.run/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Plan Says Run" />
     <meta
       property="og:description"
-      content="A free and open-source running coach. It writes your plan, puts each run on your Apple Watch, and adjusts when life gets in the way."
+      content="A free and open-source running coach for iPhone and Android. It writes your plan, sends each run to your Apple Watch, Garmin or COROS, and adjusts when life gets in the way."
     />
     <meta property="og:url" content="https://plansays.run/" />
     <meta property="og:image" content="https://plansays.run/preview.png" />
@@ -40,10 +40,33 @@
       <div class="intro">
         <h1>Plan says run.</h1>
         <p>
-          A free and open-source running coach. Tell it when your next race is and which days you
-          can run. It writes the plan, puts each run on your Apple Watch, and adjusts when life gets
-          in the way.
+          A free and open-source running coach for iPhone and Android. Tell it when your next race
+          is and which days you can run. It writes the plan, sends each run to your Apple Watch,
+          Garmin or COROS, and adjusts when life gets in the way.
         </p>
+        <div class="apps" role="group" aria-label="Get the app">
+          <a
+            class="app"
+            href="https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md#build-the-iphone-app"
+            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="5.5" y="2" width="13" height="20" rx="3" />
+              <path d="m10.4 9.6-2 2.4 2 2.4M13.6 9.6l2 2.4-2 2.4" /></svg
+            ><span><small>Build it for</small> <strong>iPhone</strong></span></a
+          >
+          <a
+            class="app"
+            href="https://github.com/akosbeke/plan-says-run/releases/latest/download/plan-says-run.apk"
+            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="5.5" y="2" width="13" height="20" rx="3" />
+              <path d="M12 8v7M9.2 12.4 12 15.2l2.8-2.8" /></svg
+            ><span><small>Download for</small> <strong>Android</strong></span></a
+          >
+          <a
+            class="how"
+            href="https://github.com/akosbeke/plan-says-run/blob/release/docs/INSTALL_ANDROID.md"
+            >How to install on Android</a
+          >
+        </div>
       </div>
       <nav class="week" aria-label="A training week">
         <ul>
@@ -227,9 +250,10 @@
           <div class="words">
             <h2>Your watch knows the workout</h2>
             <p>
-              Warm-up, tempo and cool-down, step by step, in the Apple Watch’s own Workout app.
-              Press start and run. Afterwards the run comes back to your plan through Apple Health.
-              On a Garmin or COROS watch, the workouts arrive through a free intervals.icu account.
+              Warm-up, tempo and cool-down, step by step. Press start and run. On a Garmin or COROS
+              watch, the workouts arrive through a free intervals.icu account, from an iPhone or an
+              Android phone. With an iPhone, they also appear in the Apple Watch’s own Workout app,
+              and the run comes back to your plan through Apple Health.
             </p>
           </div>
           <div class="devices">
@@ -391,6 +415,15 @@
             >
           </li>
           <li>
+            <h3>On your Android phone</h3>
+            <p>
+              Not in the Play Store. Download it here and install it yourself, from Android 9 on.
+            </p>
+            <a href="https://github.com/akosbeke/plan-says-run/blob/release/docs/INSTALL_ANDROID.md"
+              >How to install it</a
+            >
+          </li>
+          <li>
             <h3>On your own server</h3>
             <p>Optional. It keeps your devices in sync and opens the app in any browser.</p>
             <a href="https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md"
@@ -406,6 +439,9 @@
         <a href="/features">Features</a><a href="/privacy">Privacy</a
         ><a href="https://github.com/akosbeke/plan-says-run">GitHub</a
         ><a href="https://github.com/akosbeke/plan-says-run/blob/main/LICENSE">MPL-2.0</a>
+      </p>
+      <p class="marks">
+        iPhone and Apple Watch are trademarks of Apple Inc. Android is a trademark of Google LLC.
       </p>
     </footer>
   </body>

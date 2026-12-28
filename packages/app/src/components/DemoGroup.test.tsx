@@ -13,7 +13,7 @@ const show = (view: DemoGroupView) => {
 };
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const group = () => screen.getByRole('region', { name: 'Demo' });
-const NEEDS_IPHONE = 'Runs from the Watch and from Health need the iPhone app.';
+const NEEDS_PHONE = 'Runs from a watch, Apple Health or Health Connect need the app on a phone.';
 const buttons = () => [...group().querySelectorAll('button')].map((b) => b.textContent);
 
 it.each([
@@ -35,7 +35,7 @@ it.each([
 ] as const)('says what applies to the %s and what it can do', (view, sentence, actions) => {
   show(view);
   expect(group().textContent).toContain(sentence);
-  expect(group().textContent).toContain(NEEDS_IPHONE);
+  expect(group().textContent).toContain(NEEDS_PHONE);
   expect(buttons().map((b) => b?.trim())).toEqual(actions);
 });
 
@@ -68,8 +68,8 @@ it('asks before the own plan is started', async () => {
 });
 
 it.each([
-  ['hu', 'Demó', 'Saját adatok', 'A példa újrakezdése', 'iPhone-alkalmazás'],
-  ['de', 'Demo', '„Deine Daten“', 'Beispiel zurücksetzen', 'iPhone-App'],
+  ['hu', 'Demó', 'Saját adatok', 'A példa újrakezdése', 'telefonos app'],
+  ['de', 'Demo', '„Deine Daten“', 'Beispiel zurücksetzen', 'App auf dem Telefon'],
 ] as const)('is in the language of the app: %s', (language, label, data, reset, app) => {
   render(
     <TextContext.Provider value={textFor(language)}>

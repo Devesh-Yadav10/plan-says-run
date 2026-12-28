@@ -13,7 +13,7 @@ it('words the demo note, its group in Settings and their sheets', () => {
       noPlan:
         'Amit megadsz, az ebben a böngészőben marad, és elvész, ha törlöd a böngésző adatait.',
       needsPhone:
-        'Az Apple Watchról és az Egészségből csak az iPhone-alkalmazás tud futást átvenni.',
+        'Óráról, az Apple Egészség appból vagy a Health Connectből csak a telefonos app tud futást átvenni.',
     },
     start: {
       action: 'Saját tervvel kezdem',

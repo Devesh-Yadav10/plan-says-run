@@ -9,7 +9,7 @@ export const demoText = {
     label: 'Demo',
     own: 'Your plan is only in this browser. To keep a copy, export it under Your data.',
     noPlan: 'What you enter stays in this browser, and is gone if you clear its data.',
-    needsPhone: 'Runs from the Watch and from Health need the iPhone app.',
+    needsPhone: 'Runs from a watch, Apple Health or Health Connect need the app on a phone.',
   },
   start: {
     action: 'Start with your own plan',

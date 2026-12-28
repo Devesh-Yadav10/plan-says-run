@@ -163,6 +163,79 @@ h1 {
   line-height: 1.45;
 }
 
+/* The two apps. Always dark, so the frame is what shows on a dark page */
+
+.apps {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 10px;
+  max-width: 24rem;
+}
+
+.app {
+  display: flex;
+  flex: 1 0 auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 14px 8px 10px;
+  color: #fff;
+  text-decoration: none;
+  background: #141416;
+  border: 1px solid #62626a;
+  border-radius: 14px;
+}
+
+.app:focus-visible {
+  outline-color: var(--ink);
+}
+
+.app .icon {
+  width: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.app small,
+.app strong {
+  display: block;
+  line-height: 1.2;
+}
+
+.app small {
+  font-size: 0.75rem;
+}
+
+.app strong {
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.how {
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+
+/* Beside the text, so the week below keeps its place */
+@media (min-width: 47.51em) {
+  .intro {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: clamp(32px, 5vw, 72px);
+  }
+
+  h1 {
+    grid-column: 1 / -1;
+  }
+
+  .week {
+    --bars-min: 134px;
+    --bars-low: 50svh - 180px;
+  }
+}
+
 /* The week: a bar's height is its minutes, and the long run's 95 fill the space */
 
 .week {
@@ -186,7 +259,7 @@ h1 {
   flex-direction: column;
   justify-content: flex-end;
   gap: 5px;
-  height: clamp(170px, min(22vw, 50svh - 145px), 290px);
+  height: clamp(var(--bars-min, 170px), min(22vw, var(--bars-low, 290px)), 290px);
   margin-bottom: 14px;
 }
 
@@ -645,6 +718,11 @@ footer {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 24px;
+}
+
+.marks {
+  flex-basis: 100%;
+  max-width: none;
 }
 
 /* The features and privacy pages: made from their documents by documentPage.ts */

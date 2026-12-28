@@ -63,7 +63,7 @@ hours. The runner opens it and picks a username and password.
 
 ## Connect a device
 
-In the iPhone app, Settings, Your server connects it: the app opens `/authorize` on the server, the
+In the app on a phone, Settings, Your server connects it: the app opens `/authorize` on the server, the
 runner signs in and presses Connect, and the app exchanges the code at `/api/token` for its own device
 key. `scripts/smoke.sh` drives the same flow with curl. The runner can disconnect a device on their
 account page (`/account`).

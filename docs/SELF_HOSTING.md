@@ -21,10 +21,10 @@ before each update.
 - An address that starts with `https://`. The phone apps accept nothing else. Step 2 shows three
   ways to get one. Use a name that no other service shares, also not on another port: a browser sends
   the sign-in of Plan Says Run to every service with that name.
-- To use it on a phone, the iPhone or the Android app; a browser needs nothing. Neither can be downloaded
-  yet, so for now you build it yourself: the [iPhone app](#build-the-iphone-app) on a Mac with Xcode, the
-  [Android app](#build-the-android-app) on any computer. The Android app needs a server of version 1.2.0
-  or later.
+- To use it on a phone, the iPhone or the Android app; a browser needs nothing. You can
+  [download the Android app](INSTALL_ANDROID.md). It needs a server of version 1.2.0 or later. The
+  [iPhone app](#build-the-iphone-app) isn't in the App Store yet, so for now you build it yourself, on a Mac with
+  Xcode.
 
 On Linux, Docker needs root rights. Put `sudo` in front of every `docker` command in this guide, or
 [let your user run Docker](https://docs.docker.com/engine/install/linux-postinstall/), which gives
@@ -236,7 +236,8 @@ docker compose up -d --build
 docker compose logs server
 ```
 
-The database upgrades itself at the start. Update the app too (get the new files and build it again): when one side is too old, the app says
+The database upgrades itself at the start. Update the app too: [install the new APK](INSTALL_ANDROID.md#update) on
+Android, or get the new files and build the app again. When one side is too old, the app says
 which one to update, and changes wait on the phone until then.
 
 An app of version 1.0.1 or earlier can't tell this about a newer server: it only says that it can't reach
@@ -461,7 +462,8 @@ After an update, run `git pull` and do steps 1 and 3 again.
 
 ## Build the Android app
 
-For now this is a test build that you make yourself. You need a phone with Android 9 or later, and a
+To use the app you don't have to build it: [download it](INSTALL_ANDROID.md) instead. This part is for trying your own
+changes. It makes a test build, which can't update the downloaded app or be updated by it. You need a phone with Android 9 or later, and a
 computer with [Node](https://nodejs.org) 24, JDK 21 and the Android SDK, which comes with
 [Android Studio](https://developer.android.com/studio). `JAVA_HOME` and `ANDROID_HOME` have to point to the
 last two.
@@ -490,7 +492,7 @@ that another computer built.
 Two things differ from the iPhone app when you connect it to your server:
 
 - **Certificate:** use one that Android trusts by itself, as all three ways in step 2 give you. This test
-  build also accepts one from a private authority that you installed on the phone, but a later release won't.
+  build also accepts one from a private authority that you installed on the phone, but the downloaded app doesn't.
 - **Android 17 and later:** when you connect to a server at an address of your home network, also through a
   name that leads to one, such as to 192.168.1.20, Android asks whether the app may connect to nearby
   devices. Select Allow. If you refused, allow **Nearby devices** for the app in Android's settings, under

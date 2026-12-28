@@ -12,7 +12,8 @@ something needs more, the line says so:
 - **Apple Watch:** needs the iPhone app and an Apple Watch.
 - **Server:** needs [your own server](SELF_HOSTING.md), which is optional.
 
-Neither phone app can be downloaded yet. For now you [build it yourself](SELF_HOSTING.md).
+You can [download the Android app](INSTALL_ANDROID.md). The iPhone app isn't in the App Store yet, so for now
+you [build it yourself](SELF_HOSTING.md#build-the-iphone-app).
 
 ## Getting a plan
 
@@ -66,9 +67,9 @@ You see every change before it happens, and can undo it later under Changes on P
 - **A different week.** Change your running days, your runs a week, or how hard and how far the plan
   goes.
 
-## On your watch
+## On your Apple Watch
 
-All of this needs an **Apple Watch**.
+All of this needs an iPhone and an **Apple Watch**. For other watches, see the next part.
 
 - **Workouts in the Workout app.** The next seven days of runs are on your watch, step by step from
   warm-up to cool-down. Races aren't sent. If your iPhone doesn't take a run, the app says so on that

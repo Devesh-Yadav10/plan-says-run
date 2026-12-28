@@ -5,13 +5,16 @@
 <a href="https://github.com/akosbeke/plan-says-run/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/akosbeke/plan-says-run/ci.yml?branch=main&label=11%2C500%2B%20tests&style=flat-square&labelColor=141416&color=EC8350" alt="Tests: more than 11,500"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MPL--2.0-EC8350?style=flat-square&labelColor=141416&color=EC8350" alt="Licence: MPL-2.0"></a>
 
-**[Try the demo](https://demo.plansays.run)** · [Website](https://plansays.run) · [Run your own server](https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md) · [Build the iPhone app](https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md#build-the-iphone-app)
+**[Try the demo](https://demo.plansays.run)** · [Website](https://plansays.run) · [Run your own server](https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md)
+
+<a href="https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md#build-the-iphone-app"><img src="docs/images/button-iphone.svg" alt="Build it for iPhone" height="54"></a>
+<a href="https://github.com/akosbeke/plan-says-run/releases/latest/download/plan-says-run.apk"><img src="docs/images/button-android.svg" alt="Download for Android" height="54"></a>
 
 </div>
 
-Plan Says Run is a free, open-source running coach. Tell it when your next race is, how fit you are
-and which days you can run, and it writes your plan, sends the workouts to your Apple Watch and
-adjusts when life gets in the way.
+Plan Says Run is a free, open-source running coach for iPhone and Android. Tell it when your next race
+is, how fit you are and which days you can run. It writes your plan, sends the workouts to your Apple
+Watch, Garmin or COROS, and adjusts when life gets in the way.
 
 **[Try it in your browser](https://demo.plansays.run)**, with an example runner's plan. Nothing to
 install, no account.
@@ -32,9 +35,9 @@ COROS.
 - **Tells you why.** Every session says what it is for.
 - **Adapts, but asks first.** Missed a week, unwell, travelling, a hot day? It suggests a change
   and you decide.
-- **Guides you on the wrist.** Workouts appear in the Apple Watch's own Workout app, and your runs
-  come back through Apple Health. On a Garmin or COROS watch, the workouts arrive through a free
-  intervals.icu account.
+- **Guides you on the wrist.** On a Garmin or COROS watch, the workouts arrive through a free
+  intervals.icu account, from an iPhone or an Android phone. With an iPhone, they also appear in the
+  Apple Watch's own Workout app, and your runs come back through Apple Health.
 - **Makes room for strength.** Leg day goes where it won't spoil your next hard run.
 - **Talks to your AI assistant, if you want.** Connect one to your own server and ask it to move
   Saturday's intervals. You see the change before it happens.
@@ -72,6 +75,8 @@ See what I did there?
 
 - **On your iPhone:** it isn't in the App Store (yet), so for now you build it from source, with a
   Mac and Xcode. [How to build it](https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md#build-the-iphone-app)
+- **On your Android phone:** it isn't in the Play Store, so you download it here and install it yourself.
+  You need Android 9 or later. [How to install it](https://github.com/akosbeke/plan-says-run/blob/release/docs/INSTALL_ANDROID.md)
 - **On your own server:** optional. It syncs your devices and opens the app in any browser.
   [How to set it up](https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md)
 - **On your computer, to look at the code:** with Node 24, `npm ci`, then `npm run dev`.
@@ -87,3 +92,5 @@ For anything bigger than a small fix, please open one before you write code.
 
 [MPL-2.0](LICENSE). Plan Says Run is not medical advice: if something hurts, listen to your body,
 not the plan.
+
+iPhone and Apple Watch are trademarks of Apple Inc. Android is a trademark of Google LLC.

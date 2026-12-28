@@ -1,18 +1,18 @@
 # Install the Android app
 
-> **There is no download yet.** The first one comes with a later release. Until then you can
-> [build the app yourself](SELF_HOSTING.md#build-the-android-app).
-
 The Android app isn't in the Play Store. You download it from GitHub as an APK, which is the file Android
 installs an app from.
+
+Every version is also under [the releases](https://github.com/akosbeke/plan-says-run/releases), with what is
+new in it. There, open *Assets*: the two files that end in `.apk` are the same app.
 
 You need a phone with Android 9 or later. A server is optional: see [below](#with-your-own-server).
 
 ## Install
 
-1. On the phone, open [the releases](https://github.com/akosbeke/plan-says-run/releases). Under the newest
-   one, open *Assets* and tap the file that ends in `.apk`, such as `plan-says-run-1.2.0.apk`.
-2. Open the downloaded file.
+1. On the phone, [download the newest version](https://github.com/akosbeke/plan-says-run/releases/latest/download/plan-says-run.apk).
+   If the page isn't found, a new version is just being made: try again in half an hour.
+2. Open the downloaded file, `plan-says-run.apk`.
 3. The first time, Android asks whether your browser may install apps. Allow it in the settings that open, and
    go back. You can take this away again after the installation.
 4. Tap *Install*.
@@ -41,7 +41,7 @@ If Android says something else, or warns that the app is harmful, don't install 
 
 ## Update
 
-The app doesn't look for updates by itself. Download the new APK and install it over the old one. Your training
+The app doesn't look for updates by itself. [Download the new APK](https://github.com/akosbeke/plan-says-run/releases/latest/download/plan-says-run.apk) and install it over the old one. Your training
 and settings stay, so never uninstall the app first.
 
 If you use a server, read *Updating* in the notes of the release: often the server has to be updated first.
@@ -73,9 +73,22 @@ can't read your file, and with a server, that its certificate fits (see above).
 
 You don't have to do this. Android itself accepts an update only from the maker of the installed app.
 
-Beside each APK is a file with its checksum, ending in `.sha256`. It shows whether the download arrived complete.
-On a computer, run the command for your system and compare the result with the text in that file:
+**Did it arrive complete?** Each release has a file with the checksum of its APK, ending in `.sha256`. On a
+computer, run the command for your system and compare the result with the text in that file:
 
-- Linux: `sha256sum plan-says-run-1.2.0.apk`
-- Mac: `shasum -a 256 plan-says-run-1.2.0.apk`
-- Windows: `certutil -hashfile plan-says-run-1.2.0.apk SHA256`
+- Linux: `sha256sum plan-says-run.apk`
+- Mac: `shasum -a 256 plan-says-run.apk`
+- Windows: `certutil -hashfile plan-says-run.apk SHA256`
+
+**Does it come from this project?** Every APK is signed with the same certificate. `apksigner`, which comes with the
+build tools of the Android SDK, shows it:
+
+```
+apksigner verify --print-certs plan-says-run.apk
+```
+
+The SHA-256 digest of the certificate must be:
+
+```
+4126bad5c3e19cca5c0000b468bbbb63c289c7f96615503a5e64be68dfa39614
+```

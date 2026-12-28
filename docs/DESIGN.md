@@ -18,7 +18,8 @@ the core components, and each screen.
 4. **Calm by default.** No confetti, badges, points or streak pressure. Progress shows as records
    and trends.
 5. **The watch does the running.** The phone prepares, explains and reviews. During a run the
-   Apple Watch (through WorkoutKit) is the interface.
+   watch is the interface: an Apple Watch through WorkoutKit, or a Garmin, COROS or Suunto through
+   intervals.icu.
 
 ## 2. Visual foundations
 
@@ -1063,8 +1064,8 @@ has its own "not found" page. It adds only this, built from the parts above.
   in 600, "This is a demo", a sentence on where the data stays, **Start with your own plan** and
   **Hide**. Once hidden it stays hidden in that browser.
 - **The Demo group** stands first in Settings: a sentence, then the rows **Start with your own plan**
-  (over the example only) and **Reset the example**. Under the panel: runs from the Watch and from
-  Health need the iPhone app. The sentence is the note's over the example; with an own plan, that it
+  (over the example only) and **Reset the example**. Under the panel: runs from a watch, Apple Health or
+  Health Connect need the app on a phone. The sentence is the note's over the example; with an own plan, that it
   is only in this browser and can be exported under Your data; without a plan, that what is entered
   stays in this browser.
 - **Both actions ask first** in a sheet. A reset over an own plan says that the plan is deleted and
@@ -1078,6 +1079,11 @@ is a training week: each day is a section with one idea, and the pictures and fi
 
 - **The top** has "Plan says run." and the week of the demo as seven bars, as in the week strip. Each
   leads to its day.
+- **The two apps** stand side by side under the text at the top, and beside it on a wide page: dark boxes with a
+  frame, the same in both themes, with a phone, a small line and the name of the system. "Build it for iPhone"
+  leads to the guide, "Download for Android" to the newest APK, and a small link under them says how to
+  install it. They show without scrolling from 360 x 640 px on. The README has the same two as pictures. They
+  have no logo of Apple or Google and not the look or words of the store badges, as the app is in neither store.
 - **A day** opens with a divider: seven segments in the columns of the week at the top, all in `line`. The
   day's own segment has its `fill`, or `ink-2` on a rest day. Under it stand the day on the left and its
   session on the right.

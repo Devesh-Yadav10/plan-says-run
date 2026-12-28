@@ -67,7 +67,8 @@ describe('index.html', () => {
 
   it("draws the app's logo", () => {
     const logo = bytes('packages/app/brand/logo.svg', root).toString();
-    const paths = matches(/<path[^>]* d="([^"]+)"/g).map((m) => m[1]);
+    const [drawn = ''] = /<svg class="logo"[^]*?<\/svg/.exec(html) ?? [];
+    const paths = [...drawn.matchAll(/<path[^>]* d="([^"]+)"/g)].map((m) => m[1]);
     expect(paths).toHaveLength(3);
     for (const path of paths) expect(logo).toContain(`d="${path}"`);
   });
@@ -89,6 +90,12 @@ describe('index.html', () => {
       'og:url': 'https://plansays.run/',
       'og:image': 'https://plansays.run/preview.png',
     });
+  });
+
+  it('names both phones where search engines and shared links read', () => {
+    const metas = matches(/<meta\s+(?:name|property)="[^"]*description"\s+content="([^"]+)"/g);
+    expect(metas).toHaveLength(2);
+    for (const [, text] of metas) expect(text).toMatch(/iPhone and Android/);
   });
 
   it('keeps to the rules of the text', () => {

@@ -29,14 +29,26 @@ it('tells the owner every name that the workflow reads', () => {
   for (const name of names) expect(read('docs/RELEASING.md')).toContain(`set ${name} `);
 });
 
-// Goes with the first Android release: see docs/RELEASING.md
-it('says nowhere that the app can be downloaded already', () => {
-  expect(read('docs/INSTALL_ANDROID.md')).toContain('**There is no download yet.**');
-  const pages = [
+it.each(['README.md', 'docs/FEATURES.md', 'docs/SELF_HOSTING.md', 'packages/site/index.html'])(
+  '%s leads to the guide for the Android app',
+  (page) => {
+    expect(read(page)).toContain('INSTALL_ANDROID.md');
+  },
+);
+
+it('has one address for the newest APK everywhere, with the name that CI gives it', () => {
+  const [, name] =
+    /^const LATEST = '(.+)';$/m.exec(read('packages/app/scripts/androidRelease.ts')) ?? [];
+  const address = `https://github.com/akosbeke/plan-says-run/releases/latest/download/${name}`;
+  for (const page of [
     'README.md',
-    'docs/FEATURES.md',
-    'docs/SELF_HOSTING.md',
+    'docs/INSTALL_ANDROID.md',
+    'docs/RELEASING.md',
     'packages/site/index.html',
-  ];
-  for (const page of pages) expect(read(page), page).not.toMatch(/INSTALL_ANDROID|\.apk\b(?!`)/);
+  ])
+    expect(read(page), page).toContain(address);
+});
+
+it('gives the certificate as apksigner prints it', () => {
+  expect(read('docs/INSTALL_ANDROID.md')).toMatch(/^[0-9a-f]{64}$/m);
 });

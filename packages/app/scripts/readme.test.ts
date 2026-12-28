@@ -35,3 +35,31 @@ it('describes the hero image', () => {
   expect(alt).toContain('Plan Says Run');
   expect(alt).toContain('running');
 });
+
+it('leads to both apps right under the row of links', () => {
+  const [, row = '', buttons = ''] =
+    /\n(\*\*\[Try the demo\].*)\n\n([^]*?)\n\n<\/div>/.exec(read('README.md')) ?? [];
+  expect(row).not.toContain('iPhone');
+  const found = [...buttons.matchAll(/<a href="([^"]+)"><img src="([^"]+)" alt="([^"]+)"/g)];
+  expect(found.map(([, ...parts]) => parts)).toEqual([
+    [
+      `${RELEASE}docs/SELF_HOSTING.md#build-the-iphone-app`,
+      'docs/images/button-iphone.svg',
+      'Build it for iPhone',
+    ],
+    [
+      'https://github.com/akosbeke/plan-says-run/releases/latest/download/plan-says-run.apk',
+      'docs/images/button-android.svg',
+      'Download for Android',
+    ],
+  ]);
+});
+
+it.each([
+  ['iphone', 'Build it for', 'iPhone'],
+  ['android', 'Download for', 'Android'],
+])('has a button for %s with a frame that shows on a dark page', (name, small, big) => {
+  const svg = read(`docs/images/button-${name}.svg`);
+  expect([...svg.matchAll(/<text[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual([small, big]);
+  expect(svg).toMatch(/<rect[^>]* fill="#141416" stroke="#[0-9a-f]{6}"/);
+});

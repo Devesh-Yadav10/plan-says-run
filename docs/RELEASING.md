@@ -24,8 +24,6 @@ git log --oneline v1.0.0..origin/main
 The second command shows the last release at the top. The third lists every pull request merged since.
 Read the ones whose title doesn't tell you what a runner notices: `gh pr view <number>`.
 
-For the first release there is no tag yet: see [The first release](#the-first-release).
-
 ## 2. Choose the number
 
 | Number          | When                                                                                             |
@@ -98,6 +96,7 @@ Update the server first, then the app.
   notice, and name no files or packages.
 - Leave out *New* or *Fixed* when it would be empty. *Updating* is always there, with what to update
   and anything to do by hand.
+- The date is the day of the merge: change it if the owner merges later.
 - Write links with their full address. The same text becomes the GitHub release, where a relative link
   doesn't work.
 
@@ -345,26 +344,6 @@ releases up to 1.1.0 it does nothing. To switch it off again, set the variable t
 Android accepts as an update of ours. There is no way to call it back: the app needs a new key, and every runner a new
 installation.
 
-### The first Android release
-
-Until then nothing may say that the app can be downloaded. In the pull request of the first release with an APK, change:
-
-- `docs/INSTALL_ANDROID.md`: the box "There is no download yet" goes. Under *Check the file*, add the SHA-256 of the
-  certificate, which a runner can compare with `apksigner verify --print-certs`.
-- `docs/FEATURES.md`: "Neither phone app can be downloaded yet. For now you build it yourself" becomes: the Android app can be
-  downloaded, with a link to INSTALL_ANDROID.md, and you build the iPhone app yourself. The website's features page is
-  made from it.
-- `docs/SELF_HOSTING.md`: the same in *What you need* ("Neither can be downloaded yet"). In *Build the Android app*, "For now this
-  is a test build that you make yourself" becomes a link to INSTALL_ANDROID.md for everyone who doesn't want to build it. Under
-  *Update*, "Update the app too (get the new files and build it again)" also names the new APK.
-- `README.md`: a line for Android under *Run it yourself*, linked to INSTALL_ANDROID.md on the branch `release`.
-- `packages/site/index.html`: a card "On your Android phone" under *Start here*.
-- `CHANGELOG.md`: that the Android app can be downloaded, with the full address of INSTALL_ANDROID.md.
-- `packages/app/scripts/androidGuide.test.ts`: it fails until its test "says nowhere that the app can be downloaded already"
-  is removed.
-
-At intervals.icu, the owner also updates the description of the app.
-
 ### Google's developer verification
 
 What Google's pages said on 28 December 2026. Look again before you decide:
@@ -388,27 +367,3 @@ someone else from claiming the app id first. This is the owner's decision, and n
 **Health Connect:** Google describes a declaration and a review of the health permissions for apps on Google Play. Its pages don't say
 whether an app from elsewhere needs an approval. On emulators with the real Health Connect, the app could ask and read without one.
 The real phone in step 7 has to confirm it. Before an app goes to Google Play, the declaration is needed.
-
-## The first release
-
-For 1.0.0 there is no last tag, so skip the comparisons in step 3. Everything counts as new.
-
-The pull request also holds:
-
-- `CHANGELOG.md`: the section introduces the app in a few lines and links the [features](FEATURES.md). It
-  doesn't list every earlier pull request.
-- *Updating*, for a server that follows `main`: run `git fetch origin` and `git checkout release` once, then
-  update as usual. Update phone and server together.
-- [SELF_HOSTING.md](SELF_HOSTING.md): clone with `-b release`, update with `git pull`, go back with the tag
-  and the backup. The sentence that there is no v1 yet goes.
-- `README.md`: the sentence that there is no v1 yet goes.
-- The links to the guides in the README and on the website point to the branch `release`. They work once
-  the release exists.
-- `CLAUDE.md`: the demo is live from `release`.
-
-After the release, each after the owner's yes:
-
-- Cloudflare builds the demo and the website from `release`. Until then they build from `main`, and the demo
-  shows a `+` and a commit behind the version.
-- A rule on GitHub protects `release` and the `v*` tags from deletion and force pushes. CI must still be
-  able to create the tags and move `release` forward.
