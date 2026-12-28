@@ -42,6 +42,7 @@ import { RecheckPreview } from './components/RecheckCard';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { AppNotices } from './components/AppNotices';
 import type { AppNotice } from './components/AppNotices';
+import { RunNoticeSheet } from './components/RunNoticeSheet';
 import { TabBar } from './components/TabBar';
 import type { ProgressView } from './components/VolumeSection';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
@@ -74,6 +75,7 @@ import { createPause } from './lib/intervals/pause';
 import { garminRemovalText } from './lib/intervals/removalText';
 import { usePastRuns } from './lib/intervals/usePastRuns';
 import { useIntervalsRuns } from './lib/intervals/useIntervalsRuns';
+import { checksPause, useRunChecks } from './lib/intervals/useRunChecks';
 import { isGarminStopped, useIntervalsSync } from './lib/intervals/useIntervalsSync';
 import { defaultDate, localToday } from './lib/dates';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
@@ -497,7 +499,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   })();
   const calendar = useCalendarSync(unread ?? doc, unit);
   const calendarStopped = isStopped(calendar.state);
-  const [intervalsPause] = useState(() => createPause(() => Date.now()));
+  const [intervalsPause] = useState(() =>
+    createPause(() => Date.now(), phone().runChecks ? checksPause : undefined),
+  );
+  const stopChecksRef = useRef<() => void>(() => undefined);
   // The start times play no part in what goes to the watch
   const garmin = useIntervalsSync(
     unread === undefined || unread === 'startTimes' ? doc : unread,
@@ -505,6 +510,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     pendingIds,
     unit,
     intervalsPause,
+    () => stopChecksRef.current(),
   );
   const garminStopped = isGarminStopped(garmin.state);
   const intervalsRuns = useIntervalsRuns({
@@ -518,6 +524,17 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       if (!isImporting()) advanceRef.current();
     },
   });
+  const checks = useRunChecks({
+    connection: garmin.connection,
+    chain: loadedPlan,
+    waiting: pendingIds,
+    enabled: !welcoming,
+    unread: unread !== undefined && unread !== 'startTimes',
+    runs: intervalsRuns.state,
+    isChecking: intervalsRuns.isChecking,
+    check: intervalsRuns.check,
+  });
+  stopChecksRef.current = checks.stop;
   const pastRuns = usePastRuns({
     connection: garmin.connection,
     enabled: !welcoming,
@@ -1350,7 +1367,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           />
         )}
         {route.name === 'settingsGarmin' && garmin.available && (
-          <SettingsGarmin date={date} garmin={garmin} runs={intervalsRuns} past={pastRuns} />
+          <SettingsGarmin
+            date={date}
+            garmin={garmin}
+            runs={intervalsRuns}
+            past={pastRuns}
+            checks={checks}
+          />
         )}
         {route.name === 'settingsServer' && native && (
           <SettingsServer date={date} server={{ ...server, flow: connectFlow }} />
@@ -1430,6 +1453,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           onNotNow={notNow}
         />
       )}
+      {checks.asking &&
+        splashOver &&
+        (route.name === 'today' || route.name === 'settingsGarmin') && (
+          <RunNoticeSheet
+            onShown={checks.shown}
+            onContinue={() => void checks.allow()}
+            onNotNow={checks.notNow}
+          />
+        )}
       {replacing && (
         <ReplaceSheet
           onConfirm={() => {

@@ -200,3 +200,42 @@ export interface CalendarSyncPlugin {
 }
 
 export const CalendarSync = registerPlugin<CalendarSyncPlugin>('CalendarSync');
+
+export interface RunCheckWords {
+  channel: string;
+  title: string;
+  body: string;
+}
+export interface RunCheckStatus {
+  // ask: Android hasn't asked yet and will when told to; off: refused or turned off in Android's
+  // settings
+  notifications: 'on' | 'ask' | 'off';
+  // The app has explained it once
+  offered: boolean;
+  // A notification told about a run today that the app hasn't handled yet
+  found: boolean;
+}
+// Android only
+export interface RunChecksPlugin {
+  status(): Promise<RunCheckStatus>;
+  setOffered(): Promise<void>;
+  requestNotifications(): Promise<RunCheckStatus>;
+  openNotificationSettings(): Promise<void>;
+  // Takes the place of the days before. No days: no checks, and the notification goes too
+  setDays(options: {
+    since: string;
+    days: readonly { date: string; distanceM?: number; movingS?: number }[];
+    words: RunCheckWords;
+  }): Promise<void>;
+  // Epoch milliseconds; 0: no pause
+  pausedUntil(): Promise<{ until: number }>;
+  pause(options: { until: number }): Promise<void>;
+  // Stops at once and forgets everything, also what was offered
+  reset(): Promise<void>;
+  addListener(
+    event: 'noticeTap',
+    listener: (data: { date: string }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+export const RunChecks = registerPlugin<RunChecksPlugin>('RunChecks');

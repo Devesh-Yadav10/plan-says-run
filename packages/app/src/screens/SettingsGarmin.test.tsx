@@ -2,10 +2,12 @@ import { Capacitor } from '@capacitor/core';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PastState } from '../lib/intervals/usePastRuns';
+import type { RunChecksState } from '../lib/intervals/useRunChecks';
 import type { RunsState } from '../lib/intervals/useIntervalsRuns';
 import type { GarminState, GarminSync } from '../lib/intervals/useIntervalsSync';
 import { garminSync } from '../test/garminSync';
 import { pastSync } from '../test/pastSync';
+import { runChecks } from '../test/runChecks';
 import { runsSync } from '../test/runsSync';
 import { SettingsGarmin } from './SettingsGarmin';
 
@@ -13,14 +15,16 @@ const show = (
   overrides: Partial<GarminSync> = {},
   state: RunsState = { kind: 'off' },
   pastState: PastState = { kind: 'off' },
+  notifications?: RunChecksState['notifications'],
 ) => {
   const garmin = garminSync(overrides);
   const runs = runsSync({ state });
   const past = pastSync({ state: pastState });
+  const checks = runChecks({ notifications });
   const { container } = render(
-    <SettingsGarmin date="2026-12-15" garmin={garmin} runs={runs} past={past} />,
+    <SettingsGarmin date="2026-12-15" garmin={garmin} runs={runs} past={past} checks={checks} />,
   );
-  return { garmin, runs, past, container };
+  return { garmin, runs, past, checks, container };
 };
 const on = (over: Partial<Extract<GarminState, { kind: 'on' }>> = {}): GarminState => ({
   kind: 'on',
@@ -56,6 +60,7 @@ describe('SettingsGarmin before connecting', () => {
         garmin={garminSync({ check, name })}
         runs={runsSync({ check: checkRuns })}
         past={pastSync({ check: checkPast })}
+        checks={runChecks()}
       />
     );
     const { rerender } = render(page());
@@ -299,6 +304,7 @@ describe('the finished runs on SettingsGarmin', () => {
         garmin={garminSync({ name: 'Anna', state, check })}
         runs={runsSync({ state: runs })}
         past={pastSync()}
+        checks={runChecks()}
       />
     );
     const { rerender } = render(page(on(), { kind: 'checking' }));
@@ -343,6 +349,69 @@ describe('the finished runs on SettingsGarmin', () => {
     expect(screen.getAllByRole('button', { name: 'Connect again' })).toHaveLength(1);
     expect(part().queryByText(/The sign-in didn't finish\./)).toBeNull();
     expect(screen.getByText(/The sign-in didn't finish\./)).toBeTruthy();
+  });
+});
+
+describe('the notification after a run on SettingsGarmin', () => {
+  const RUNS = { kind: 'on', at: '2026-12-15T14:05:00', closed: false, unread: 0 } as const;
+  const LOOKS =
+    "On days with a hard run, Plan Says Run also looks while it's closed, at most twice a day.";
+  const showWith = (
+    notifications: RunChecksState['notifications'],
+    state: RunsState = RUNS,
+  ): RunChecksState => show({ name: 'Anna', state: on() }, state, undefined, notifications).checks;
+  const ROW = /otification/;
+
+  it('says that it is on, with nothing to tap', () => {
+    showWith('on');
+    expect(screen.getByText('Notification after a run')).toBeTruthy();
+    expect(screen.getByText(LOOKS)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: ROW })).toBeNull();
+  });
+
+  it('explains it before Android asks', () => {
+    const checks = showWith('ask');
+    fireEvent.click(button(`Get a notification after a run ${LOOKS}`));
+    expect(checks.explain).toHaveBeenCalledOnce();
+    expect(checks.allow).not.toHaveBeenCalled();
+  });
+
+  it("opens Android's settings once notifications are off", () => {
+    const checks = showWith('off');
+    fireEvent.click(
+      button(
+        "Notifications are off Plan Says Run looks for new runs only when you open it. Tap to allow notifications in Android's settings.",
+      ),
+    );
+    expect(checks.openSettings).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, RunChecksState['notifications'], RunsState]>([
+    ['not on this device, or the connection is over', undefined, RUNS],
+    ['not allowed', 'ask', { kind: 'notAllowed' }],
+  ])('is left out: %s', (_, notifications, state) => {
+    showWith(notifications, state);
+    expect(screen.queryByText(ROW)).toBeNull();
+  });
+
+  it('keeps the focus when it is allowed, and gives it back to nothing else', () => {
+    const page = (notifications: RunChecksState['notifications']) => (
+      <SettingsGarmin
+        date="2026-12-15"
+        garmin={garminSync({ name: 'Anna', state: on() })}
+        runs={runsSync({ state: RUNS })}
+        past={pastSync()}
+        checks={runChecks({ notifications })}
+      />
+    );
+    const { rerender } = render(page('ask'));
+    screen.getByRole('button', { name: ROW }).focus();
+    rerender(page('on'));
+    expect(document.activeElement?.textContent).toMatch(/^Notification after a run/);
+    const elsewhere = button('Disconnect');
+    elsewhere.focus();
+    rerender(page('off'));
+    expect(document.activeElement).toBe(elsewhere);
   });
 });
 
@@ -422,6 +491,7 @@ describe('the past runs on SettingsGarmin', () => {
         garmin={garminSync(connected)}
         runs={runsSync({ state: RUNS })}
         past={pastSync({ state })}
+        checks={runChecks()}
       />
     );
     const button = () => within(row()).getByRole('button');
@@ -493,6 +563,7 @@ describe('the past runs on SettingsGarmin', () => {
         garmin={garminSync({ name: 'Anna', state, check })}
         runs={runsSync({ state: runs, check: checkRuns })}
         past={pastSync({ state: past })}
+        checks={runChecks()}
       />
     );
     const { rerender } = render(page(on(), RUNS, at('reading')));

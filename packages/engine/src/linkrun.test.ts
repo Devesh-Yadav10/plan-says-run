@@ -10,6 +10,7 @@ import { generatePlan } from './generate.js';
 import {
   linkableRuns,
   linkableSessions,
+  leastToMatch,
   linkRun,
   matchRuns,
   needsSpeeds,
@@ -527,6 +528,13 @@ describe('matchRuns', () => {
     const half = quality.estimatedDurationS / 2;
     expect(matched([run('R1', 0, { movingS: half })], { of })).toEqual(toQuality);
     expect(matched([run('R1', 99_000, { movingS: half - 1 })], { of })).toEqual({});
+  });
+
+  it('says the least run of a session, the border it matches from', () => {
+    expect(leastToMatch(quality)).toEqual({ distanceM: length / 2 });
+    const timed = { ...quality };
+    delete (timed as { estimatedDistanceM?: number }).estimatedDistanceM;
+    expect(leastToMatch(timed)).toEqual({ movingS: quality.estimatedDurationS / 2 });
   });
 
   it('takes a session of the same day only', () => {

@@ -468,6 +468,22 @@ describe('disconnecting intervals.icu', () => {
     expect(await s.sync.remove()).toBe('removed');
   });
 
+  it.each([false, true])(
+    'removes nothing when connected again while it looks at the pause (on: %s)',
+    async (paused) => {
+      const s = setUp({ found });
+      s.sync.disconnect();
+      vi.spyOn(s.pause, 'isOn').mockImplementationOnce(async () => {
+        s.sync.connected({ name: 'Akos', settings: true, runs: true });
+        return paused;
+      });
+      expect(await s.sync.remove()).toBeUndefined();
+      expect(s.calls).toEqual([]);
+      expect(s.sync.isRemovalPending()).toBe(false);
+      expect(s.state.held).toBeDefined();
+    },
+  );
+
   it('removes nothing while connected', async () => {
     const s = setUp({ found });
     expect(await s.sync.remove()).toBeUndefined();

@@ -655,6 +655,54 @@ describe('applyOperation: importRuns of runs from other apps', () => {
     expect(outcome.newTreadmill).toEqual([]);
   });
 
+  describe('found 20 days later, without laps', () => {
+    const late = (session: RunSession, indoor = false) => {
+      const run = from('g1', session.date, { indoor, distanceM: session.estimatedDistanceM ?? 0 });
+      const op = make({ op: 'importRuns', args: found([run]) });
+      const { doc, outcome } = applyOperation(docOf(plan), {
+        ...op,
+        today: addDays(session.date, 20),
+      });
+      if (outcome.kind !== 'import') throw new Error('expected an import outcome');
+      return { doc, outcome };
+    };
+
+    it.each([
+      ['easy', midweek],
+      ['paced', first],
+    ])('logs the open %s run of its day as done, without rep paces', (_, session) => {
+      const { doc, outcome } = late(session);
+      expect(logFor(planOf(doc), session.id)).toEqual({
+        sessionId: session.id,
+        date: session.date,
+        status: 'done',
+        where: 'outdoors',
+        runId: 'g1',
+      });
+      expect(outcome.records[0]?.planned).toMatchObject({ nameId: session.nameId });
+    });
+
+    it('leaves a paced run done on a treadmill open, to be linked by hand', () => {
+      const { doc, outcome } = late(first, true);
+      expect(doc.runs.map((r) => r.id)).toEqual(['g1']);
+      expect(logFor(planOf(doc), first.id)).toBeUndefined();
+      // Too old to wait for its speeds
+      expect(outcome.state.treadmill).toEqual([]);
+      const repKph = pacedReps(first, 'km').map((r) => r.plannedKph);
+      const args = {
+        sessionId: first.id,
+        runId: 'g1',
+        moveEntryId: 'm1',
+        treadmill: { repKph, effort: 6 },
+      };
+      const linked = applyOperation(doc, {
+        ...make({ op: 'linkRun', args }),
+        today: addDays(first.date, 20),
+      }).doc;
+      expect(logFor(planOf(linked), first.id)).toMatchObject({ runId: 'g1', where: 'treadmill' });
+    });
+  });
+
   it('with recordOnly, changes no log', () => {
     const doc = docOf(plan);
     const { doc: after, outcome } = imported(

@@ -66,3 +66,30 @@ it('says how adding the past runs goes', () => {
     '700 korábbi futás hozzáadva',
   ]);
 });
+
+it('says that it can tell when a run is in, and how that stands', () => {
+  expect(garmin.runs.notice).toEqual({
+    explain: {
+      title: 'Tudd meg, ha megérkezett a futásod',
+      body: [
+        'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti az intervals.icu oldalon, amikor az app be van zárva, naponta legfeljebb kétszer. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
+        'A telefonod ezután engedélyt kér tőled. Enélkül a Plan Says Run csak akkor keresi, amikor megnyitod.',
+      ],
+    },
+    arrived: 'Megérkezett a futásod',
+    row: {
+      on: {
+        title: 'Értesítés futás után',
+        sub: 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresi, amikor be van zárva, naponta legfeljebb kétszer.',
+      },
+      ask: {
+        title: 'Értesítés kérése futás után',
+        sub: 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresi, amikor be van zárva, naponta legfeljebb kétszer.',
+      },
+      off: {
+        title: 'Az értesítések ki vannak kapcsolva',
+        sub: 'A Plan Says Run csak akkor keres új futásokat, amikor megnyitod. Koppints ide, és engedélyezd az értesítéseket az Android beállításaiban.',
+      },
+    },
+  });
+});

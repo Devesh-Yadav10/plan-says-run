@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { checkTrack } from '@plansays/engine';
 import { recordOf } from '@plansays/training';
 import { describe, expect, it } from 'vitest';
+import { intervalsClient } from './client';
 import type { Curves, FoundActivity } from './client';
 import { entryOf, foundRun, runIdOf, trackOf } from './foundRun';
 import type { ListedRun } from './foundRun';
@@ -35,7 +37,34 @@ const steady = (end: number, mps: number, step = 1): { time: number[]; distance:
   return { time, distance: time.map((t) => t * mps) };
 };
 
+// The check on Android reads the same lines
+const shared = readFileSync('../capacitor-watch/android/src/test/resources/activities.tsv', 'utf8');
+
 describe('entryOf', () => {
+  it.each(
+    shared
+      .trimEnd()
+      .split('\n')
+      .slice(1)
+      .map((line) => line.split('\t')),
+  )('takes for a %s the entry %j of %j', async (kind, id, source, type, start, ...amounts) => {
+    const [elapsed, moving, distance] = amounts.map((v) => (v === '' ? null : Number(v)));
+    const sent = {
+      id,
+      source,
+      type,
+      start_date: start,
+      elapsed_time: elapsed,
+      moving_time: moving,
+      distance,
+    };
+    const client = intervalsClient({ kind: 'token', value: 't' }, async () =>
+      Response.json([sent]),
+    );
+    const entries = await client.activities('2026-12-27', '2026-12-29');
+    expect(entries.map((entry) => entryOf(entry).kind)).toEqual([kind]);
+  });
+
   it.each(['Run', 'TrailRun', 'VirtualRun'])('takes a %s', (type) => {
     expect(entryOf({ ...activity, type }).kind).toBe('run');
   });

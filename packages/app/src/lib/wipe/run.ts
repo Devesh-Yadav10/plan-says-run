@@ -1,4 +1,6 @@
 import { Capacitor } from '@capacitor/core';
+import { RunChecks } from '@plansays/capacitor-watch';
+import { phone } from '../phone';
 import { flushStorage, holdStorage } from '../storage';
 import type { StorageHold } from '../storage';
 import { FORMAT_KEY } from '../storedFormat';
@@ -35,6 +37,16 @@ async function mayBeMarked(device: WipeDevice): Promise<boolean> {
   } catch (e) {
     logFailure('marked', e);
     return true;
+  }
+}
+
+// So that nothing is asked or posted until the restart, which resets it again
+async function stopRunChecks(): Promise<void> {
+  if (!phone().runChecks) return;
+  try {
+    await RunChecks.reset();
+  } catch (e) {
+    logFailure('background check', e);
   }
 }
 
@@ -90,6 +102,8 @@ export async function runWipe(
     if (Capacitor.isNativePlatform()) {
       await deleteDeviceKey();
       await markDevice();
+      // Not before: they go on when the delete fails
+      await stopRunChecks();
     } else wipeWeb();
     return 'deleted';
   } catch (e) {

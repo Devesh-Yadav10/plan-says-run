@@ -125,6 +125,14 @@ Reference clone: `reference/openGym` (AGPL-3.0, which matters if you copy code f
     - whether the list is sorted by local day, newest first, as reading page by page needs;
     - whether `average_heartrate` is there, and close to the average of the curve;
     - what old Garmin entries look like, from before the watch was linked: whole, or empty and so left out.
+- **Checks on Android while the app is closed (2026-12-28):** Android's own `JobScheduler`, not WorkManager.
+  - WorkManager uses `JobScheduler` underneath, so it isn't more reliable. It would add a library, a database,
+    a part that starts with the app and more permissions.
+  - A job kept over a restart needs `RECEIVE_BOOT_COMPLETED`, one that waits for a connection needs
+    `ACCESS_NETWORK_STATE` for apps built for Android 14 and later. Android 13 and later ask for
+    `POST_NOTIFICATIONS`.
+  - Android decides when a job runs. An app that is rarely opened waits longer, and one that the runner
+    force-stops gets none until it is opened again.
 - **Other ways with Garmin:**
   - FIT workout files.
   - `python-garminconnect`: unofficial and fragile.

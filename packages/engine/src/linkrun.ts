@@ -70,6 +70,16 @@ const coverage = (session: RunSession, run: MatchRun): number =>
     ? run.movingS / session.estimatedDurationS
     : run.distanceM / session.estimatedDistanceM;
 
+const LEAST_COVERED = 0.5;
+
+export type LeastRun = { readonly distanceM: number } | { readonly movingS: number };
+
+// The shortest run that matches the session by itself, measured as its coverage is
+export const leastToMatch = (session: RunSession): LeastRun =>
+  session.estimatedDistanceM === undefined
+    ? { movingS: session.estimatedDurationS * LEAST_COVERED }
+    : { distanceM: session.estimatedDistanceM * LEAST_COVERED };
+
 // The open session of its day each run most likely was, by run id: of the runs that cover at least
 // half of it, the closest in length. waiting, until: as in linkableSessions
 export function matchRuns(
@@ -89,7 +99,7 @@ export function matchRuns(
         .filter((s) => s.date === run.date)
         .map((s) => ({ runId: run.id, sessionId: s.id, covered: coverage(s, run) })),
     )
-    .filter((p) => p.covered >= 0.5)
+    .filter((p) => p.covered >= LEAST_COVERED)
     .sort(
       (a, b) => Math.abs(a.covered - 1) - Math.abs(b.covered - 1) || (a.runId < b.runId ? -1 : 1),
     );

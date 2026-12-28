@@ -1,0 +1,9 @@
+<!-- The paths of the app's ic_launcher_monochrome, without its margin -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+  <path android:pathData="M53 31H37A19 19 0 0 0 37 69H63A19 19 0 0 0 81.44 54.6" android:strokeColor="#FFFFFF" android:strokeWidth="12.5" />
+  <path android:pathData="M75.19 54.6a6.25 6.25 0 1 0 12.5 0a6.25 6.25 0 1 0 -12.5 0Z" android:fillColor="#FFFFFF" />
+  <path android:pathData="M53 24.75H62.3L57.9 37.25H53ZM52 24.8H54V37.2H52Z" android:fillColor="#FFFFFF" />
+  <path android:pathData="M66.1 24.75H90A6.25 6.25 0 0 1 90 37.25H61.7Z" android:fillColor="#FFFFFF" />
+</vector>

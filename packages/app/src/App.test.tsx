@@ -123,6 +123,17 @@ const calendarPlugin = vi.hoisted(() => ({
   replaceAll: vi.fn(),
   remove: vi.fn(),
 }));
+const runChecks = vi.hoisted(() => ({
+  status: vi.fn(),
+  setOffered: vi.fn(),
+  requestNotifications: vi.fn(),
+  openNotificationSettings: vi.fn(),
+  setDays: vi.fn(),
+  pausedUntil: vi.fn(),
+  pause: vi.fn(),
+  reset: vi.fn(),
+  addListener: vi.fn(),
+}));
 const appSettings = vi.hoisted(() => ({
   region: vi.fn(),
   setLanguage: vi.fn(),
@@ -131,6 +142,7 @@ const appSettings = vi.hoisted(() => ({
 vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,
+  RunChecks: runChecks,
   AppSettings: appSettings,
   CalendarSync: calendarPlugin,
 }));
@@ -296,6 +308,10 @@ beforeEach(() => {
   runImport.foundRuns.mockResolvedValue({ runs: [], failed: 0, unreadable: [] });
   runImport.foundActivities.mockResolvedValue({ activities: [] });
   runImport.efforts.mockResolvedValue({ efforts: [] });
+  for (const call of Object.values(runChecks)) call.mockResolvedValue(undefined);
+  runChecks.status.mockResolvedValue({ notifications: 'on', offered: true, found: false });
+  runChecks.pausedUntil.mockResolvedValue({ until: 0 });
+  runChecks.addListener.mockResolvedValue({ remove: async () => undefined });
 });
 afterEach(async () => {
   vi.useRealTimers();
@@ -5695,6 +5711,152 @@ describe('App runs from intervals.icu', () => {
     expect(loadArchive(localStorage).entries[0]?.plan.log).toMatchObject([
       { sessionId: end.id, runId: 'icu-i1' },
     ]);
+  });
+
+  describe('and the check while the app is closed', () => {
+    const sentDays = () =>
+      runChecks.setDays.mock.calls.map(([o]) => (o as { days: { date: string }[] }).days);
+    const TITLE = 'Know when your run is in';
+    const notAsked = (offered = false) =>
+      runChecks.status.mockResolvedValue({ notifications: 'ask', offered, found: false });
+
+    it('hands over the days, and none for a run once it is in', async () => {
+      on(session.date);
+      const site = withRuns();
+      storeFixture('benchmark');
+      render(<App />);
+      await waitFor(() => expect(sentDays()).not.toEqual([]));
+      site.runs = [{ id: 'i1', session }];
+      on(session.date, '18:16:00');
+      await comeBack();
+      await waitFor(() => expect(logOfSession()?.runId).toBe('icu-i1'));
+      await waitFor(() =>
+        expect(
+          sentDays()
+            .at(-1)
+            ?.map((d) => d.date),
+        ).not.toContain(session.date),
+      );
+      expect(sentDays()[0]?.map((d) => d.date)).toContain(session.date);
+      expect(sentDays().at(-1)).not.toEqual([]);
+    });
+
+    it.each([true, false])(
+      'fetches the run a notification told about, soon after the last check: %s',
+      async (found) => {
+        on(session.date);
+        const site = withRuns({ id: 'i1', session });
+        const checkedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+        localStorage.setItem('plansays.intervals.runs', JSON.stringify({ checkedAt }));
+        runChecks.status.mockResolvedValue({ notifications: 'on', offered: true, found });
+        const lists = () => site.asked.filter((p) => p.endsWith('/activities'));
+        storeFixture('benchmark');
+        render(<App />);
+        await waitFor(() => expect(runChecks.status).toHaveBeenCalled());
+        if (found) await waitFor(() => expect(logOfSession()?.runId).toBe('icu-i1'));
+        await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+        expect(lists()).toHaveLength(found ? 1 : 0);
+        expect(logOfSession()?.runId).toBe(found ? 'icu-i1' : undefined);
+      },
+    );
+
+    it('explains the notification on Today, once', async () => {
+      withRuns();
+      notAsked();
+      storeFixture('benchmark');
+      render(<App />);
+      const sheet = await screen.findByRole('dialog', { name: TITLE });
+      expect(runChecks.setOffered).toHaveBeenCalled();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Not now' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(runChecks.requestNotifications).not.toHaveBeenCalled();
+      cleanup();
+      notAsked(true);
+      runChecks.status.mockClear();
+      render(<App />);
+      await waitFor(() => expect(runChecks.status).toHaveBeenCalled());
+      await act(async () => undefined);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('explains it on no other page than Today and that of the watch', async () => {
+      withRuns();
+      notAsked();
+      storeFixture('benchmark');
+      window.location.hash = '#/plan?date=2026-12-11';
+      render(<App />);
+      await waitFor(() => expect(runChecks.status).toHaveBeenCalled());
+      await act(async () => undefined);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(runChecks.setOffered).not.toHaveBeenCalled();
+      window.location.hash = '#/settings/garmin?date=2026-12-11';
+      expect(await screen.findByRole('dialog', { name: TITLE })).toBeTruthy();
+    });
+
+    it('asks the phone from the page, and says when it was refused', async () => {
+      withRuns();
+      notAsked(true);
+      runChecks.requestNotifications.mockResolvedValue({
+        notifications: 'off',
+        offered: true,
+        found: false,
+      });
+      storeFixture('benchmark');
+      window.location.hash = '#/settings/garmin?date=2026-12-11';
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /^Get a notification/ }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+      expect(await screen.findByRole('button', { name: /^Notifications are off/ })).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('stops before the access is read to remove it on a disconnect', async () => {
+      withRuns();
+      storeFixture('benchmark');
+      window.location.hash = '#/settings/garmin?date=2026-12-11';
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+      await waitFor(() => expect(sentDays().at(-1)).not.toEqual([]));
+      const order: string[] = [];
+      runChecks.setDays.mockImplementation(async ({ days }: { days: unknown[] }) => {
+        order.push(`${days.length} days`);
+      });
+      serverConnect.getKey.mockImplementation(async () => {
+        order.push('access');
+        return {};
+      });
+      const sheet = within(screen.getByRole('dialog'));
+      fireEvent.click(sheet.getByRole('button', { name: 'Disconnect' }));
+      await waitFor(() => expect(order).toContain('access'));
+      expect(order[0]).toBe('0 days');
+    });
+
+    it('asks intervals.icu for nothing during a pause of the background check', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const site = withRuns();
+      runChecks.pausedUntil.mockResolvedValue({ until: Date.now() + 60_000 });
+      storeFixture('benchmark');
+      render(<App />);
+      await waitFor(() => expect(runChecks.pausedUntil).toHaveBeenCalled());
+      await act(async () => undefined);
+      expect(site.asked).toEqual([]);
+    });
+
+    it.each(['ios', 'web'])('has none of it on %s', async (platform) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      withRuns();
+      native.platform = platform;
+      native.on = platform !== 'web';
+      watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'notDetermined' });
+      runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+      runImport.finished.mockResolvedValue(undefined);
+      runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+      storeFixture('benchmark');
+      render(<App />);
+      await dateLabel('Friday 11 December');
+      await comeBack();
+      for (const call of Object.values(runChecks)) expect(call).not.toHaveBeenCalled();
+    });
   });
 
   it('moves on to the next plan when intervals.icu cannot be read', async () => {

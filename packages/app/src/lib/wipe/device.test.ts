@@ -5,6 +5,7 @@ const plugins = vi.hoisted(() => ({
   replaceAll: vi.fn(),
 }));
 const runImport = vi.hoisted(() => ({ reset: vi.fn() }));
+const runChecks = vi.hoisted(() => ({ reset: vi.fn() }));
 const settings = vi.hoisted(() => ({ setTheme: vi.fn() }));
 const keys = vi.hoisted(() => ({ getKey: vi.fn() }));
 const writeFile = vi.hoisted(() => vi.fn());
@@ -16,6 +17,7 @@ vi.mock('@capacitor/core', () => ({
 }));
 vi.mock('@plansays/capacitor-watch', () => ({
   RunImport: runImport,
+  RunChecks: runChecks,
   AppSettings: settings,
   WatchScheduler: plugins,
   CalendarSync: calendar,
@@ -142,8 +144,9 @@ describe('on Android', () => {
     vi.resetAllMocks();
   });
 
-  it('resets only the theme', async () => {
+  it('resets the background check and the theme', async () => {
     await capacitorWipeDevice().resetNative();
+    expect(runChecks.reset).toHaveBeenCalledOnce();
     expect(settings.setTheme).toHaveBeenCalledExactlyOnceWith({ theme: 'system' });
     expect(runImport.reset).not.toHaveBeenCalled();
   });
@@ -170,8 +173,9 @@ describe('on Android', () => {
   });
 });
 
-it('also resets the run import on the iPhone', async () => {
+it('also resets the run import on the iPhone, which has no background check', async () => {
   await capacitorWipeDevice().resetNative();
+  expect(runChecks.reset).not.toHaveBeenCalled();
   expect(runImport.reset).toHaveBeenCalledOnce();
   expect(settings.setTheme).toHaveBeenCalledExactlyOnceWith({ theme: 'system' });
 });

@@ -4,6 +4,12 @@
     <!-- For a server on the home network, from Android 17 on -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
+    <!-- For the checks for a finished run while the app is closed: the notification, the job that stays
+         over a restart, and its need of a network, which Android 14 and newer ask for -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- To see which browser the runner uses and whether it has a sign-in tab -->
     <queries>
         <intent>
@@ -15,4 +21,11 @@
             <data android:scheme="https" />
         </intent>
     </queries>
+
+    <application>
+        <service
+            android:name=".RunCheckJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
 </manifest>

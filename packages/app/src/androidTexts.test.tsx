@@ -27,11 +27,19 @@ import { loadTrainingDocument } from './lib/trainingStore';
 import { NewerData, OldData } from './screens/OldData';
 import { fixturePlans } from './test/plans';
 
+const notice = vi.hoisted(() => ({ status: { notifications: 'on', offered: true, found: false } }));
 // Any call of an iPhone part throws
 vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: {},
   RunImport: {},
   CalendarSync: {},
+  RunChecks: {
+    status: async () => notice.status,
+    setOffered: async () => undefined,
+    setDays: async () => undefined,
+    pausedUntil: async () => ({ until: 0 }),
+    addListener: async () => ({ remove: async () => undefined }),
+  },
   AppSettings: {
     region: async () => ({ region: 'IE' }),
     setLanguage: async () => undefined,
@@ -117,6 +125,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   keys.clear();
   flow.answer = undefined;
+  notice.status = { notifications: 'on', offered: true, found: false };
   delete window.plansaysSkipWelcome;
 });
 
@@ -246,10 +255,19 @@ const waitsForCheck = () => {
   });
 };
 const intervals = () => store('plansays.intervals', { name: 'Anna', settings: true });
-// The newest entry of the list is all that Garmin leaves
-const garminClosed = () => {
+const runsAllowed = () => {
   store('plansays.intervals', { name: 'Anna', settings: true, runsSince: TODAY });
   keys.set('intervals', JSON.stringify({ kind: 'token', value: 'a-token' }));
+};
+const withNotice =
+  (notifications: 'ask' | 'off', offered = true) =>
+  () => {
+    runsAllowed();
+    notice.status = { notifications, offered, found: false };
+  };
+// The newest entry of the list is all that Garmin leaves
+const garminClosed = () => {
+  runsAllowed();
   const left = { id: 'i1', start_date_local: `${TODAY}T07:00:00`, source: 'GARMIN_CONNECT' };
   vi.stubGlobal('fetch', async (url: string) =>
     url.includes('/activities') ? Response.json([left]) : Promise.reject(new TypeError('offline')),
@@ -301,6 +319,15 @@ const PAGES: Record<Route['name'], Record<string, Stop>> = {
     [at('/settings/garmin?closed')]: {
       seed: garminClosed,
       shows: 'Mark your runs as done by hand',
+    },
+    [at('/settings/garmin?notice')]: { seed: runsAllowed, shows: 'Notification after a run' },
+    [at('/settings/garmin?ask')]: {
+      seed: withNotice('ask'),
+      shows: 'Get a notification after a run',
+    },
+    [at('/settings/garmin?refused')]: {
+      seed: withNotice('off'),
+      shows: 'Notifications are off',
     },
   },
   settingsServer: {
@@ -395,6 +422,9 @@ const SHEETS: Record<string, Record<string, Stop>> = {
       press: ['Disconnect'],
       shows: 'Disconnect intervals.icu?',
     },
+  },
+  RunNoticeSheet: {
+    [at('/today')]: { seed: withNotice('ask', false), shows: 'Know when your run is in' },
   },
   ConnectSheet: {
     [at('/settings/server')]: { press: [/^Connect a server/], shows: 'Server address' },

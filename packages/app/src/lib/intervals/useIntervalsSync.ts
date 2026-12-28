@@ -58,20 +58,22 @@ export function isGarminStopped(state: GarminState): boolean {
 
 // Keeps the planned runs at intervals.icu in step with the plan while connected. indoor: the sessions to
 // run on a treadmill; waiting: those done on one that wait for their speeds.
-// pause: shared by all that asks intervals.icu for something
+// pause: shared by all that asks intervals.icu for something. onDisconnect: runs before the access is
+// read or removed
 export function useIntervalsSync(
   doc: Pick<TrainingDocument, 'chain'> | UnreadTraining,
   indoor: readonly string[],
   waiting: readonly string[],
   unit: DistanceUnit,
   pause: Pause,
+  onDisconnect?: () => void,
 ): GarminSync {
   const available = phone().watchServices;
   const text = useText();
   // unread: nothing is sent then
   const chain = typeof doc === 'string' ? ('unread' as const) : doc.chain;
-  const latest = useRef({ chain, indoor, waiting, unit, text });
-  latest.current = { chain, indoor, waiting, unit, text };
+  const latest = useRef({ chain, indoor, waiting, unit, text, onDisconnect });
+  latest.current = { chain, indoor, waiting, unit, text, onDisconnect };
   const [access] = useState(() => accessStore());
   const [sync] = useState(() =>
     createIntervalsSync({
@@ -194,6 +196,7 @@ export function useIntervalsSync(
             setRemoval(connected === 'runsLeft' ? 'left' : undefined);
             setState({ kind: 'updating' });
           } else {
+            latest.current.onDisconnect?.();
             setConnection(undefined);
             setState({ kind: 'off' });
             setProblem('notSaved');
@@ -247,6 +250,7 @@ export function useIntervalsSync(
       clearTimeout(look.current);
       wroteAt.current = undefined;
       fineAt.current = undefined;
+      latest.current.onDisconnect?.();
       sync.disconnect();
       setConnection(undefined);
       setProblem(undefined);

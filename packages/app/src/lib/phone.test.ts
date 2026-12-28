@@ -12,6 +12,7 @@ const NOTHING: Phone = {
   health: false,
   calendar: false,
   watchServices: false,
+  runChecks: false,
   swipeBack: false,
   welcome: false,
 };
@@ -24,17 +25,19 @@ it('can do everything on the iPhone', () => {
     health: true,
     calendar: true,
     watchServices: true,
+    runChecks: false,
     swipeBack: true,
     welcome: true,
   });
 });
 
-it('has the native functions, intervals.icu and the welcome on Android, and nothing of the iPhone', () => {
+it('has the native functions, intervals.icu, its background check and the welcome on Android, and nothing of the iPhone', () => {
   platform.name = 'android';
   expect(phone()).toEqual({
     ...NOTHING,
     native: true,
     watchServices: true,
+    runChecks: true,
     welcome: true,
   });
 });

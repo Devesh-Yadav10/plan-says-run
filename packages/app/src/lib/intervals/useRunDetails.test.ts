@@ -163,7 +163,7 @@ describe('useRunDetails', () => {
       await waitFor(() => expect(page.state()).toBe(said));
       expect(t.dispatchRuns).not.toHaveBeenCalled();
       expect(t.run()?.hasTrack).toBe(false);
-      expect(t.pause.isOn()).toBe(reason === 'busy');
+      await expect(t.pause.isOn()).resolves.toBe(reason === 'busy');
       page.leave();
       if (reason === 'busy') return;
       const again = t.open();
@@ -189,7 +189,7 @@ describe('useRunDetails', () => {
       expect(requests()).toBe(1);
       expect(t.dispatchRuns).not.toHaveBeenCalled();
       expect(noDetailsOf(readStorage)).toEqual(new Set());
-      expect(t.pause.isOn()).toBe(reason === 'busy');
+      await expect(t.pause.isOn()).resolves.toBe(reason === 'busy');
       page.leave();
       if (reason === 'busy') return;
       const again = t.open();

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { FocusEvent } from 'react';
 import type { IsoDate } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
@@ -13,6 +14,7 @@ import { localToday } from '../lib/dates';
 import { garminRemovalText } from '../lib/intervals/removalText';
 import type { PastState, PastSync } from '../lib/intervals/usePastRuns';
 import type { RunsState, RunsSync } from '../lib/intervals/useIntervalsRuns';
+import type { RunChecksState } from '../lib/intervals/useRunChecks';
 import type { GarminState, GarminSync } from '../lib/intervals/useIntervalsSync';
 import { focusOn } from '../lib/pageFocus';
 import { device } from '../lib/phone';
@@ -156,32 +158,36 @@ function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): v
   );
 }
 
+// For the element around a row, whose control can be gone with a change of kind
+function useKeptFocus(kind: string | undefined) {
+  const ref = useRef<HTMLDivElement>(null);
+  const hasFocus = useRef(false);
+  useLayoutEffect(() => {
+    // A row that is gone hears no blur
+    if (!ref.current) hasFocus.current = false;
+    if (!hasFocus.current || !ref.current) return;
+    const control = ref.current.querySelector('button');
+    if (control === null) ref.current.tabIndex = -1;
+    const next = control ?? ref.current;
+    if (next !== document.activeElement) focusOn(next);
+  }, [kind]);
+  return {
+    ref,
+    onFocus: () => void (hasFocus.current = true),
+    // Still inside when the whole window loses it
+    onBlur: (e: FocusEvent<HTMLDivElement>) =>
+      void (hasFocus.current = e.currentTarget.contains(document.activeElement)),
+  };
+}
+
 function PastRuns({ past }: { past: PastSync }) {
   const { garmin: words } = useText();
   const { state, start, stop } = past;
-  const container = useRef<HTMLDivElement>(null);
-  const hasFocus = useRef(false);
-  // The control that had it can be gone with the change
-  useLayoutEffect(() => {
-    // A row that is gone hears no blur
-    if (state.kind === 'off') hasFocus.current = false;
-    if (!hasFocus.current || !container.current) return;
-    const control = container.current.querySelector('button');
-    if (control === null) container.current.tabIndex = -1;
-    const next = control ?? container.current;
-    if (next !== document.activeElement) focusOn(next);
-  }, [state.kind]);
+  const keepsFocus = useKeptFocus(state.kind);
   if (state.kind === 'off') return null;
   const row = { ...pastStatusOf(state, words), ownWords: true };
   return (
-    <div
-      ref={container}
-      className="rows"
-      role="status"
-      onFocus={() => (hasFocus.current = true)}
-      // Still inside when the whole window loses it
-      onBlur={(e) => (hasFocus.current = e.currentTarget.contains(document.activeElement))}
-    >
+    <div {...keepsFocus} className="rows" role="status">
       {state.kind === 'reading' || state.kind === 'ended' ? (
         <Row
           {...row}
@@ -200,16 +206,39 @@ function PastRuns({ past }: { past: PastSync }) {
   );
 }
 
+// Whether a notification says that a run is in
+function NoticeRow({ checks }: { checks: RunChecksState }) {
+  const { row } = useText().garmin.runs.notice;
+  const { notifications, explain, openSettings } = checks;
+  const keepsFocus = useKeptFocus(notifications);
+  if (notifications === undefined) return null;
+  return (
+    <div {...keepsFocus} className="rows">
+      {notifications === 'on' ? (
+        <Row {...row.on} ownWords />
+      ) : (
+        <Row
+          {...row[notifications]}
+          ownWords
+          onClick={notifications === 'ask' ? explain : openSettings}
+        />
+      )}
+    </div>
+  );
+}
+
 // problem: of the sign-in that the offer started
 function FinishedRuns({
   garmin,
   state,
   past,
+  checks,
   problem,
 }: {
   garmin: GarminSync;
   state: RunsState;
   past: PastSync;
+  checks: RunChecksState;
   problem: string | undefined;
 }) {
   const { garmin: words } = useText();
@@ -234,6 +263,7 @@ function FinishedRuns({
   return (
     <Group label={runs.label} note={isOver ? undefined : runs.note}>
       <Row title={title} ownWords sub={sub} end={<StatusDot tone={tone} />} />
+      <NoticeRow checks={checks} />
       {state.kind !== 'ended' && <PastRuns past={past} />}
     </Group>
   );
@@ -243,11 +273,13 @@ function Connected({
   garmin,
   runs,
   past,
+  checks,
   name,
 }: {
   garmin: GarminSync;
   runs: RunsState;
   past: PastSync;
+  checks: RunChecksState;
   name: string;
 }) {
   const { garmin: words } = useText();
@@ -301,6 +333,7 @@ function Connected({
         garmin={garmin}
         state={runs}
         past={past}
+        checks={checks}
         problem={isOfOffer ? problem : undefined}
       />
       {leaving && <DisconnectSheet garmin={garmin} onClose={() => setLeaving(false)} />}
@@ -313,11 +346,13 @@ export function SettingsGarmin({
   garmin,
   runs,
   past,
+  checks,
 }: {
   date: IsoDate;
   garmin: GarminSync;
   runs: RunsSync;
   past: PastSync;
+  checks: RunChecksState;
 }) {
   const { shared } = useText();
   const { check } = garmin;
@@ -349,7 +384,13 @@ export function SettingsGarmin({
       {garmin.name === undefined ? (
         <GarminConnectSteps garmin={garmin} />
       ) : (
-        <Connected garmin={garmin} runs={runs.state} past={past} name={garmin.name} />
+        <Connected
+          garmin={garmin}
+          runs={runs.state}
+          past={past}
+          checks={checks}
+          name={garmin.name}
+        />
       )}
     </div>
   );

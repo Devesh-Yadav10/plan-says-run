@@ -8,6 +8,7 @@ export type Phone = {
   health: boolean; // RunImport
   calendar: boolean; // CalendarSync
   watchServices: boolean; // intervals.icu
+  runChecks: boolean; // RunChecks
   swipeBack: boolean; // the iOS edge swipe
   welcome: boolean;
 };
@@ -15,13 +16,15 @@ export type Phone = {
 export function phone(): Phone {
   const platform = Capacitor.getPlatform();
   const iPhone = platform === 'ios';
-  const native = iPhone || platform === 'android';
+  const android = platform === 'android';
+  const native = iPhone || android;
   return {
     native,
     appleWatch: iPhone,
     health: iPhone,
     calendar: iPhone,
     watchServices: native,
+    runChecks: android,
     swipeBack: iPhone,
     welcome: native,
   };

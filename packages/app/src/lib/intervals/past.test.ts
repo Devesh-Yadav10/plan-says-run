@@ -464,7 +464,7 @@ describe('when something fails', () => {
     t.reader.start(OF);
     t.fail('busy', 30 * MINUTE);
     expect(await t.page()).toBe('offline');
-    expect(t.pause.isOn()).toBe(true);
+    await expect(t.pause.isOn()).resolves.toBe(true);
     t.state.error = undefined;
     expect(await t.page()).toBe('offline');
     expect(t.calls).toHaveLength(1);
@@ -564,7 +564,7 @@ describe('a page that is not wanted any more', () => {
     t.fail('busy');
     t.on(() => t.reader.stop());
     expect(await t.page()).toBeUndefined();
-    expect(t.pause.isOn()).toBe(true);
+    await expect(t.pause.isOn()).resolves.toBe(true);
   });
 
   it('says nothing when the save fails after a stop', async () => {

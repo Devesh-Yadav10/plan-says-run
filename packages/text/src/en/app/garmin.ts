@@ -4,6 +4,8 @@ import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 
 const AGAIN = 'Plan Says Run will try again the next time you open it.';
+const LOOKS_WHILE_CLOSED =
+  "On days with a hard run, Plan Says Run also looks while it's closed, at most twice a day.";
 
 const PROBLEMS: Record<GarminConnectProblem, string> = {
   noCalendar:
@@ -145,6 +147,33 @@ export const garminText = (f: Format, plural: Plural) => ({
           ? 'Turn on saving to Apple Health in the Garmin Connect app, and Plan Says Run gets them from there.'
           : 'Mark your runs as done by hand for now.',
     }),
+    // On Android: looking for a run while the app is closed, and the notification that it is in.
+    // explain: before the phone asks
+    notice: {
+      explain: {
+        title: 'Know when your run is in',
+        body: [
+          "On days with a hard run, Plan Says Run can look for it at intervals.icu while the app is closed, at most twice a day. When it's there, you get a notification and can add how it felt.",
+          'Your phone asks for your permission next. Without it, Plan Says Run only looks when you open it.',
+        ],
+      },
+      // The notification
+      arrived: 'Your run is here',
+      row: {
+        on: {
+          title: 'Notification after a run',
+          sub: LOOKS_WHILE_CLOSED,
+        },
+        ask: {
+          title: 'Get a notification after a run',
+          sub: LOOKS_WHILE_CLOSED,
+        },
+        off: {
+          title: 'Notifications are off',
+          sub: "Plan Says Run looks for new runs only when you open it. Tap to allow notifications in Android's settings.",
+        },
+      },
+    },
     // The runs from before that day, without their details until one is opened
     past: {
       offer: (before: IsoDate) => ({

@@ -2,7 +2,7 @@ import { isInstant } from '@plansays/engine';
 import type { IsoDate } from '@plansays/engine';
 import { isRecord } from '@plansays/training';
 import type { FoundRun } from '@plansays/training';
-import { addDays, isValidIsoDate } from '../dates';
+import { addDays, isValidIsoDate, localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { errorName } from '../wipe/launch';
 import type { AccessStore } from './access';
@@ -23,6 +23,8 @@ const MOST_TRIES = 3;
 // A shorter outage counts as one try, however often the runner looks
 const BETWEEN_TRIES_MS = 60 * 60_000;
 
+const windowBefore = (day: IsoDate): IsoDate => addDays(day, -WINDOW_DAYS);
+
 // at: when the list was read. closed: Garmin no longer shares runs this way. unread: the runs whose
 // details couldn't be read and that are tried again. ended: the access no longer works. notAllowed: it
 // works, but not for finished runs
@@ -40,9 +42,11 @@ export type Problem = Exclude<RunsResult['kind'], 'on'>;
 type Tries = { readonly count: number; readonly at?: string };
 
 // By activity id. handled: the runs that need nothing more, for good, so that a deleted one stays away.
-// tries: of the runs that could not be read
+// tries: of the runs that could not be read. from: the day the next list begins, unless the last
+// WINDOW_DAYS or the day the runner allowed it say otherwise
 type Noted = {
   readonly checkedAt?: string;
+  readonly from?: IsoDate;
   readonly closed: boolean;
   readonly handled: ReadonlySet<string>;
   readonly tries: ReadonlyMap<string, Tries>;
@@ -76,6 +80,8 @@ export const dayOf = (v: unknown): IsoDate | undefined =>
 const instantOf = (v: unknown): string | undefined =>
   typeof v === 'string' && isInstant(v) ? v : undefined;
 
+const earlier = (a: IsoDate, b: IsoDate): IsoDate => (a < b ? a : b);
+
 export const idsOf = (v: unknown): ReadonlySet<string> =>
   new Set(Array.isArray(v) ? v.filter((id) => typeof id === 'string') : []);
 
@@ -107,8 +113,11 @@ function readNoted(storage: Pick<Storage, 'getItem'>): Noted {
   const saved = readSaved(storage, RUNS_KEY, 'state of the runs');
   const { closed, handled, tries, ...rest } = saved;
   const checkedAt = instantOf(rest['checkedAt']);
+  // Older notes have only the time of the check
+  const from = dayOf(rest['from']) ?? (checkedAt && windowBefore(localToday(new Date(checkedAt))));
   return {
     ...(checkedAt !== undefined && { checkedAt }),
+    ...(from !== undefined && { from }),
     closed: closed === true,
     // Older notes have the day of each run
     handled: idsOf(isRecord(handled) ? Object.keys(handled) : handled),
@@ -172,7 +181,7 @@ export function askingWith(pause: Pause) {
     },
     // Sending workouts can start the pause meanwhile
     async ask<T>(request: () => Promise<T>): Promise<T> {
-      if (pause.isOn()) throw new IntervalsError('offline');
+      if (await pause.isOn()) throw new IntervalsError('offline');
       return request();
     },
   };
@@ -187,14 +196,18 @@ export function createRunsCheck(deps: Deps) {
   };
 
   // Laps and curves apart, so that one is kept when the other fails. Throws what stops the check;
-  // undefined: not current any more
+  // undefined: not current any more. A run from before windowStart costs no requests, as a long break
+  // can leave many: its details come when it is opened
   async function detailsOf(
     api: ReturnType<Deps['client']>,
     run: ListedRun,
+    windowStart: IsoDate,
     isCurrent: () => boolean,
   ): Promise<{ laps: readonly Lap[]; curves: Curves | undefined; failed: boolean } | undefined> {
     // Typed in by hand, it has neither
-    if (run.source === 'MANUAL') return { laps: [], curves: undefined, failed: false };
+    if (run.source === 'MANUAL' || run.date < windowStart) {
+      return { laps: [], curves: undefined, failed: false };
+    }
     let failed = false;
     const part = async <T>(request: () => Promise<T>): Promise<T | undefined> => {
       try {
@@ -217,8 +230,10 @@ export function createRunsCheck(deps: Deps) {
     isCurrent: () => boolean,
   ): Promise<RunsResult | undefined> {
     const day = today();
-    const windowStart = addDays(day, -WINDOW_DAYS);
-    const from = since > windowStart ? since : windowStart;
+    const windowStart = windowBefore(day);
+    // Without a check that worked, all days since it was allowed are still to be listed
+    const reach = earlier(readNoted(storage).from ?? since, windowStart);
+    const from = since > reach ? since : reach;
     const key = await access.read();
     if (key === undefined) return { kind: 'ended' };
     if (!isCurrent()) return undefined;
@@ -252,7 +267,7 @@ export function createRunsCheck(deps: Deps) {
       if (!isCurrent()) return undefined;
       let details: Awaited<ReturnType<typeof detailsOf>>;
       try {
-        details = await detailsOf(api, run, isCurrent);
+        details = await detailsOf(api, run, windowStart, isCurrent);
       } catch (e) {
         problem = problemOf(e);
         break;
@@ -301,8 +316,9 @@ export function createRunsCheck(deps: Deps) {
     // The list has the newest first
     const newest = found.findIndex((a) => a.source === 'GARMIN_CONNECT');
     const closed = entries[newest]?.kind === 'garminStub';
+    const missing = listed.filter((run) => !handled.has(run.id)).map((run) => run.date);
     // Also when a run failed, so that it can't make the app ask over and over
-    note({ checkedAt, closed, handled, tries });
+    note({ checkedAt, from: missing.reduce(earlier, windowStart), closed, handled, tries });
     if (!saved) return { kind: 'failed' };
     if (problem !== undefined) return { kind: problem };
     return { kind: 'on', at: checkedAt, closed, unread: tries.size };

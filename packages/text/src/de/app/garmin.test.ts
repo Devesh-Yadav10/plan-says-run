@@ -65,3 +65,30 @@ it('says how adding the past runs goes', () => {
   ]);
   expect(past.stopped).toBe('Frühere Läufe weiter hinzufügen');
 });
+
+it('says that it can tell when a run is in, and how that stands', () => {
+  expect(garmin.runs.notice).toEqual({
+    explain: {
+      title: 'Erfahre, wann dein Lauf da ist',
+      body: [
+        'An Tagen mit einem harten Lauf kann Plan Says Run bei intervals.icu danach suchen, während die App geschlossen ist, höchstens zweimal am Tag. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
+        'Als Nächstes fragt dich dein Telefon um Erlaubnis. Ohne sie sucht Plan Says Run nur, wenn du die App öffnest.',
+      ],
+    },
+    arrived: 'Dein Lauf ist da',
+    row: {
+      on: {
+        title: 'Benachrichtigung nach einem Lauf',
+        sub: 'An Tagen mit einem harten Lauf sucht Plan Says Run auch, während die App geschlossen ist, höchstens zweimal am Tag.',
+      },
+      ask: {
+        title: 'Nach einem Lauf benachrichtigt werden',
+        sub: 'An Tagen mit einem harten Lauf sucht Plan Says Run auch, während die App geschlossen ist, höchstens zweimal am Tag.',
+      },
+      off: {
+        title: 'Benachrichtigungen sind aus',
+        sub: 'Plan Says Run sucht nur nach neuen Läufen, wenn du die App öffnest. Tippe hier, um Benachrichtigungen in den Android-Einstellungen zu erlauben.',
+      },
+    },
+  });
+});

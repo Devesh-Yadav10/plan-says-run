@@ -95,8 +95,10 @@ finished runs, which haven't been tried with a real account yet.
 - **Finished runs come back.** If you allow it when you sign in, runs that reach intervals.icu come in when
   you open the app, with their laps and heart rate. A run on the day of a planned one marks it as done
   when it covers at least half of it, and the laps fill in your rep paces when they fit the session. Runs
-  since the day you allowed it come in by themselves. Runs from Strava don't come in. If you connected
-  before, choose "Get your finished runs" on the same page.
+  since the day you allowed it come in by themselves, also when you haven't opened the app for a while.
+  Runs from Strava don't come in. If you connected before, choose "Get your finished runs" on the same page.
+- **A notification when your run is in (Android).** With notifications on, the app looks for your run while
+  it's closed, on days with a hard run and at most twice a day. When it's there, it asks how the run felt.
 - **Add your past runs.** One tap on that page also brings in the runs from before that day. You can stop
   and go on later. They count in your totals and don't change your plan. Their laps and heart rate curve
   come when you open a run on your phone, and until then a run only counts for a record with its whole

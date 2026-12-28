@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WipeDevice } from './launch';
 
-const native = vi.hoisted(() => ({ on: false }));
+const native = vi.hoisted(() => ({ on: false, platform: 'ios' }));
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => native.on },
+  Capacitor: {
+    isNativePlatform: () => native.on,
+    getPlatform: () => (native.on ? native.platform : 'web'),
+  },
   registerPlugin: () => ({}),
 }));
+const runChecks = vi.hoisted(() => ({ reset: vi.fn() }));
+vi.mock('@plansays/capacitor-watch', () => ({ RunChecks: runChecks }));
 
 // No files to read; the device is faked below
 const fs = vi.hoisted(() => ({
@@ -58,6 +63,8 @@ const denied = () => new DOMException('denied', 'SecurityError');
 
 beforeEach(() => {
   native.on = false;
+  native.platform = 'ios';
+  runChecks.reset.mockReset().mockResolvedValue(undefined);
   device.marked.mockReset().mockResolvedValue(false);
   device.mark.mockReset().mockResolvedValue(undefined);
   device.unmark.mockReset().mockResolvedValue(undefined);
@@ -82,6 +89,7 @@ describe('runWipe in a browser', () => {
     expect(localStorage.getItem('plansays.sync')).toBeNull();
     expect(localStorage.getItem('other')).toBe('x');
     expect(keychain.deleteKey).not.toHaveBeenCalled();
+    expect(runChecks.reset).not.toHaveBeenCalled();
   });
 });
 
@@ -207,6 +215,53 @@ describe('runWipe on iOS', () => {
     expect(await runWipe()).toBe('deleted');
     expect(await runWipe()).toBe('failed');
     expect(device.mark).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('runWipe on Android', () => {
+  beforeEach(() => {
+    native.on = true;
+    native.platform = 'android';
+  });
+
+  it('stops the background check once the delete is marked, with the storage on hold', async () => {
+    const { runWipe, storageHeld } = await launch();
+    runChecks.reset.mockImplementation(async () => {
+      expect(storageHeld()).toBe(true);
+      expect(device.mark).toHaveBeenCalledOnce();
+    });
+    expect(await runWipe()).toBe('deleted');
+    expect(runChecks.reset).toHaveBeenCalledOnce();
+    expect(device.mark).toHaveBeenCalledOnce();
+    expect(logged()).toEqual([]);
+  });
+
+  it('still deletes when the check cannot be stopped, and logs only the error name', async () => {
+    const { runWipe } = await launch();
+    runChecks.reset.mockRejectedValue(new TypeError('private details'));
+    expect(await runWipe()).toBe('deleted');
+    expect(device.mark).toHaveBeenCalledOnce();
+    expect(logged()).toEqual([['Could not delete the data (background check): TypeError']]);
+  });
+
+  it('goes on with the check when the delete failed', async () => {
+    const { runWipe } = await launch();
+    device.mark.mockRejectedValue(new TypeError('private details'));
+    expect(await runWipe()).toBe('failed');
+    expect(runChecks.reset).not.toHaveBeenCalled();
+  });
+
+  it('leaves the check alone when the delete is not what the runner was asked about', async () => {
+    const { runWipe } = await launch();
+    expect(await runWipe(() => false)).toBe('changed');
+    expect(runChecks.reset).not.toHaveBeenCalled();
+  });
+
+  it('has no check to stop on the iPhone', async () => {
+    native.platform = 'ios';
+    const { runWipe } = await launch();
+    expect(await runWipe()).toBe('deleted');
+    expect(runChecks.reset).not.toHaveBeenCalled();
   });
 });
 

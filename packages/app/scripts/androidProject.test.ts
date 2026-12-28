@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { OFFERED, textFor } from '@plansays/text';
 import config from '../capacitor.config';
-import { DATA_FOLDER } from '../src/lib/fileStorage';
+import { DATA_FOLDER, fileName } from '../src/lib/fileStorage';
+import { RUNS_KEY } from '../src/lib/intervals/runs';
 import { TRACKS_FOLDER } from '../src/lib/trackStore';
 
 // Vitest runs in packages/app
@@ -16,6 +17,14 @@ const activity = manifest.querySelector('activity');
 const permissions = [...manifest.querySelectorAll('uses-permission')].map((el) =>
   el.getAttribute('android:name'),
 );
+const PLUGIN = '../capacitor-watch/android/src/main';
+const manifestOf = (path: string) =>
+  new DOMParser().parseFromString(readFileSync(path, 'utf8'), 'text/xml');
+const askedIn = (el: Document) =>
+  [...el.querySelectorAll('uses-permission, uses-permission-sdk-23')].map((p) => [
+    p.tagName,
+    p.getAttribute('android:name'),
+  ]);
 
 it('is the app that the servers and intervals.icu know', () => {
   expect(config.appId).toBe('run.plansays.app');
@@ -59,15 +68,47 @@ it('asks in its own manifest only for the internet and vibration', () => {
   );
 });
 
-it("asks in the plugin's manifest only for the home network, where a server can be", () => {
-  const plugin = new DOMParser().parseFromString(
-    readFileSync('../capacitor-watch/android/src/main/AndroidManifest.xml', 'utf8'),
-    'text/xml',
-  );
-  const asked = [...plugin.querySelectorAll('uses-permission, uses-permission-sdk-23')];
-  expect(asked.map((el) => [el.tagName, el.getAttribute('android:name')])).toEqual([
+it("asks in the plugin's manifest only for the home network and the checks for a run", () => {
+  expect(askedIn(manifestOf(`${PLUGIN}/AndroidManifest.xml`))).toEqual([
+    // Where a server can be
     ['uses-permission', 'android.permission.ACCESS_LOCAL_NETWORK'],
+    // The notification, the job that stays over a restart, and its need of a network
+    ['uses-permission', 'android.permission.POST_NOTIFICATIONS'],
+    ['uses-permission', 'android.permission.RECEIVE_BOOT_COMPLETED'],
+    ['uses-permission', 'android.permission.ACCESS_NETWORK_STATE'],
   ]);
+});
+
+it('gets no permission from the packages of Capacitor', () => {
+  const folder = '../../node_modules/@capacitor';
+  const paths = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((path) =>
+    path.endsWith('src/main/AndroidManifest.xml'),
+  );
+  expect(paths.length).toBeGreaterThanOrEqual(2);
+  expect(paths.flatMap((path) => askedIn(manifestOf(`${folder}/${path}`)))).toEqual([]);
+});
+
+it('lets only Android start the check for a run', () => {
+  const services = [...manifestOf(`${PLUGIN}/AndroidManifest.xml`).querySelectorAll('service')];
+  expect(services.map(attributes)).toEqual([
+    {
+      'android:name': '.RunCheckJob',
+      'android:exported': 'false',
+      'android:permission': 'android.permission.BIND_JOB_SERVICE',
+    },
+  ]);
+});
+
+it("reads the app's note of handled runs where the app writes it", () => {
+  const source = readFileSync(`${PLUGIN}/kotlin/run/plansays/watch/RunCheckStore.kt`, 'utf8');
+  expect(source).toContain(`"${DATA_FOLDER}/${fileName(RUNS_KEY)}"`);
+});
+
+it('shows the logo of the app in the notification', () => {
+  const paths = (text: string) => [...text.matchAll(/<path .*/g)].map(([path]) => path);
+  const logo = paths(read('app/src/main/res/drawable/ic_launcher_monochrome.xml'));
+  expect(logo).not.toEqual([]);
+  expect(paths(readFileSync(`${PLUGIN}/res/drawable/ic_run_notice.xml`, 'utf8'))).toEqual(logo);
 });
 
 it('allows no connection without encryption', () => {

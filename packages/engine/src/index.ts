@@ -111,6 +111,7 @@ export { undoPlan } from './undo.js';
 export { isStepLabel, runsAhead, watchSchedule, watchWorkout } from './watch.js';
 export { importRun, logDay } from './runimport.js';
 export {
+  leastToMatch,
   linkableRuns,
   linkableSessions,
   linkRun,
@@ -119,7 +120,7 @@ export {
   relinkWithReps,
   unlinkLog,
 } from './linkrun.js';
-export type { MatchRun } from './linkrun.js';
+export type { LeastRun, MatchRun } from './linkrun.js';
 export {
   averageHr,
   averagePaceS,

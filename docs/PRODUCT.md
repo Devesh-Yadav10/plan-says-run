@@ -134,12 +134,17 @@ Experimental: not proven with a real account yet.
 
 - **Off until allowed.** The runner allows it when signing in at intervals.icu. Refusing it still connects,
   for sending workouts only. Fetching runs and sending workouts never break each other.
-- **Which runs.** Those of the last 14 days, as a watch can sync days late. Runs from before the day it was
-  allowed are past runs, which only come in when the runner asks (below). Runs only: outdoor, trail, treadmill and virtual. Never one from Strava, nor one without
+- **Which runs.** Those since 14 days before the last check that worked, as a watch can sync days late, so
+  no run is missed after a long break. Without such a check, those since the day it was allowed. Runs from
+  before that day are past runs, which only come in when the runner asks (below). Runs only: outdoor, trail, treadmill and virtual. Never one from Strava, nor one without
   a source.
-- **When.** Only while the app is open, not within 15 minutes of a check that reached the list; after one that
-  failed the app asks again at the next opening. The Garmin, COROS and Suunto page and a new
-  connection check at once. All runners share the requests the app may make.
+- **Old runs after a break.** Those older than 14 days come from the list alone, without a request for each;
+  their laps and curves come when they are opened. They mark their sessions as done by the same rules, but
+  without rep paces, as there are no laps.
+- **When.** While the app is open, not within 15 minutes of a check that reached the list; after one that
+  failed the app asks again at the next opening. The Garmin, COROS and Suunto page, a new connection and
+  an opening after the notification of a run (below) check at once. All runners share the requests the app
+  may make. On Android the app also looks while it is closed (below).
 - **As runs of other apps.** They follow the same rules as those from Apple Health: a run on the day of a
   planned one marks it as done when it covers at least half of it. Their laps are the steps, so rep paces are
   filled in when the laps fit the session. The run names the service it came from, such as Garmin.
@@ -157,6 +162,22 @@ Experimental: not proven with a real account yet.
   says that it couldn't be read yet. One bad run doesn't block the others.
 - **When Garmin stops sharing.** An entry without details is never stored as a run. The page says so, and
   points to Apple Health on the iPhone and to marking runs by hand on Android.
+- **While the app is closed (Android).** Only to say that the run is in; it is read and stored when the app
+  is opened, so nothing in the training changes unseen.
+  - Only on a day with an open session for which the app asks the effort, and not again on a day whose run
+    was found, unless the app has taken that run in and another such session is still open. The run counts
+    when it is long enough to mark the session as done.
+  - At most twice a day, once after 13:00 and once after 21:00, whether or not the look worked. Android may
+    run it later, above all for an app that is rarely opened; what slips past midnight is dropped.
+  - The phone knows the days of the next 14 days. When the app stays closed longer, the checks stop.
+  - One notification per run, never while the app is on the screen, and none for a run the app already has.
+    A tap opens that day. Opening the app removes it.
+  - Too many requests pause the app and this check together. An ended access, or Garmin no longer sharing,
+    stops the checks until the app has looked again.
+  - With notifications off nothing is asked for. From Android 13 on the app explains it once before Android
+    asks, on Today or the Garmin, COROS and Suunto page, when there is such a day. Older versions have
+    notifications on and never ask; there the row on that page tells about it.
+  - Disconnect and Delete my data stop it at once.
 - **Past runs, when asked.** "Add your past runs" brings in the runs from before the day it was allowed, newest
   first, without their laps and curves. They never change the plan, mark a session as done or notify. It
   can be stopped and goes on from the same place, also by itself when the app is opened again. A problem

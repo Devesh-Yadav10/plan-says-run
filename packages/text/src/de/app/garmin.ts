@@ -4,6 +4,8 @@ import type { Text } from '../../text.js';
 
 const plural = pluralIn('de');
 const AGAIN = 'Plan Says Run versucht es erneut, wenn du die App das nächste Mal öffnest.';
+const LOOKS_WHILE_CLOSED =
+  'An Tagen mit einem harten Lauf sucht Plan Says Run auch, während die App geschlossen ist, höchstens zweimal am Tag.';
 
 export const garminText = (f: Format): Text['garmin'] => ({
   row: {
@@ -131,6 +133,30 @@ export const garminText = (f: Format): Text['garmin'] => ({
           ? 'Schalte in der App Garmin Connect das Speichern in Apple Health ein. Dann holt Plan Says Run deine Läufe von dort.'
           : 'Trag deine Läufe vorerst selbst als erledigt ein.',
     }),
+    notice: {
+      explain: {
+        title: 'Erfahre, wann dein Lauf da ist',
+        body: [
+          'An Tagen mit einem harten Lauf kann Plan Says Run bei intervals.icu danach suchen, während die App geschlossen ist, höchstens zweimal am Tag. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
+          'Als Nächstes fragt dich dein Telefon um Erlaubnis. Ohne sie sucht Plan Says Run nur, wenn du die App öffnest.',
+        ],
+      },
+      arrived: 'Dein Lauf ist da',
+      row: {
+        on: {
+          title: 'Benachrichtigung nach einem Lauf',
+          sub: LOOKS_WHILE_CLOSED,
+        },
+        ask: {
+          title: 'Nach einem Lauf benachrichtigt werden',
+          sub: LOOKS_WHILE_CLOSED,
+        },
+        off: {
+          title: 'Benachrichtigungen sind aus',
+          sub: 'Plan Says Run sucht nur nach neuen Läufen, wenn du die App öffnest. Tippe hier, um Benachrichtigungen in den Android-Einstellungen zu erlauben.',
+        },
+      },
+    },
     past: {
       offer: (before) => ({
         title: 'Frühere Läufe hinzufügen',

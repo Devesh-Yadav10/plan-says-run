@@ -19,6 +19,7 @@ export {
 export * from './note.js';
 export * from './plan.js';
 export * from './read.js';
+export * from './runChecks.js';
 export * from './runImport.js';
 export * from './shape.js';
 export {

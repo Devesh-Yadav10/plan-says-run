@@ -343,6 +343,7 @@ label.row-title {
 
 .row + .row,
 .row + .rows,
+.rows + .rows,
 .rows > li + li {
   border-top: 1px solid var(--line);
 }

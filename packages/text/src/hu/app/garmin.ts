@@ -2,6 +2,8 @@ import type { Format } from '../../format.js';
 import type { Text } from '../../text.js';
 
 const AGAIN = 'A Plan Says Run a következő megnyitáskor újra megpróbálja.';
+const LOOKS_WHILE_CLOSED =
+  'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresi, amikor be van zárva, naponta legfeljebb kétszer.';
 
 export const garminText = (f: Format): Text['garmin'] => ({
   row: {
@@ -115,6 +117,30 @@ export const garminText = (f: Format): Text['garmin'] => ({
           ? 'Kapcsold be a Garmin Connect appban az Egészség appba való mentést, és a Plan Says Run onnan kapja meg őket.'
           : 'Egyelőre te jelöld teljesítettként a futásaidat.',
     }),
+    notice: {
+      explain: {
+        title: 'Tudd meg, ha megérkezett a futásod',
+        body: [
+          'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti az intervals.icu oldalon, amikor az app be van zárva, naponta legfeljebb kétszer. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
+          'A telefonod ezután engedélyt kér tőled. Enélkül a Plan Says Run csak akkor keresi, amikor megnyitod.',
+        ],
+      },
+      arrived: 'Megérkezett a futásod',
+      row: {
+        on: {
+          title: 'Értesítés futás után',
+          sub: LOOKS_WHILE_CLOSED,
+        },
+        ask: {
+          title: 'Értesítés kérése futás után',
+          sub: LOOKS_WHILE_CLOSED,
+        },
+        off: {
+          title: 'Az értesítések ki vannak kapcsolva',
+          sub: 'A Plan Says Run csak akkor keres új futásokat, amikor megnyitod. Koppints ide, és engedélyezd az értesítéseket az Android beállításaiban.',
+        },
+      },
+    },
     past: {
       offer: (before) => ({
         title: 'Korábbi futásaid hozzáadása',

@@ -1,5 +1,11 @@
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
-import { AppSettings, CalendarSync, RunImport, WatchScheduler } from '@plansays/capacitor-watch';
+import {
+  AppSettings,
+  CalendarSync,
+  RunChecks,
+  RunImport,
+  WatchScheduler,
+} from '@plansays/capacitor-watch';
 import { REMOVE_KEY, calendarErrorLabel } from '../calendar/sync';
 import { EXPORT_FOLDER } from '../export/saveFile';
 import { REMOVE_KEY as REMOVE_RUNS_KEY } from '../intervals/sync';
@@ -96,6 +102,7 @@ export function capacitorWipeDevice(): WipeDevice {
     },
     async resetNative() {
       if (phone().health) await RunImport.reset();
+      if (phone().runChecks) await RunChecks.reset();
       await AppSettings.setTheme({ theme: 'system' });
     },
     async removeFolders() {

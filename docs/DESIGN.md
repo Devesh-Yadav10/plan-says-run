@@ -909,6 +909,10 @@ with a note under it, and once connected a second one, "Finished runs". Back goe
     Apple Health on the iPhone, marking runs by hand on Android.
   - The note says that new runs come in when the app is opened, and that this is experimental. It is left out
     when the access ended or Garmin stopped sharing. Connect again stays in the first group only.
+  - **Notification** (Android), a row under the status, left out when finished runs aren't allowed, their
+    access ended or Garmin stopped sharing. "Notification after a run" says when the app looks while it's
+    closed. Before Android was asked it is "Get a notification after a run", which opens the sheet below.
+    When refused it is "Notifications are off", which opens Android's settings.
   - **Past runs,** a row under the status, left out when finished runs aren't allowed or their access ended. It
     has no dot. A tap on the row starts it, goes on or tries again:
 
@@ -921,6 +925,11 @@ with a note under it, and once connected a second one, "Finished runs". Back goe
     | Failed | Couldn't add all your past runs | The same. When the start itself could not be saved, only "Tap to try again." |
     | Access ended | Access ended | "Connect again to go on adding your past runs."; no tap |
     | Done | 612 past runs added, or No past runs found | "Tap to look again.", after a sentence on Garmin activities that were left out, if any |
+- **"Know when your run is in"** (Android 13 and later), a sheet before Android asks for notifications: what
+  the app looks for, how often, and that without the permission it only looks when opened. "Not now" asks
+  nothing. It comes once by itself, on Today or this page, when a hard run is planned within 14 days.
+- **The notification** says "Your run is here" and "How did it feel?", never a distance or a name. It has a
+  channel of its own, "Finished runs", and opens Today of that day.
 - Today has a row that leads here when runs don't reach the watch, never for a lost connection or for
   finished runs.
 - Opening the page looks at intervals.icu again, for finished runs too. Coming back to the app does so too, but not within an hour

@@ -60,10 +60,11 @@ const OURS = { id: 7, externalId: 'plansays:c1/gone', date: TODAY, name: 'Old', 
 const open = (
   from: TrainingDocument | UnreadTraining = doc,
   pause = createPause(() => Date.now()),
+  onDisconnect?: () => void,
 ) =>
   renderHook(
     (p: { doc: TrainingDocument | UnreadTraining }) =>
-      useIntervalsSync(p.doc, NONE, NONE, 'km', pause),
+      useIntervalsSync(p.doc, NONE, NONE, 'km', pause, onDisconnect),
     { initialProps: { doc: from } },
   );
 const connected = (key: string | undefined = JSON.stringify({ kind: 'token', value: 't' })) => {
@@ -512,6 +513,37 @@ describe('useIntervalsSync', () => {
     expect(keychain.state.key).toBeUndefined();
   });
 
+  it('tells of a disconnect before it reads the access to remove the runs', async () => {
+    connected();
+    const order: string[] = [];
+    const { result } = open(doc, undefined, () => order.push('told'));
+    await waitFor(() => expect(result.current.state.kind).toBe('on'));
+    expect(order).toEqual([]);
+    keychain.getKey.mockImplementationOnce(async () => {
+      order.push('access');
+      return {};
+    });
+    act(() => result.current.disconnect());
+    expect(order[0]).toBe('told');
+    await waitFor(() => expect(order).toEqual(['told', 'access']));
+  });
+
+  it('tells of a new connection that could not be kept, as the old one is gone', async () => {
+    connected();
+    const told = vi.fn();
+    const { result } = open(doc, undefined, told);
+    await waitFor(() => expect(result.current.state.kind).toBe('on'));
+    let hold: ReturnType<typeof holdStorage> | undefined;
+    connect.connectIntervals.mockImplementation(async () => {
+      hold = holdStorage();
+      return { kind: 'connected', connection: { name: 'Eve', settings: true, id: 'i2' } };
+    });
+    await act(() => result.current.connect());
+    hold?.release();
+    expect(result.current).toMatchObject({ problem: 'notSaved', name: undefined });
+    expect(told).toHaveBeenCalledOnce();
+  });
+
   it('goes on with a removal at the next launch, also after a delete of all data', async () => {
     keychain.state.key = JSON.stringify({ kind: 'token', value: 't' });
     localStorage.setItem(REMOVE_KEY, '1');
@@ -560,7 +592,13 @@ describe('useIntervalsSync', () => {
     const handled = ['i1'];
     localStorage.setItem(
       RUNS_KEY,
-      JSON.stringify({ checkedAt: new Date().toISOString(), closed: false, handled, tries: {} }),
+      JSON.stringify({
+        checkedAt: new Date().toISOString(),
+        from: '2026-12-01',
+        closed: false,
+        handled,
+        tries: {},
+      }),
     );
     connect.connectIntervals.mockResolvedValue({
       kind: 'connected',
@@ -570,6 +608,7 @@ describe('useIntervalsSync', () => {
     await act(() => result.current.connect());
     expect(result.current.connection?.id).toBe('i2');
     expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? '')).toEqual({
+      from: '2026-12-01',
       closed: false,
       handled,
       tries: {},

@@ -284,7 +284,7 @@ export function createIntervalsSync({ client, access, storage, wanted, today, pa
   async function runUpdate(): Promise<SyncResult | undefined> {
     const c = connection;
     if (c === undefined) return undefined;
-    if (pause.isOn()) return { kind: 'offline' };
+    if (await pause.isOn()) return { kind: 'offline' };
     let result: SyncResult | undefined;
     try {
       result = await send(c);
@@ -324,7 +324,10 @@ export function createIntervalsSync({ client, access, storage, wanted, today, pa
 
   async function runRemove(): Promise<RemoveResult | undefined> {
     if (connection !== undefined || removal === undefined) return undefined;
-    if (pause.isOn()) return 'offline';
+    const paused = await pause.isOn();
+    // Connected again meanwhile
+    if (connection !== undefined) return undefined;
+    if (paused) return 'offline';
     let result: RemoveResult = 'removed';
     let held: Access | undefined;
     try {

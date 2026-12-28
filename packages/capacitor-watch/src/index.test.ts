@@ -7,6 +7,8 @@ import type {
   NativeHistoryRun,
   RunImportPlugin,
   RunImportStatus,
+  RunCheckStatus,
+  RunChecksPlugin,
   WatchSchedulerPlugin,
 } from './index';
 
@@ -19,12 +21,20 @@ vi.mock('@capacitor/core', () => ({
 }));
 
 it('registers RunImport next to WatchScheduler', async () => {
-  const { WatchScheduler, RunImport, AppSettings, CalendarSync } = await import('./index');
+  const { WatchScheduler, RunImport, AppSettings, CalendarSync, RunChecks } =
+    await import('./index');
   expect(WatchScheduler).toBeDefined();
   expect(RunImport).toBeDefined();
   expect(AppSettings).toBeDefined();
   expect(CalendarSync).toBeDefined();
-  expect(registered).toEqual(['WatchScheduler', 'RunImport', 'AppSettings', 'CalendarSync']);
+  expect(RunChecks).toBeDefined();
+  expect(registered).toEqual([
+    'WatchScheduler',
+    'RunImport',
+    'AppSettings',
+    'CalendarSync',
+    'RunChecks',
+  ]);
 });
 
 it('describes a Workout-app run without a plan id, with its track', () => {
@@ -111,4 +121,18 @@ it('takes calendar events with a day, a planned time or the time of a finished r
     [{ events: readonly NativeCalendarEvent[] }]
   >();
   expect(events).toHaveLength(3);
+});
+
+it('takes the days a run is expected on, and hands over a tapped notice', () => {
+  expectTypeOf<Parameters<RunChecksPlugin['setDays']>[0]['days']>().toEqualTypeOf<
+    readonly { date: string; distanceM?: number; movingS?: number }[]
+  >();
+  expectTypeOf<RunCheckStatus['notifications']>().toEqualTypeOf<'on' | 'ask' | 'off'>();
+  expectTypeOf<RunCheckStatus['found']>().toEqualTypeOf<boolean>();
+  expectTypeOf<RunChecksPlugin['pausedUntil']>().returns.resolves.toEqualTypeOf<{
+    until: number;
+  }>();
+  expectTypeOf<RunChecksPlugin['addListener']>().parameters.toEqualTypeOf<
+    ['noticeTap', (data: { date: string }) => void]
+  >();
 });

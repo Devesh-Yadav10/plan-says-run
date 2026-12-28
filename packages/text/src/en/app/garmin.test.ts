@@ -158,3 +158,30 @@ it('says how adding the past runs goes', () => {
     leftOut: 'Some Garmin activities were left out, as Garmin no longer shares them.',
   });
 });
+
+it('says that it can tell when a run is in, and how that stands', () => {
+  expect(garmin.runs.notice).toEqual({
+    explain: {
+      title: 'Know when your run is in',
+      body: [
+        "On days with a hard run, Plan Says Run can look for it at intervals.icu while the app is closed, at most twice a day. When it's there, you get a notification and can add how it felt.",
+        'Your phone asks for your permission next. Without it, Plan Says Run only looks when you open it.',
+      ],
+    },
+    arrived: 'Your run is here',
+    row: {
+      on: {
+        title: 'Notification after a run',
+        sub: "On days with a hard run, Plan Says Run also looks while it's closed, at most twice a day.",
+      },
+      ask: {
+        title: 'Get a notification after a run',
+        sub: "On days with a hard run, Plan Says Run also looks while it's closed, at most twice a day.",
+      },
+      off: {
+        title: 'Notifications are off',
+        sub: "Plan Says Run looks for new runs only when you open it. Tap to allow notifications in Android's settings.",
+      },
+    },
+  });
+});

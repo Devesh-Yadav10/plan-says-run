@@ -1,6 +1,7 @@
 import type { FoundRun } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { foundActivity, garminStub as stubOf } from '../../test/foundActivity';
+import { addDays } from '../dates';
 import { IntervalsError } from './client';
 import type {
   Access,
@@ -17,6 +18,7 @@ const TODAY = '2026-12-27';
 const NOW = Date.parse('2026-12-27T12:00:00.000Z');
 const SINCE = '2026-12-01';
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 const LAPS: Lap[] = [{ durationS: 300, distanceM: 1000 }];
 const CURVES: Curves = { time: [0, 5], distance: [0, 15] };
 
@@ -28,6 +30,7 @@ function setUp(found: FoundActivity[] = [run(26)], stored?: string) {
   const values = new Map<string, string>(stored === undefined ? [] : [[RUNS_KEY, stored]]);
   const state = {
     now: NOW,
+    today: TODAY,
     found, // newest first, as intervals.icu gives them
     held: { kind: 'token', value: 'secret' } as Access | undefined,
     known: new Set<string>(),
@@ -63,7 +66,7 @@ function setUp(found: FoundActivity[] = [run(26)], stored?: string) {
       access: { read: async () => state.held },
       storage,
       pause,
-      today: () => TODAY,
+      today: () => state.today,
       now: () => state.now,
       knownIds: () => state.known,
       async importFound(runs, isCurrent) {
@@ -80,9 +83,15 @@ function setUp(found: FoundActivity[] = [run(26)], stored?: string) {
     relaunch: create,
     check: (since = SINCE) => runs.check(since, () => state.current),
     state,
+    // On the day so many days after TODAY
+    onDay(days: number) {
+      state.today = addDays(TODAY, days);
+      state.now = NOW + days * DAY;
+    },
     pause,
     storage,
     calls,
+    lists: () => calls.filter((c) => c.startsWith('list')),
     imported,
     ids: () => imported.map((list) => list.map((r) => r.workoutId)),
     saved: () => JSON.parse(values.get(RUNS_KEY) ?? 'null') as Record<string, unknown> | null,
@@ -95,6 +104,8 @@ function setUp(found: FoundActivity[] = [run(26)], stored?: string) {
     onCall: (listener: typeof during) => void (during = listener),
   };
 }
+const note = (over: object): string =>
+  JSON.stringify({ closed: false, handled: [], tries: {}, ...over });
 const on = { kind: 'on', at: '2026-12-27T12:00:00.000Z', closed: false, unread: 0 };
 
 beforeEach(() => {
@@ -105,7 +116,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('a check for new runs', () => {
   it('lists the last 14 days and imports the new runs together, oldest first', async () => {
-    const t = setUp([run(26), run(24)]);
+    const t = setUp([run(26), run(24)], note({ from: '2026-12-13' }));
     expect(await t.check()).toEqual(on);
     expect(t.calls).toEqual([
       'list 2026-12-13 2026-12-28',
@@ -118,6 +129,7 @@ describe('a check for new runs', () => {
     expect(t.imported[0]?.[0]).toMatchObject({ steps: LAPS, track: [{ t: 5, d: 15 }] });
     expect(t.saved()).toEqual({
       checkedAt: on.at,
+      from: '2026-12-13',
       closed: false,
       handled: ['i24', 'i26'],
       tries: {},
@@ -223,6 +235,167 @@ describe('a check for new runs', () => {
   );
 });
 
+describe('after a long break', () => {
+  const LONG_AGO = '2026-06-01';
+  // The run of so many days after TODAY
+  const later = (days: number, over: Partial<FoundActivity> = {}): FoundActivity =>
+    foundActivity(`d${days}`, addDays(TODAY, days), over);
+
+  it('reaches back to 14 days before the last check that worked', async () => {
+    const t = setUp();
+    await t.check(LONG_AGO);
+    t.onDay(35);
+    t.state.found = [later(34), later(1), run(26)];
+    expect(await t.check(LONG_AGO)).toMatchObject({ kind: 'on' });
+    expect(t.lists()[1]).toBe('list 2026-12-13 2027-02-01');
+    expect(t.ids()).toEqual([['icu-i26'], ['icu-d1', 'icu-d34']]);
+    await t.check(LONG_AGO);
+    expect(t.lists()[2]).toBe('list 2027-01-17 2027-02-01');
+  });
+
+  it('reaches back to the day it was allowed when no check has worked yet', async () => {
+    const t = setUp();
+    t.fail('list', 'offline');
+    expect(await t.check('2026-12-25')).toEqual({ kind: 'offline' });
+    t.works();
+    t.onDay(35);
+    t.state.found = [later(34), run(26)];
+    await t.check('2026-12-25');
+    expect(t.lists()[1]).toBe('list 2026-12-25 2027-02-01');
+    expect(t.ids()).toEqual([['icu-i26', 'icu-d34']]);
+  });
+
+  it('never reaches back to before the day it was allowed', async () => {
+    const t = setUp();
+    await t.check('2026-12-20');
+    t.onDay(35);
+    await t.check('2026-12-20');
+    expect(t.lists()[1]).toBe('list 2026-12-20 2027-02-01');
+  });
+
+  it('brings the old runs in without a request of their own', async () => {
+    const t = setUp([]);
+    await t.check(LONG_AGO);
+    t.onDay(40);
+    // 10 of the last 14 days, the oldest on the 14th day before
+    const newer = Array.from({ length: 10 }, (_, i) => later(35 - i));
+    const old = Array.from({ length: 30 }, (_, i) => later(25 - i));
+    t.state.found = [...newer, ...old];
+    t.calls.length = 0;
+    expect(await t.check(LONG_AGO)).toMatchObject({ kind: 'on', unread: 0 });
+    const oldestFirst = [...newer].reverse();
+    expect(t.calls.slice(1)).toEqual(
+      oldestFirst.flatMap(({ id }) => [`laps ${id}`, `curves ${id}`]),
+    );
+    expect(t.ids()).toEqual([[...old.reverse(), ...oldestFirst].map(({ id }) => `icu-${id}`)]);
+    const [imported = []] = t.imported;
+    for (const found of imported.slice(0, 30))
+      expect(found).toMatchObject({ steps: [], track: [] });
+    for (const found of imported.slice(30)) expect(found).toMatchObject({ steps: LAPS });
+  });
+
+  it('brings an old run in that could not be read before', async () => {
+    const t = setUp();
+    t.fail('laps', 'failed');
+    expect(await t.check(LONG_AGO)).toMatchObject({ unread: 1 });
+    t.onDay(35);
+    t.calls.length = 0;
+    expect(await t.check(LONG_AGO)).toMatchObject({ kind: 'on', unread: 0 });
+    expect(t.calls).toHaveLength(1);
+    expect(t.imported).toMatchObject([[{ workoutId: 'icu-i26', steps: [], track: [] }]]);
+    expect(t.saved()).toMatchObject({ handled: ['i26'], tries: {} });
+  });
+
+  it('goes on where the limit stopped it', async () => {
+    const t = setUp([]);
+    await t.check(LONG_AGO);
+    t.onDay(35);
+    t.state.found = [later(34), later(32), later(30), later(28), later(10), later(5)];
+    t.fail('laps d32', 'busy');
+    expect(await t.check(LONG_AGO)).toEqual({ kind: 'offline' });
+    expect(t.ids()).toEqual([['icu-d5', 'icu-d10', 'icu-d28', 'icu-d30']]);
+    t.works();
+    t.onDay(55);
+    await t.check(LONG_AGO);
+    expect(t.lists()[2]).toBe(`list ${addDays(TODAY, 21)} ${addDays(TODAY, 56)}`);
+    expect(t.ids()[1]).toEqual(['icu-d32', 'icu-d34']);
+    expect(t.saved()).toMatchObject({ from: addDays(TODAY, 41) });
+  });
+
+  it('does not move the window with a list that failed', async () => {
+    const t = setUp();
+    await t.check(LONG_AGO);
+    t.onDay(35);
+    t.fail('list', 'offline');
+    await t.check(LONG_AGO);
+    expect(t.saved()).toMatchObject({ from: '2026-12-13' });
+  });
+
+  it('keeps the window open for runs that could not be saved, until they are', async () => {
+    const t = setUp();
+    await t.check(LONG_AGO);
+    t.onDay(35);
+    t.state.found = [later(34), later(3)];
+    t.state.importFails = true;
+    expect(await t.check(LONG_AGO)).toEqual({ kind: 'failed' });
+    expect(t.saved()).toMatchObject({ from: addDays(TODAY, 3) });
+    t.state.importFails = false;
+    t.onDay(50);
+    expect(await t.check(LONG_AGO)).toMatchObject({ kind: 'on' });
+    expect(t.lists()[2]).toBe(`list ${addDays(TODAY, 3)} ${addDays(TODAY, 51)}`);
+    expect(t.ids()[2]).toEqual(['icu-d3', 'icu-d34']);
+    expect(t.saved()).toMatchObject({ from: addDays(TODAY, 36) });
+  });
+
+  it('does not move the window with a check that is not wanted any more', async () => {
+    const t = setUp();
+    await t.check(LONG_AGO);
+    t.onDay(35);
+    t.state.found = [later(34)];
+    t.onCall((call) => {
+      if (call === 'import') t.state.current = false;
+    });
+    await t.check(LONG_AGO);
+    expect(t.saved()).toMatchObject({ from: '2026-12-13', handled: ['i26', 'd34'] });
+  });
+
+  it('keeps the window open for a run that waits for its analysis', async () => {
+    // Its day where it was run can be long before that of its start
+    const waiting = { start: '2026-12-27T11:50:00.000Z', analyzed: false };
+    const t = setUp([foundActivity('i1', '2026-12-02', waiting)], note({ from: '2026-12-01' }));
+    await t.check(LONG_AGO);
+    expect(t.imported).toEqual([]);
+    expect(t.saved()).toMatchObject({ from: '2026-12-02' });
+  });
+
+  it.each([
+    ['without the day', {}],
+    ['with a damaged day', { from: '2026-13-45' }],
+  ])('begins 14 days before the last check of a note %s', async (_, over) => {
+    const t = setUp([], note({ checkedAt: '2026-11-20T12:00:00.000Z', ...over }));
+    await t.check(LONG_AGO);
+    expect(t.lists()).toEqual(['list 2026-11-06 2026-12-28']);
+  });
+
+  it('lists the last 14 days when the clock was set back', async () => {
+    const t = setUp([], note({ from: '2027-03-01', checkedAt: '2027-03-15T12:00:00.000Z' }));
+    await t.check(LONG_AGO);
+    expect(t.lists()).toEqual(['list 2026-12-13 2026-12-28']);
+    expect(t.saved()).toMatchObject({ from: '2026-12-13' });
+  });
+
+  it.each([
+    ['the day', { from: '2026-11-06' }],
+    ['only the last check', { checkedAt: '2026-11-20T12:00:00.000Z' }],
+  ])('goes on from there after a new connection, with a note of %s', async (_, over) => {
+    const t = setUp([], note({ checkedAt: '2026-12-01T12:00:00.000Z', ...over }));
+    forgetLast(t.storage);
+    expect(t.runs.last()).toBeUndefined();
+    await t.check(LONG_AGO);
+    expect(t.lists()).toEqual(['list 2026-11-06 2026-12-28']);
+  });
+});
+
 describe('when something fails', () => {
   it.each([
     ['ended', 'ended'],
@@ -262,7 +435,7 @@ describe('when something fails', () => {
     expect(await t.check()).toEqual({ kind: 'offline' });
     expect(t.ids()).toEqual([['icu-i24']]);
     expect(t.calls).not.toContain('laps i26');
-    expect(t.pause.isOn()).toBe(true);
+    await expect(t.pause.isOn()).resolves.toBe(true);
     expect(t.saved()).toMatchObject({ handled: ['i24'], tries: {} });
     t.works();
     t.state.now += 15 * MINUTE;
