@@ -73,8 +73,10 @@ final class RunScreenTests: XCTestCase {
         let field = web.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "The max heart rate field is missing")
         replaceText(in: field, with: "190")
-        app.buttons["Done"].tap()
-        web.links["Back to Run"].firstMatch.tap()
+        closeKeyboard(app)
+        let back = web.links["Back to Run"].firstMatch
+        _ = restingY(of: back)
+        back.tap()
 
         let zones = web.staticTexts["Zone 1"]
         XCTAssertTrue(zones.waitForExistence(timeout: 10), "The time in zones is missing")

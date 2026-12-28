@@ -19,9 +19,8 @@ final class ServerConnectUITests: XCTestCase {
         tap(app, "Connect a server")
         let address = app.webViews.textFields["Server address"]
         XCTAssertTrue(address.waitForExistence(timeout: 10), "The connect sheet did not open")
-        address.tap()
-        address.typeText(server)
-        if app.buttons["Done"].waitForExistence(timeout: 2) { app.buttons["Done"].tap() }
+        replaceText(in: address, with: server)
+        closeKeyboard(app)
         tap(app, "Continue")
         signIn(app, as: runner, password: password)
         expectUpToDate(app)

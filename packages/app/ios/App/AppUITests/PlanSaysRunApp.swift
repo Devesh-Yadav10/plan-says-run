@@ -39,10 +39,26 @@ extension XCTestCase {
         replaceText(in: app.webViews.textFields.element(boundBy: index), with: value)
     }
 
-    func replaceText(in field: XCUIElement, with value: String) {
+    func replaceText(in field: XCUIElement, with value: String, file: StaticString = #filePath, line: UInt = #line) {
         field.tap()
         let current = (field.value as? String) ?? ""
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + value)
+        let typed = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [typed], timeout: 10), .completed, "The field does not hold \(value)", file: file, line: line)
+    }
+
+    // iOS takes typeText for a hardware keyboard: it slides the keyboard away, all but the bar with Done,
+    // and brings it back about a second later. A tap on Done in between can miss it, so wait for the keyboard.
+    // Call it after replaceText, whose text arrives once the keyboard is on its way down.
+    func closeKeyboard(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = app.keyboards.firstMatch
+        let isUp = NSPredicate { _, _ in keyboard.exists && keyboard.frame.maxY <= app.frame.maxY }
+        let up = expectation(for: isUp, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [up], timeout: 10), .completed, "The keyboard did not come up", file: file, line: line)
+        let done = app.buttons["Done"]
+        _ = restingY(of: done)
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 10), "The keyboard did not close", file: file, line: line)
     }
 
     // A seeded run has no plan, so its row's name starts with "Run"
@@ -86,7 +102,7 @@ extension XCTestCase {
         tap(app, "No recent time")
         enterNumber(app, field: 0, "30")
         enterNumber(app, field: 1, "12")
-        app.buttons["Done"].tap()
+        closeKeyboard(app)
         tap(app, "Continue")
         tap(app, "Today")
         tap(app, "Continue")
@@ -170,7 +186,7 @@ extension XCTestCase {
             if now == last { return now }
             last = now
         }
-        XCTFail("The sheet did not come to rest")
+        XCTFail("\(element) did not come to rest")
         return last
     }
 
