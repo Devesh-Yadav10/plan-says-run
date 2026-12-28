@@ -30,6 +30,7 @@ import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
 import { SENT_KEY, createWatchSync, loadSent } from '../watch/sync';
 import { saveImportState } from './importState';
 import { importPass } from '../../test/importPass';
+import { recorded } from '../../test/laps';
 import { gatherImport } from './runImport';
 
 const text = textFor('en');
@@ -61,29 +62,6 @@ function memoryStorage() {
 function endOn(date: IsoDate): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   return new Date(y, m - 1, d, 12).toISOString();
-}
-
-// Steps as the watch records them: paced reps at the planned speed plus `offsetKph`,
-// everything else at 6 km/h
-function recorded(session: RunSession, workout: WatchWorkout, offsetKph = 0) {
-  const reps = pacedReps(session, 'km');
-  let rep = 0;
-  const steps = [
-    ...(workout.warmup ? [workout.warmup] : []),
-    ...workout.blocks.flatMap((b) => Array.from({ length: b.repeat }, () => b.steps).flat()),
-    ...(workout.cooldown ? [workout.cooldown] : []),
-  ];
-  return steps.map((step) => {
-    const kph = step.speedAlert ? (reps[rep++]?.plannedKph ?? 0) + offsetKph : 6;
-    const mps = kph / 3.6;
-    if (step.goal.type === 'time') {
-      return { durationS: step.goal.seconds, distanceM: mps * step.goal.seconds };
-    }
-    if (step.goal.type === 'distance') {
-      return { durationS: step.goal.metres / mps, distanceM: step.goal.metres };
-    }
-    return { durationS: 300, distanceM: mps * 300 };
-  });
 }
 
 type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Partial<{
@@ -792,6 +770,24 @@ describe('importPass', () => {
     const result = await t.pass();
     expect(t.plugin.efforts).toHaveBeenCalledWith({ workoutIds: ['w1'] });
     expect(logFor(result.plan, first.id)).toMatchObject({ runId: 'w1', effort: 7 });
+  });
+
+  it('asks Health for no effort of a run from intervals.icu', async () => {
+    const t = setup();
+    const entry = { sessionId: 'x', status: 'done' as const, date: TODAY };
+    const noted = (workoutId: string) => ({ plannedId: workoutId, workoutId, date: TODAY, entry });
+    const gather = (fromWatch: ImportState['fromWatch'], treadmill: ImportState['treadmill']) =>
+      gatherImport(
+        { plugin: t.plugin, storage: t.storage, unsaved: { fromWatch, treadmill } },
+        TODAY,
+        false,
+      );
+    const waits = { planId: 'p1', plannedId: 'z', date: TODAY, workoutId: 'icu-i2' };
+    const { input } = await gather([noted('icu-i1'), noted('w1')], [waits]);
+    expect(t.plugin.efforts.mock.calls).toEqual([[{ workoutIds: ['w1'] }]]);
+    expect(input).toMatchObject({ fromWatch: [{}, {}], treadmill: [waits] });
+    await gather([noted('icu-i1')], [waits]);
+    expect(t.plugin.efforts).toHaveBeenCalledOnce();
   });
 
   it('reads no efforts in a record-only pass', async () => {

@@ -1,6 +1,8 @@
 import type { DistanceUnit, IsoDate, PlanRequest } from '@plansays/engine';
 import type { Operation, TrainingDocument } from '@plansays/training';
 
+export const SYNC_KEY = 'plansays.sync';
+
 export type Connection = {
   readonly address: string; // origin, no trailing slash
   readonly account: string;

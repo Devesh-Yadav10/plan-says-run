@@ -1,4 +1,5 @@
-import type { IsoDate, TrackPoint } from '@plansays/engine';
+import type { IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
+import { makeOperation } from '@plansays/training';
 import type { TrainingDocument } from '@plansays/training';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
@@ -240,6 +241,75 @@ describe('replaceAll', () => {
     expect(stored()).toEqual(before);
     expect(storage.storageHeld()).toBe(false);
     expect(restart).not.toHaveBeenCalled();
+    vi.mocked(console.error).mockRestore();
+  });
+
+  const waiting = (...ids: string[]): SyncState => ({
+    ...syncState(4),
+    queue: ids.map((id) => ({
+      id,
+      base: 4,
+      operation: makeOperation(
+        { op: 'recordRuns', args: { records: [recordOf(id)] } },
+        { today, at: '2026-12-16T09:30:00.000Z' },
+        [],
+      ),
+    })),
+  });
+  const recordOf = (id: string): RunRecord => ({
+    id: `run-${id}`,
+    source: { bundleId: 'com.apple.health' },
+    start: '2026-12-15T09:00:00.000Z',
+    end: '2026-12-15T09:25:00.000Z',
+    date: '2026-12-15' as IsoDate,
+    location: 'outdoor',
+    distanceM: 5000,
+    movingS: 1500,
+    elapsedS: 1600,
+    track,
+  });
+  const recordingText = (id: string) => JSON.stringify({ [`run-${id}`]: track });
+
+  it('keeps the recordings of the changes still waiting, also of one queued meanwhile', async () => {
+    localStorage.setItem(trackKey('waiting.sent'), '{}');
+    const { storage, replaceAll, restart } = await launch();
+    let state = waiting('e1');
+    const hold = () => {
+      const h = storage.holdStorage();
+      return {
+        ...h,
+        tracks: {
+          ...h.tracks,
+          async write(id: string, data: string) {
+            await h.tracks.write(id, data);
+            state = waiting('e1', 'e2');
+          },
+        },
+      };
+    };
+
+    await replaceAll(doc, new Map(), () => state, { hold, restart });
+
+    expect(localStorage.getItem(trackKey('waiting.e1'))).toBe(recordingText('e1'));
+    expect(localStorage.getItem(trackKey('waiting.e2'))).toBe(recordingText('e2'));
+    expect(localStorage.getItem(trackKey('waiting.sent'))).toBeNull();
+    expect(localStorage.getItem(SYNC_KEY)).not.toContain('52.5');
+  });
+
+  it('a failed commit keeps the recordings of the changes still waiting', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    localStorage.setItem(trackKey('waiting.e1'), recordingText('e1'));
+    const { storage, replaceAll, restart } = await launch();
+    const hold = () => ({
+      ...storage.holdStorage(),
+      commit: () => Promise.reject(new Error('disk full')),
+    });
+
+    await expect(
+      replaceAll(doc, new Map(), () => waiting('e1'), { hold, restart }),
+    ).rejects.toThrow('disk full');
+
+    expect(localStorage.getItem(trackKey('waiting.e1'))).toBe(recordingText('e1'));
     vi.mocked(console.error).mockRestore();
   });
 });

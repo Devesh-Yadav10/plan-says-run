@@ -189,7 +189,12 @@ describe('the document', () => {
     const status = await call('GET', '/api/status', ada);
     expect(status).toEqual({
       status: 200,
-      body: { server: '0.6.0', engine: ENGINE_VERSION, minimumClient: '0.6.0', account: 'Ada' },
+      body: {
+        server: SYNC_VERSION,
+        engine: ENGINE_VERSION,
+        minimumClient: '0.6.0',
+        account: 'Ada',
+      },
     });
 
     const upload = uploadDoc();

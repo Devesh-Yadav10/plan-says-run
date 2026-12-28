@@ -13,8 +13,9 @@ import { accessStore } from './access';
 import { intervalsClient } from './client';
 import { INTERVALS_CLIENT_ID, connectIntervals, endAccess } from './connect';
 import type { IntervalsConnectResult } from './connect';
+import type { Pause } from './pause';
 import { createIntervalsSync, wantedWorkouts } from './sync';
-import type { RemoveResult, SyncResult } from './sync';
+import type { Connection, RemoveResult, SyncResult } from './sync';
 
 // Garmin takes or refuses a workout about 15 s after it was sent
 const SETTLE_MS = 30_000;
@@ -32,6 +33,7 @@ export type GarminState =
 export type GarminSync = {
   available: boolean; // only in the phone app, iPhone or Android
   name: string | undefined; // the athlete's, while connected
+  connection: Connection | undefined; // a new object after each connect
   state: GarminState;
   // How removing the workouts after disconnecting stands; undefined when done. notKept: the disconnect
   // could not be stored. While connected: those of the connection before
@@ -55,12 +57,14 @@ export function isGarminStopped(state: GarminState): boolean {
 }
 
 // Keeps the planned runs at intervals.icu in step with the plan while connected. indoor: the sessions to
-// run on a treadmill; waiting: those done on one that wait for their speeds
+// run on a treadmill; waiting: those done on one that wait for their speeds.
+// pause: shared by all that asks intervals.icu for something
 export function useIntervalsSync(
   doc: Pick<TrainingDocument, 'chain'> | UnreadTraining,
   indoor: readonly string[],
   waiting: readonly string[],
   unit: DistanceUnit,
+  pause: Pause,
 ): GarminSync {
   const available = phone().watchServices;
   const text = useText();
@@ -75,7 +79,7 @@ export function useIntervalsSync(
       access,
       storage: readWriteStorage,
       today: () => localToday(new Date()),
-      now: () => Date.now(),
+      pause,
       wanted: () => {
         const { chain, indoor, waiting, unit, text } = latest.current;
         if (chain === 'unread') return undefined;
@@ -182,17 +186,19 @@ export function useIntervalsSync(
         const result = await ask();
         if (result.kind === 'failed') setProblem(result.problem);
         else if (result.kind === 'connected') {
-          const next = result.connection;
-          const held = await access.read();
-          const connected = sync.connected(next);
-          if (connected !== 'notKept') {
-            setConnection(next);
+          const wasConnected = sync.connection() !== undefined;
+          const connected = sync.connected(result.connection);
+          if (connected === 'unchanged') setProblem('notSaved');
+          else if (connected !== 'notKept') {
+            setConnection(sync.connection());
             setRemoval(connected === 'runsLeft' ? 'left' : undefined);
             setState({ kind: 'updating' });
           } else {
             setConnection(undefined);
             setState({ kind: 'off' });
             setProblem('notSaved');
+            if (wasConnected) setRemoval('left');
+            const held = await access.read();
             if (held !== undefined) await endAccess(intervalsClient(held));
             await access.delete();
           }
@@ -212,6 +218,7 @@ export function useIntervalsSync(
   return {
     available,
     name: connection?.name,
+    connection,
     state,
     removal,
     connecting,
@@ -230,7 +237,10 @@ export function useIntervalsSync(
     useKey: (key) =>
       connectWith(async () => {
         await access.save({ kind: 'key', value: key });
-        return { kind: 'connected', connection: { name: '', settings: true, id: 'key' } };
+        return {
+          kind: 'connected',
+          connection: { name: '', settings: true, runs: true, id: 'key' },
+        };
       }),
     disconnect() {
       if (!available || busy.current) return;

@@ -1,7 +1,9 @@
+import { metresPer, pacedReps, watchWorkout } from '@plansays/engine';
 import { textFor } from '@plansays/text';
 import type { Page } from '@playwright/test';
+import { recorded } from '../src/test/laps';
 import { expect, test } from './test';
-import { DATA, expectFits, open, setTextSize } from './textFit';
+import { DATA, expectFits, hard, open, setTextSize, workout } from './textFit';
 
 test.use({ timezoneId: 'Europe/Berlin', reducedMotion: 'reduce' });
 // In the middle of the plan
@@ -79,7 +81,25 @@ const asPhone = (
 
 type Event = { id: number; start_date_local: string; name: string; [field: string]: unknown };
 
-// A stand-in for intervals.icu that keeps its calendar, with a workout of the runner's own
+// A sample at the end of each lap
+function streamsOf(laps: readonly Lap[]) {
+  const [time, distance] = [[0], [0]];
+  for (const lap of laps) {
+    time.push((time.at(-1) ?? 0) + lap.elapsed_time);
+    distance.push((distance.at(-1) ?? 0) + lap.distance);
+  }
+  return [
+    { type: 'time', data: time },
+    { type: 'distance', data: distance },
+    { type: 'heartrate', data: time.map(() => 150) },
+  ];
+}
+
+type Lap = { elapsed_time: number; moving_time: number; distance: number };
+type Activity = { id: string; source: string; [field: string]: unknown };
+
+// A stand-in for intervals.icu that keeps its calendar, with a workout of the runner's own, and has the
+// activities it is given, newest first. laps: those of every activity
 async function intervals(page: Page) {
   const site = {
     events: [
@@ -90,6 +110,11 @@ async function intervals(page: Page) {
     upload: true,
     threshold: null as number | null,
     authorization: undefined as string | undefined,
+    activities: [] as Activity[],
+    laps: [] as readonly Lap[],
+    runsStatus: 200, // of what is asked about activities
+    detailsStatus: 200, // of the laps and curves of one
+    asked: [] as string[], // about activities
   };
   let next = 100;
   await page.route('https://intervals.icu/**', async (route) => {
@@ -104,6 +129,16 @@ async function intervals(page: Page) {
     site.authorization = request.headers()['authorization'];
     const answer = (json: unknown) => route.fulfill({ status: 200, headers, json });
     if (site.status !== 200) return route.fulfill({ status: site.status, headers, json: {} });
+    if (/\/activit(y|ies)\b/.test(pathname)) {
+      site.asked.push(request.url());
+      if (site.runsStatus !== 200)
+        return route.fulfill({ status: site.runsStatus, headers, json: {} });
+      if (pathname.endsWith('/activities')) return answer(site.activities);
+      if (site.detailsStatus !== 200)
+        return route.fulfill({ status: site.detailsStatus, headers, json: {} });
+      if (pathname.endsWith('/intervals')) return answer({ icu_intervals: site.laps });
+      return answer(streamsOf(site.laps));
+    }
     if (pathname.endsWith('/connections')) {
       return answer({
         garmin_training_connected: site.garmin,
@@ -192,6 +227,170 @@ test('planned runs go to intervals.icu and leave it again on disconnect', async 
   await expect.poll(() => site.events.map((e) => e.name)).toEqual(['Yoga']);
   await expect.poll(() => heldKey(page)).toBeUndefined();
 });
+
+// Connected with finished runs allowed, unless the connection says otherwise
+const connected = (
+  page: Page,
+  language: string,
+  connection: Record<string, unknown> = {},
+  data: Record<string, unknown> = {},
+) =>
+  asPhone(
+    page,
+    'ios',
+    language,
+    {
+      ...DATA,
+      ...data,
+      'plansays.intervals': {
+        name: 'Anna',
+        settings: false,
+        runsSince: '2026-12-01',
+        ...connection,
+      },
+    },
+    JSON.stringify({ kind: 'token', value: 'a-test-token' }),
+  );
+const finishedRuns = (page: Page, language: 'en' | 'hu' | 'de' = 'en') =>
+  page.getByRole('region', { name: textFor(language).garmin.runs.label });
+// What Garmin leaves of a run once it no longer shares it
+const unreadRun: Activity = {
+  id: 'i801',
+  source: 'COROS',
+  type: 'Run',
+  start_date: '2026-12-16T06:00:00Z',
+  start_date_local: '2026-12-16T07:00:00',
+  elapsed_time: 1800,
+  analyzed: '2026-12-16T06:31:00Z',
+};
+const stub: Activity = {
+  id: 'i900',
+  source: 'GARMIN_CONNECT',
+  start_date_local: `${hard.date}T09:00:00`,
+};
+
+test('a finished run comes in with its laps, once, and marks its session as done', async ({
+  page,
+}) => {
+  if (hard.kind !== 'run') throw new Error('Not a run');
+  const steps = recorded(hard, watchWorkout(hard, 'outdoor', 'km'));
+  const site = await intervals(page);
+  site.laps = steps.map(({ durationS, distanceM }) => ({
+    elapsed_time: durationS,
+    moving_time: durationS,
+    distance: distanceM,
+  }));
+  const seconds = steps.reduce((sum, s) => sum + s.durationS, 0);
+  site.activities = [
+    {
+      id: 'i800',
+      source: 'GARMIN_CONNECT',
+      type: 'Run',
+      start_date: `${hard.date}T07:00:00Z`,
+      start_date_local: `${hard.date}T08:00:00`,
+      elapsed_time: seconds,
+      moving_time: seconds,
+      distance: steps.reduce((sum, s) => sum + s.distanceM, 0),
+      analyzed: `${hard.date}T09:00:00Z`,
+    },
+  ];
+  await page.clock.setFixedTime(new Date(`${hard.date}T12:00:00+01:00`));
+  await connected(page, 'en');
+  await open(page, '/settings/garmin');
+  const part = finishedRuns(page);
+  await expect(part.getByText('Last checked today at 12:00')).toBeVisible();
+
+  await goTo(page, workout(hard));
+  await page.getByRole('link', { name: 'View run' }).click();
+  await expect(page.getByText('Source Garmin')).toBeVisible();
+  const reps = pacedReps(hard, 'km');
+  await expect(page.locator('.rep-table tbody tr')).toHaveCount(reps.length);
+  const pace = textFor('en').format.pace(
+    (metresPer('km') * 3.6) / (reps[0]?.plannedKph ?? 0),
+    'km',
+  );
+  await expect(page.locator('.rep-table tbody tr').first()).toContainText(pace);
+
+  // The list once more, and nothing of the run
+  const ofRun = () => site.asked.filter((url) => url.includes('/activity/i800/'));
+  expect(ofRun()).toHaveLength(2);
+  const before = site.asked.length;
+  await comeBack(page);
+  await expect.poll(() => site.asked.length).toBeGreaterThan(before);
+  await goTo(page, `/settings/garmin?date=${hard.date}`);
+  await expect(part.getByText('Last checked today at 13:01')).toBeVisible();
+  expect(ofRun()).toHaveLength(2);
+  expect(site.asked.join(' ')).not.toMatch(/latlng|map/);
+  await goTo(page, `/activities?date=${hard.date}`);
+  await expect(page.locator('a[href*="/run/icu-i800"]')).toHaveCount(1);
+
+  site.activities = [stub, ...site.activities];
+  await comeBack(page);
+  await goTo(page, `/settings/garmin?date=${hard.date}`);
+  await expect(part.getByText('Garmin no longer shares your runs this way')).toBeVisible();
+  await expect(part.getByText(/^Turn on saving to Apple Health/)).toBeVisible();
+});
+
+test('finished runs that are not allowed are offered, and never asked for', async ({ page }) => {
+  const site = await intervals(page);
+  await connected(page, 'en', { runsSince: undefined });
+  await open(page, '/settings/garmin');
+  await expect(
+    finishedRuns(page).getByRole('button', { name: /^Get your finished runs/ }),
+  ).toBeVisible();
+  await laterOn(page);
+  await expect(page.getByText('No threshold pace')).toBeVisible();
+  expect(site.asked).toEqual([]);
+});
+
+for (const language of ['en', 'hu', 'de'] as const)
+  test(`the finished runs fit, whatever they say: ${language}`, async ({ page }) => {
+    const { runs, offline } = textFor(language).garmin;
+    await page.setViewportSize({ width: 375, height: 812 });
+    const site = await intervals(page);
+    await connected(page, language);
+    await open(page, '/settings/garmin');
+    const part = finishedRuns(page, language);
+    const says = async (text: string) => {
+      await expect(part.getByText(text, { exact: true })).toBeVisible();
+      await expectFits(page);
+      const path = test.info().outputPath(`runs-${text.replace(/\W+/g, '-')}.png`);
+      await page.screenshot({ path, fullPage: true });
+    };
+    await says(runs.lastChecked('today', 12, 0));
+    site.detailsStatus = 500;
+    site.activities = [unreadRun];
+    await comeBack(page);
+    await says(`${runs.unread(1)} ${runs.lastChecked('today', 13, 1)}`);
+    site.runsStatus = 503;
+    await comeBack(page);
+    await says(offline.title);
+    site.runsStatus = 400;
+    await comeBack(page);
+    await says(runs.failed.title);
+    site.runsStatus = 401;
+    await comeBack(page);
+    await says(runs.ended.title);
+    site.runsStatus = 200;
+    site.activities = [stub];
+    await comeBack(page);
+    await says(runs.closed('iPhone').title);
+    site.runsStatus = 403;
+    await comeBack(page);
+    await says(runs.offer.title);
+  });
+
+for (const language of ['en', 'hu', 'de'] as const)
+  test(`both parts fit when the plan can't be read: ${language}`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await intervals(page);
+    await connected(page, language, {}, { 'plansays.plan': 'garbage' });
+    await open(page, '/settings/garmin');
+    const { title } = textFor(language).garmin.unreadable;
+    await expect(finishedRuns(page, language).getByText(title)).toBeVisible();
+    await expect(page.getByText(title)).toHaveCount(2);
+    await expectFits(page);
+  });
 
 for (const language of ['en', 'hu', 'de'] as const)
   test(`the page and rows of Garmin, COROS and Suunto fit, whatever they say: ${language}`, async ({

@@ -7,7 +7,8 @@ something needs more, the line says so:
 
 - **iPhone:** needs the iPhone app. With a server, you see the result in a browser and on an Android
   phone too.
-- **iPhone or Android:** needs the app on one of these phones, as a browser can't do it.
+- **iPhone or Android:** needs the app on one of these phones, as a browser can't do it. With a server,
+  you see the result in a browser too.
 - **Apple Watch:** needs the iPhone app and an Apple Watch.
 - **Server:** needs [your own server](SELF_HOSTING.md), which is optional.
 
@@ -79,7 +80,8 @@ All of this needs an **Apple Watch**.
 ## Garmin, COROS and Suunto
 
 This needs the app on an **iPhone or Android** phone, and a free account at
-[intervals.icu](https://intervals.icu), which passes your runs on. Suunto is experimental.
+[intervals.icu](https://intervals.icu), which passes your runs on. Suunto is experimental, and so are
+finished runs, which haven't been tried with a real account yet.
 
 - **Two steps to connect.** First link your watch at intervals.icu: under Settings,
   [Connections](https://intervals.icu/settings/connections), tick "Upload planned workouts" for Garmin,
@@ -90,6 +92,12 @@ This needs the app on an **iPhone or Android** phone, and a free account at
   steps without their pace ranges. Races aren't sent.
 - **Kept up to date.** When a run moves or changes, it does so there too. Disconnect, and the app
   removes the runs still to come.
+- **Finished runs come back.** If you allow it when you sign in, runs that reach intervals.icu come in when
+  you open the app, with their laps and heart rate. A run on the day of a planned one marks it as done
+  when it covers at least half of it, and the laps fill in your rep paces when they fit the session. Only
+  runs since the day you allowed it come in. Runs from Strava don't. If you connected before, choose "Get
+  your finished runs" on the same page.
+- **No run counts twice.** On an iPhone the same run can also come in through Apple Health. It counts once.
 
 ## Runs and progress
 
@@ -101,9 +109,9 @@ This needs the app on an **iPhone or Android** phone, and a free account at
   and when new paces are suggested.
 - **Log by hand.** Mark a planned run as done or skipped, with your effort, your rep paces or the
   reason you skipped it.
-- **Every run in detail (iPhone).** Splits, heart rate, time in each heart rate zone, climb, best
+- **Every run in detail (iPhone or Android).** Splits, heart rate, time in each heart rate zone, climb, best
   efforts, and each rep against its target.
-- **Totals and records (iPhone).** Your distance by week, month, year and all time, and your
+- **Totals and records (iPhone or Android).** Your distance by week, month, year and all time, and your
   fastest times from 1 km to the marathon.
 - **Race times for your fitness.** What you could run today over the common distances, and what
   changed it.

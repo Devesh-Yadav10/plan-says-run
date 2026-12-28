@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { countedRuns, withCopies } from './overlap.js';
 import type { RunSummary } from './types.js';
 
-type R = Pick<RunSummary, 'id' | 'start' | 'end' | 'hasTrack' | 'source' | 'distanceM'>;
+type R = Pick<RunSummary, 'id' | 'start' | 'end' | 'hasTrack' | 'source' | 'distanceM' | 'planned'>;
 
 const STRAVA = { bundleId: 'com.strava.stravaride', app: 'Strava' };
 const APPLE = { bundleId: 'com.apple.health.ABC' };
+const PLANNED = { nameId: 'easy', where: 'outdoors', reps: [] } as const;
 
 function run(id: string, from: string, to: string, over: Partial<R> = {}): R {
   return {
@@ -30,6 +31,18 @@ describe('countedRuns', () => {
     const a = run('a', '07:00', '07:30', { hasTrack: false, distanceM: 5100 });
     const b = run('b', '07:00', '07:30');
     expect(countedRuns([a, b])).toEqual([b]);
+  });
+
+  it('counts the copy that is linked to a session before one that is not', () => {
+    const a = run('a', '07:00', '07:30', { source: APPLE });
+    const b = run('b', '07:00', '07:30', { planned: PLANNED });
+    expect(countedRuns([a, b])).toEqual([b]);
+  });
+
+  it('counts a copy with a track over a linked one without', () => {
+    const a = run('a', '07:00', '07:30');
+    const b = run('b', '07:00', '07:30', { planned: PLANNED, hasTrack: false });
+    expect(countedRuns([a, b])).toEqual([a]);
   });
 
   it('counts the longer run when neither is Apple', () => {

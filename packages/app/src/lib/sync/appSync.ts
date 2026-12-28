@@ -6,6 +6,7 @@ import { abandonChoice, connect, finishChoice, resumeChoice } from './connect';
 import type { ConnectDeps, ConnectResult } from './connect';
 import { createSync } from './controller';
 import type { Sync } from './controller';
+import { recordingStore } from './recordings';
 import { replaceAll } from './replaceAll';
 import { ServerConnect } from './serverConnect';
 import { exportServerTraining } from './serverExport';
@@ -33,6 +34,7 @@ export function createAppSync(
     replaceAll,
     // The name only: a message can carry a document or the key
     onError: (e) => console.error('Sync stopped', e instanceof Error ? e.name : typeof e),
+    recordings: recordingStore(trackStore),
   });
 }
 

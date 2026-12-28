@@ -35,13 +35,14 @@ product and its own look. No points, no shop, no marketing.
 | Workout options | Pace targets on/off, pace targets on easy runs on/off, **open warm-up** (press to continue), **track mode** (open-distance reps for bad GPS) | All map cleanly onto WorkoutKit |
 | Adapt | B-race, holiday, **At altitude** (the runner sets dates and elevation; paces ease by Daniels' altitude rule, rep speed stays, and above 2,500 m the run goes by effort and heart rate), "not feeling 100%", missed-week realignment, pace update suggestion, move sessions by drag | Always as a proposal with a diff and undo |
 | Plan lifecycle | Queue: current → post-race recovery → next plan; plan history (completed / abandoned) | |
-| Activity detail | Summary, laps vs target, km or mile splits, pace/speed chart, elevation, HR chart, time in HR zones, best efforts in that run, shoe used | Data from HealthKit |
+| Activity detail | Summary, laps vs target, km or mile splits, pace/speed chart, elevation, HR chart, time in HR zones, best efforts in that run, shoe used | Data from HealthKit, or from intervals.icu |
 | Progress | Volume over W/M/Y/All, PRs, estimated race times, all-time totals | |
 | Shoes | Mileage per shoe with a retirement threshold; default shoe; per-activity shoe | Cheap and loved by runners |
 | HR zones | Age-based default, editable, or set from lactate-threshold HR | |
 | Quick session | "Give me a session now": easy / tempo / intervals / hills / long, sized to your plan | Runna's "Choose a workout" grid |
 | Settings | Units (km or miles; the plan can follow), theme, language, haptics, reminder time, data export, restore and delete, your server (sync between your devices) | Only what's needed |
 | Watch | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit | Own watch app later |
+| Finished runs from Garmin, COROS and Suunto | Through intervals.icu, on both phones, once the runner allows it (experimental) | See "Finished runs from intervals.icu" |
 | Calendar feed | A start time for a session, shown in the app. On the iPhone a switch in Settings, off by default, keeps the sessions in a calendar of their own; the runner's other calendars and own events are never touched. It is in a calendar account, iCloud first, and finished runs show their time and distance. With your own server, a link made on its account page (ICS) shows the sessions in any calendar app | |
 
 ### Change
@@ -62,7 +63,7 @@ product and its own look. No points, no shop, no marketing.
 - Yoga, Pilates and video-led strength content (needs a media library; strength is a checklist or openGym)
 - Race database / "find your race" (no open data source; races are entered by hand)
 - "What else are you interested in?" (nutrition, sleep content); only strength and mobility stay
-- Strava integration (its API policy bans AI use; read from Apple Health instead)
+- Strava integration (its API policy bans AI use; read from Apple Health or intervals.icu instead)
 - parkrun barcode, Connect Calendar OAuth (an ICS feed is enough)
 - Phone GPS recording with audio cues, for now (the watch or another app does the recording; #106)
 
@@ -125,6 +126,37 @@ both.
     can soften the next run.
   - Later, Plan Says Run could hand openGym its weekly strength slots, so openGym's week plan follows
     the running plan.
+
+## Finished runs from intervals.icu
+
+A run on a Garmin, COROS or Suunto watch marks its planned session as done, on the iPhone and on Android.
+Experimental: not proven with a real account yet.
+
+- **Off until allowed.** The runner allows it when signing in at intervals.icu. Refusing it still connects,
+  for sending workouts only. Fetching runs and sending workouts never break each other.
+- **Which runs.** Those of the last 14 days, as a watch can sync days late, but never from before the day it
+  was allowed. Runs only: outdoor, trail, treadmill and virtual. Never one from Strava, nor one without
+  a source.
+- **When.** Only while the app is open, not within 15 minutes of a check that reached the list; after one that
+  failed the app asks again at the next opening. The Garmin, COROS and Suunto page and a new
+  connection check at once. All runners share the requests the app may make.
+- **As runs of other apps.** They follow the same rules as those from Apple Health: a run on the day of a
+  planned one marks it as done when it covers at least half of it. Their laps are the steps, so rep paces are
+  filled in when the laps fit the session. The run names the service it came from, such as Garmin.
+- **Apple Health with it.** While these runs are allowed, runs from Apple Health mark their sessions as done
+  too, even when sending workouts to the Apple Watch is off. While neither is on, they are only recorded.
+- **The same run twice.** Copies are found by their time and count once. When the copy that marked the session
+  has no laps and another has laps that fit, the session takes that one with its rep paces, whichever came
+  first. This happens only while the log is as the import wrote it. A run of our own Apple Watch workout
+  always keeps its session, and a copy of a run the runner unlinked isn't linked again. A run that Apple
+  Health only recorded, before finished runs were allowed, keeps its session open when the copy comes; the
+  runner links it by hand.
+- **Nothing is lost.** A run counts as handled only once it is saved, so one the runner deletes doesn't come
+  back, and one that couldn't be read is tried again. After three tries, each at least an hour
+  after the one before, it comes in without the laps or heart rate that can't be read. Until then the page
+  says that it couldn't be read yet. One bad run doesn't block the others.
+- **When Garmin stops sharing.** An entry without details is never stored as a run. The page says so, and
+  points to Apple Health on the iPhone and to marking runs by hand on Android.
 
 ## Plan setup (onboarding)
 

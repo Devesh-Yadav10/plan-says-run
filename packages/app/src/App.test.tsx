@@ -163,6 +163,7 @@ vi.mock('./lib/sync/appSync', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./lib/sync/appSync')>();
   return { ...actual, appConnectFlow: vi.fn(actual.appConnectFlow) };
 });
+import { recorded } from './test/laps';
 import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
@@ -5538,6 +5539,229 @@ describe('App sync', () => {
       expect(card()).toBeNull();
       expect(sent()).toEqual([]);
     });
+  });
+});
+
+describe('App runs from intervals.icu', () => {
+  const connection = { name: 'Anna', settings: true, id: 'i1', runsSince: '2026-12-01' };
+  const paced = (planned: Plan) =>
+    planned.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run' && pacedReps(s, 'km').length > 0);
+  const session = paced(fixturePlans.benchmark).find((s) => s.date >= '2026-12-01') as RunSession;
+
+  // intervals.icu with these finished runs, each with the laps of its session
+  const withRuns = (...found: { id: string; session: RunSession; indoor?: boolean }[]) => {
+    native.on = true;
+    native.platform = 'android';
+    localStorage.setItem('plansays.intervals', JSON.stringify(connection));
+    serverConnect.getKey.mockImplementation(async ({ of }: { of?: string } = {}) =>
+      of === 'intervals' ? { key: JSON.stringify({ kind: 'token', value: 't' }) } : {},
+    );
+    const site = {
+      runs: found,
+      asked: [] as string[],
+      failing: undefined as string | undefined,
+      wait: undefined as Promise<void> | undefined,
+    };
+    const answerOf = async (path: string): Promise<unknown> => {
+      if (path.endsWith('/activities')) {
+        await site.wait;
+        return site.runs.map(({ id, session, indoor = false }) => {
+          const laps = recorded(session, watchWorkout(session, 'outdoor', 'km'));
+          const seconds = Math.round(laps.reduce((sum, l) => sum + l.durationS, 0));
+          const start = new Date(Date.parse(noonOn(session.date)) - seconds * 1000);
+          return {
+            id,
+            start_date_local: `${session.date}T10:00:00`,
+            start_date: start.toISOString(),
+            type: 'Run',
+            source: 'COROS',
+            elapsed_time: seconds,
+            moving_time: seconds,
+            distance: laps.reduce((sum, l) => sum + l.distanceM, 0),
+            trainer: indoor,
+            analyzed: '2026-12-01T00:00:00Z',
+          };
+        });
+      }
+      const [, id] = /activity\/(.+)\/intervals$/.exec(path) ?? [];
+      const of = site.runs.find((r) => r.id === id)?.session;
+      if (of) {
+        const laps = recorded(of, watchWorkout(of, 'outdoor', 'km'));
+        return {
+          icu_intervals: laps.map((l) => ({ elapsed_time: l.durationS, distance: l.distanceM })),
+        };
+      }
+      if (path.endsWith('/athlete/0')) {
+        return {
+          icu_garmin_upload_workouts: true,
+          sportSettings: [{ types: ['Run'], threshold_pace: 3.5 }],
+        };
+      }
+      return path.endsWith('/connections') ? { garmin_training_connected: true } : [];
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const { pathname } = new URL(input);
+        site.asked.push(pathname);
+        if (site.failing !== undefined && pathname.endsWith(site.failing)) {
+          return new Response('{}', { status: 500 });
+        }
+        return new Response(JSON.stringify(await answerOf(pathname)), { status: 200 });
+      }),
+    );
+    return site;
+  };
+  const on = (date: string, time = '18:00:00') => vi.setSystemTime(new Date(`${date}T${time}`));
+  const logOfSession = () => storedChain().plan.log?.find((l) => l.sessionId === session.id);
+  const comeBack = () =>
+    act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+
+  it('logs the planned session with its rep paces, and once', async () => {
+    on(session.date);
+    const site = withRuns({ id: 'i1', session });
+    storeFixture('benchmark');
+    render(<App />);
+    await waitFor(() => expect(logOfSession()).toMatchObject({ status: 'done', runId: 'icu-i1' }));
+    expect(logOfSession()?.repKph).toHaveLength(pacedReps(session, 'km').length);
+    expect(runImport.notify).not.toHaveBeenCalled();
+    await waitFor(() => expect(localStorage.getItem('plansays.intervals.runs')).toContain('"i1"'));
+    on(session.date, '18:16:00');
+    await comeBack();
+    await waitFor(() =>
+      expect(site.asked.filter((p) => p.endsWith('/activities'))).toHaveLength(2),
+    );
+    expect(site.asked.filter((p) => p.endsWith('/i1/intervals'))).toHaveLength(1);
+  });
+
+  it.each(['android', 'ios'])(
+    'logs the last run of a plan before the plan that follows starts: %s',
+    async (platform) => {
+      const end = fixturePlans.benchmark.weeks
+        .flatMap((w) => w.sessions)
+        .filter((s): s is RunSession => s.kind === 'run')
+        .at(-1) as RunSession;
+      on('2027-01-25', '12:00:00');
+      const site = withRuns({ id: 'i1', session: end });
+      native.platform = platform;
+      let answer: () => void = () => undefined;
+      site.wait = new Promise((resolve) => (answer = resolve));
+      watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+      watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
+      runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
+      runImport.markHandled.mockResolvedValue(undefined);
+      runImport.finished.mockResolvedValue(undefined);
+      runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+      storeFixture('benchmark');
+      render(<App />);
+      await waitFor(() => expect(site.asked.some((p) => p.endsWith('/activities'))).toBe(true));
+      if (platform === 'ios') await waitFor(() => expect(runImport.finished).toHaveBeenCalled());
+      await comeBack();
+      expect(loadArchive(localStorage).entries).toEqual([]);
+      answer();
+      await waitFor(() => expect(loadArchive(localStorage).entries).toHaveLength(1));
+      const past = loadArchive(localStorage).entries[0]?.plan;
+      expect(past?.log).toMatchObject([{ sessionId: end.id, runId: 'icu-i1' }]);
+      await waitFor(() => expect(storedRequest()?.kind).toBe('recovery'));
+    },
+  );
+
+  it('started in the background for Health it leaves the plan and intervals.icu alone until it is opened', async () => {
+    const end = fixturePlans.benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run')
+      .at(-1) as RunSession;
+    on('2027-01-25', '12:00:00');
+    const site = withRuns({ id: 'i1', session: end });
+    native.platform = 'ios';
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    storeFixture('benchmark');
+    render(<App />);
+    await waitFor(() => expect(runImport.finished).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(site.asked.some((p) => p.endsWith('/activities'))).toBe(false);
+    expect(loadArchive(localStorage).entries).toEqual([]);
+    visibility.mockReturnValue('visible');
+    await comeBack();
+    await waitFor(() => expect(loadArchive(localStorage).entries).toHaveLength(1));
+    expect(loadArchive(localStorage).entries[0]?.plan.log).toMatchObject([
+      { sessionId: end.id, runId: 'icu-i1' },
+    ]);
+  });
+
+  it('moves on to the next plan when intervals.icu cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    on('2027-01-25', '12:00:00');
+    withRuns().failing = '/activities';
+    storeFixture('benchmark');
+    render(<App />);
+    await waitFor(() => expect(storedRequest()?.kind).toBe('recovery'));
+  });
+
+  it('offers to ease back in only once the check at launch has ended', async () => {
+    const site = withRuns();
+    let answer: () => void = () => undefined;
+    site.wait = new Promise((resolve) => (answer = resolve));
+    storeFixture('benchmark');
+    render(<App />);
+    await dateLabel('Friday 11 December');
+    await waitFor(() => expect(site.asked.some((p) => p.endsWith('/activities'))).toBe(true));
+    expect(screen.queryByText('Ease back in?')).toBeNull();
+    answer();
+    expect(await screen.findByText('Ease back in?')).toBeTruthy();
+  });
+
+  it.each(['/events', '/activities'])('goes on with the other when %s fails', async (failing) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    on(session.date);
+    const site = withRuns({ id: 'i1', session });
+    site.failing = failing;
+    storeFixture('benchmark');
+    render(<App />);
+    if (failing === '/events') {
+      await waitFor(() => expect(logOfSession()?.runId).toBe('icu-i1'));
+    } else {
+      await waitFor(() => expect(site.asked.some((p) => p.endsWith('/events/bulk'))).toBe(true));
+    }
+  });
+
+  it('checks nothing while part of the training cannot be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const site = withRuns({ id: 'i1', session });
+    localStorage.setItem(PLAN_KEY, 'garbage');
+    render(<App />);
+    expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+    await act(async () => undefined);
+    expect(site.asked.some((p) => p.endsWith('/activities'))).toBe(false);
+  });
+
+  it.each([
+    ['logs', connection],
+    ['only records', { ...connection, runsSince: undefined }],
+  ])('with the Watch off it %s a run of Health', async (does, stored) => {
+    on(session.date);
+    withRuns();
+    native.platform = 'ios';
+    localStorage.setItem('plansays.intervals', JSON.stringify(stored));
+    localStorage.setItem(OFF_KEY, '1');
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
+    runImport.notify.mockResolvedValue(undefined);
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    watchFinds({ session, workoutId: 'w1' });
+    storeFixture('benchmark');
+    render(<App />);
+    await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
+    expect(logOfSession()?.runId).toBe(does === 'logs' ? 'w1' : undefined);
   });
 });
 

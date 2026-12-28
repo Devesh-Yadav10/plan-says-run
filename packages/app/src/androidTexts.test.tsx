@@ -246,6 +246,15 @@ const waitsForCheck = () => {
   });
 };
 const intervals = () => store('plansays.intervals', { name: 'Anna', settings: true });
+// The newest entry of the list is all that Garmin leaves
+const garminClosed = () => {
+  store('plansays.intervals', { name: 'Anna', settings: true, runsSince: TODAY });
+  keys.set('intervals', JSON.stringify({ kind: 'token', value: 'a-token' }));
+  const left = { id: 'i1', start_date_local: `${TODAY}T07:00:00`, source: 'GARMIN_CONNECT' };
+  vi.stubGlobal('fetch', async (url: string) =>
+    url.includes('/activities') ? Response.json([left]) : Promise.reject(new TypeError('offline')),
+  );
+};
 const noPlan = () => localStorage.clear();
 const firstLaunch = () => {
   localStorage.clear();
@@ -288,6 +297,11 @@ const PAGES: Record<Route['name'], Record<string, Stop>> = {
   settingsGarmin: {
     [at('/settings/garmin')]: { shows: 'Link your watch at intervals.icu' },
     [at('/settings/garmin?ended')]: { seed: intervals, shows: 'Access ended' },
+    [at('/settings/garmin?runs')]: { seed: intervals, shows: 'Get your finished runs' },
+    [at('/settings/garmin?closed')]: {
+      seed: garminClosed,
+      shows: 'Mark your runs as done by hand',
+    },
   },
   settingsServer: {
     [at('/settings/server')]: { shows: 'Connect a server' },

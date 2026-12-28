@@ -31,6 +31,7 @@ import { watchStatusBar } from './lib/statusBar';
 import { initStorage, readStorage, readWriteStorage, trackStore } from './lib/storage';
 import { checkStoredFormat, secureStoredFormat } from './lib/storedFormat';
 import type { StoredFormat } from './lib/storedFormat';
+import { loadWaitingRecordings } from './lib/sync/recordings';
 import { watchTextSize } from './lib/textSize';
 import { applyTheme, handOverTheme, loadTheme } from './lib/theme';
 import { errorName } from './lib/wipe/launch';
@@ -88,7 +89,10 @@ async function start() {
     await clearExports();
     // Before the first render, so no save can write a track while the sweep runs. The web view starts
     // without tracks
-    if (!__SERVED__) await sweepTracks(readStorage, trackStore());
+    if (!__SERVED__) {
+      await loadWaitingRecordings(readStorage, trackStore());
+      await sweepTracks(readStorage, trackStore());
+    }
   }
   watchStatusBar();
   watchTextSize();

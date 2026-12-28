@@ -100,6 +100,22 @@ Reference clone: `reference/openGym` (AGPL-3.0, which matters if you copy code f
   - Suunto: workouts are SuuntoPlus Guides. Users find them on the watch, not in the app's calendar, and
     report no pace ranges on a Race S (forum of intervals.icu, 2022 and April 2026). Not tried yet.
   - The watch shows paces only when a threshold pace for running is set at intervals.icu.
+- **Finished runs from intervals.icu (2026-12-27):** the app reads them with `ACTIVITY:READ`. Not proven with
+  a real account yet.
+  - `GET /api/v1/athlete/0/activities` with `oldest`, `newest` and `fields`: the list, one request per check.
+    An entry names its `source`, such as `GARMIN_CONNECT`, `COROS`, `SUUNTO` or `STRAVA`.
+  - `GET /api/v1/activity/{id}/intervals`: the laps, in `icu_intervals`.
+  - `GET /api/v1/activity/{id}/streams.json?types=time,distance,heartrate`: the curves. The position
+    (`latlng`) is never asked for.
+  - Limits are for the whole app: 100 requests a day per connected runner, at least 5,000 and at most 50,000
+    in total. A 429 can say how long to wait in `Retry-After`.
+  - To check with a real account:
+    - whether the app's registration allows `ACTIVITY:READ`, and whether signing in again replaces the
+      old access;
+    - the shape of a run with laps, a treadmill run and one that isn't analysed yet;
+    - how to tell laps from the intervals that intervals.icu works out itself;
+    - whether the web view can read `Retry-After` (without it the app waits 15 minutes);
+    - what a Garmin entry looks like if Garmin stops sharing.
 - **Other ways with Garmin:**
   - FIT workout files.
   - `python-garminconnect`: unofficial and fragile.

@@ -4,7 +4,7 @@ const { garmin } = textFor('de');
 
 it('says before connecting what is sent, where, and that Suunto is experimental', () => {
   expect(garmin.offer).toBe(
-    'Deine geplanten Läufe gehen an intervals.icu, eine kostenlose Trainingsseite, die sie an Garmin, COROS oder Suunto weitergibt. Wenn dort noch keine Schwellenpace fürs Laufen steht, trägt Plan Says Run die aus deinem Plan ein. Suunto ist experimentell.',
+    'Deine geplanten Läufe gehen an intervals.icu, eine kostenlose Trainingsseite, die sie an Garmin, COROS oder Suunto weitergibt. Wenn dort noch keine Schwellenpace fürs Laufen steht, trägt Plan Says Run die aus deinem Plan ein. Wenn du es erlaubst, kommen deine beendeten Läufe von dort zurück, und ihre geplante Einheit wird als erledigt eingetragen. Dieser Teil und Suunto sind experimentell.',
   );
 });
 
@@ -34,4 +34,16 @@ it('says what is wrong, and what may be left after disconnecting', () => {
         'Deine Läufe ließen sich nicht aus intervals.icu entfernen. Plan Says Run versucht es erneut, wenn du die App das nächste Mal öffnest.',
     },
   });
+});
+
+it('says how the finished runs come in', () => {
+  const { runs } = garmin;
+  expect(runs.offer.title).toBe('Beendete Läufe holen');
+  expect(runs.lastChecked('today', 14, 5)).toBe('Zuletzt geprüft: heute um 14:05 Uhr');
+  expect(runs.lastChecked('2026-12-14', 9, 30)).toBe('Zuletzt geprüft: am 14. Dez. um 09:30 Uhr');
+  expect([1, 2].map(runs.unread)).toEqual([
+    '1 Lauf ließ sich noch nicht lesen. Plan Says Run versucht es erneut.',
+    '2 Läufe ließen sich noch nicht lesen. Plan Says Run versucht es erneut.',
+  ]);
+  expect(runs.closed('android').sub).toBe('Trag deine Läufe vorerst selbst als erledigt ein.');
 });

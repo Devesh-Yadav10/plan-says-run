@@ -46,7 +46,7 @@ import { chainOf, namingOperation, proposalOf } from './operation.js';
 import type { Operation } from './operation.js';
 import { applyProposal, newChainState, recordChange, undoTo, updatePlan } from './plan.js';
 import type { ChainState } from './plan.js';
-import { applyDeletions, importRuns, runAt, snapshot } from './runImport.js';
+import { applyDeletions, importRuns, runAt, snapshot, withoutPlanned } from './runImport.js';
 import type { ImportOutcome } from './runImport.js';
 import {
   followersStart,
@@ -312,12 +312,6 @@ function linked(
   const withPlanned = checkRunSummary({ ...run, planned });
   const runs = doc.runs.map((r) => (r === run ? withPlanned : r));
   return { ...written(doc, after, op.today, cause), runs };
-}
-
-function withoutPlanned(run: RunSummary): RunSummary {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { planned, ...rest } = run;
-  return rest;
 }
 
 function unlinked(

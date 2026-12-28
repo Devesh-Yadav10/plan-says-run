@@ -9,6 +9,7 @@ import { createAppSync } from './appSync';
 import type { ConnectFlow } from './appSync';
 import type { ConnectResult } from './connect';
 import type { Retired, Sync, SyncStatus } from './controller';
+import { waitingRecordings } from './recordings';
 import { loadSyncState } from './state';
 import type { SyncState } from './types';
 
@@ -44,7 +45,7 @@ function stored(
   language: () => string,
 ): Connected | undefined {
   if (!__SERVED__ && !Capacitor.isNativePlatform()) return undefined;
-  const state = loadSyncState(readStorage, localToday(new Date()));
+  const state = loadSyncState(readStorage, localToday(new Date()), waitingRecordings());
   if (state === 'unreadable') {
     console.warn('The sync state could not be read, so nothing is synced');
     return undefined;

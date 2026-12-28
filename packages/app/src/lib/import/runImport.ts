@@ -5,6 +5,7 @@ import { ImportInvariantError, runAt } from '@plansays/training';
 import type { ImportInput, ImportOutcome, ImportState, TrainingDocument } from '@plansays/training';
 import type { Notice, RunImportPlugin } from '@plansays/capacitor-watch';
 import { localToday } from '../dates';
+import { isIntervalsRun } from '../intervals/foundRun';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
 import { readSent } from '../watch/sync';
@@ -17,9 +18,19 @@ type Deps = {
   unsaved: ImportState | undefined;
 };
 
+// The day the run ended, on this phone
+export const dated = <T extends { readonly end: string }>(
+  run: T,
+  today: IsoDate,
+): T & { date: IsoDate } => ({
+  ...run,
+  date: isInstant(run.end) ? localToday(new Date(run.end)) : today,
+});
+
 // What an import needs from Health and the phone: the found runs with the day each ended, the sent
 // record, the import state and the Watch ratings. The ratings are read for every found run and every
-// workout the state names, except in record-only mode, which changes no log.
+// workout the state names, except in record-only mode, which changes no log. Not for those from
+// intervals.icu: Health refuses a whole request for one id it can't have given.
 // The move's undo entry id is left to the sender, made when it sends the import.
 export async function gatherImport(
   deps: Deps,
@@ -40,17 +51,14 @@ export async function gatherImport(
       ...fromWatch.map((f) => f.workoutId),
       ...treadmill.flatMap((t) => (t.workoutId === undefined ? [] : [t.workoutId])),
     ]),
-  ];
+  ].filter((id) => !isIntervalsRun(id));
   const { efforts } =
     recordOnly || workoutIds.length === 0
       ? { efforts: [] }
       : await deps.plugin.efforts({ workoutIds });
   return {
     input: {
-      runs: runs.map((run) => ({
-        ...run,
-        date: isInstant(run.end) ? localToday(new Date(run.end)) : today,
-      })),
+      runs: runs.map((run) => dated(run, today)),
       unreadable: unreadable.map((run) => {
         const ended = Date.parse(run.end);
         return { ...run, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) };

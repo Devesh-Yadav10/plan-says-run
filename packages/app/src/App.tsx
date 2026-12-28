@@ -68,7 +68,9 @@ import type {
 } from '@plansays/training';
 import { isStopped, useCalendarSync } from './lib/calendar/useCalendarSync';
 import type { UnreadTraining } from './lib/calendar/useCalendarSync';
+import { createPause } from './lib/intervals/pause';
 import { garminRemovalText } from './lib/intervals/removalText';
+import { useIntervalsRuns } from './lib/intervals/useIntervalsRuns';
 import { isGarminStopped, useIntervalsSync } from './lib/intervals/useIntervalsSync';
 import { defaultDate, localToday } from './lib/dates';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
@@ -388,8 +390,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return reported(saving);
   };
 
+  // Set below, by the hooks for intervals.icu
+  const runsAllowedRef = useRef(false);
+  const isCheckingRef = useRef((): boolean => false);
   // The watch state re-renders App whenever the loop is turned off or on. With the loop off, runs
-  // are still recorded for Progress, without logging them in the plan
+  // are still recorded for Progress, without logging them in the plan, unless the runner asked for
+  // finished runs at intervals.icu
   const {
     treadmill,
     pendingTreadmill,
@@ -398,16 +404,21 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     importFailedActivitiesOnly,
     active: importing,
     settled: importSettled,
+    importFound,
+    isImporting,
   } = useRunImport({
     chain: loadedPlan,
     enabled: importOn && !welcoming,
-    recordOnly: isWatchOff(),
+    recordOnly: () => isWatchOff() && !runsAllowedRef.current,
     doc: store.doc,
     dispatch: dispatchOp,
     dispatchRuns,
     unsavedImport: store.unsavedImport,
-    // A run on the last day of a plan is logged in it before the plan is archived
-    onPassEnd: () => advanceRef.current(),
+    // A run on the last day of a plan is logged in it before the plan is archived, whichever import
+    // brings it
+    onPassEnd: () => {
+      if (!isCheckingRef.current()) advanceRef.current();
+    },
   });
   // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
   const pendingIds = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
@@ -479,14 +490,29 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   })();
   const calendar = useCalendarSync(unread ?? doc, unit);
   const calendarStopped = isStopped(calendar.state);
+  const [intervalsPause] = useState(() => createPause(() => Date.now()));
   // The start times play no part in what goes to the watch
   const garmin = useIntervalsSync(
     unread === undefined || unread === 'startTimes' ? doc : unread,
     indoor,
     pendingIds,
     unit,
+    intervalsPause,
   );
   const garminStopped = isGarminStopped(garmin.state);
+  const intervalsRuns = useIntervalsRuns({
+    connection: garmin.connection,
+    enabled: !welcoming,
+    unread: unread !== undefined && unread !== 'startTimes',
+    doc: store.doc,
+    importFound,
+    pause: intervalsPause,
+    onCheckEnd: () => {
+      if (!isImporting()) advanceRef.current();
+    },
+  });
+  runsAllowedRef.current = garmin.connection?.runsSince !== undefined;
+  isCheckingRef.current = intervalsRuns.isChecking;
   const backfill = useBackfill({
     active: historyAccess === 'asked' && !welcoming,
     storedIds: runIds,
@@ -660,12 +686,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return sync.subscribe(take);
   }, [sync]);
 
-  // While runs are imported, the passes advance the chain as they end
+  // While runs are imported, the passes and checks advance the chain as they end
   useEffect(() => {
     if (importing) return;
-    advanceRef.current();
+    const advance = () => {
+      if (!isCheckingRef.current()) advanceRef.current();
+    };
+    advance();
     const onVisible = () => {
-      if (document.visibilityState === 'visible') advanceRef.current();
+      if (document.visibilityState === 'visible') advance();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
@@ -1047,7 +1076,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onTurnOn={turnOn}
             calendarStopped={calendarStopped}
             garminStopped={garminStopped}
-            importSettled={importSettled}
+            importSettled={importSettled && intervalsRuns.settled}
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}
             raceResult={recoveryResult}
@@ -1283,7 +1312,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           />
         )}
         {route.name === 'settingsGarmin' && garmin.available && (
-          <SettingsGarmin date={date} garmin={garmin} />
+          <SettingsGarmin date={date} garmin={garmin} runs={intervalsRuns} />
         )}
         {route.name === 'settingsServer' && native && (
           <SettingsServer date={date} server={{ ...server, flow: connectFlow }} />

@@ -2,8 +2,10 @@ import { Capacitor } from '@capacitor/core';
 import type { TrackPoint } from '@plansays/engine';
 import type { ConnectProblem } from '@plansays/text';
 import type { TrainingDocument } from '@plansays/training';
+import { RUNS_KEY, forgetReplaced } from '../intervals/runs';
 import type { PlanStorage } from '../planStore';
 import { loadTrack } from '../runStore';
+import { flushStorage } from '../storage';
 import type { TrackStore } from '../trackStore';
 import type { TrainingStore } from '../trainingStore';
 import { checkAddress } from './client';
@@ -195,9 +197,15 @@ async function download(s: Session, deps: ConnectDeps, got: Download): Promise<C
   const tracks = await serverTracks(s.client, got.doc);
   if ('status' in tracks) return failed(tracks.status);
   const state = stateOf(s, deps, got);
+  const kept = new Set(got.doc.runs.map((r) => r.id));
+  const phoneRuns = deps.store.doc().runs.map((r) => r.id);
+  // Before the replacing, which restarts the app. When that fails the phone still holds the runs
+  const goOnNoting = forgetReplaced(deps.storage, new Set(phoneRuns.filter((id) => !kept.has(id))));
   try {
+    await flushStorage([RUNS_KEY]);
     await deps.replaceAll(got.doc, tracks, () => state);
   } catch (e) {
+    goOnNoting();
     console.error('Could not replace the training from the server', nameOf(e));
     return failed('notReplaced');
   }

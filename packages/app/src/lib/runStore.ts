@@ -2,6 +2,7 @@ import { InvalidRequestError, checkRunSummary, checkTrack } from '@plansays/engi
 import type { RunSummary, TrackPoint } from '@plansays/engine';
 import { describeError } from '@plansays/training';
 import type { PlanStorage } from './planStore';
+import { isRecordingId, recordingId, storedQueue } from './sync/recordings';
 import type { TrackStore } from './trackStore';
 
 export const RUN_SUMMARIES_KEY = 'plansays.runSummaries'; // JSON array of run summaries
@@ -50,9 +51,9 @@ export function loadRuns(storage: Read): {
   return { runs: sortNewest(runs), dropped: list.length - runs.length, indexReadable: true };
 }
 
-// Removes tracks no summary points at, such as one written before the app was killed. Does nothing
-// unless every stored file loaded, every summary in the list is valid and no list is set aside.
-// Returns how many were removed.
+// Removes tracks no summary points at and no change waiting to sync needs, such as one written before
+// the app was killed. Does nothing unless every stored file loaded, every summary in the list is valid
+// and no list is set aside. Returns how many were removed.
 export async function sweepTracks(
   storage: Read & { loaded(): boolean },
   tracks: TrackStore,
@@ -67,8 +68,15 @@ export async function sweepTracks(
     if (storage.getItem(RUNS_REJECTED_KEY) !== null) return 0;
     const { runs, dropped, indexReadable } = loadRuns(storage);
     if (!indexReadable || dropped > 0) return 0;
-    const kept = new Set(runs.map((r) => r.id));
-    orphans = (await tracks.list()).filter((id) => !kept.has(id));
+    const queue = storedQueue(storage);
+    const kept = new Set([
+      ...runs.map((r) => r.id),
+      // A waiting change without its recording falls back to the run's own track
+      ...(queue ?? []).flatMap((e) => [recordingId(e.id), ...e.runs]),
+    ]);
+    orphans = (await tracks.list()).filter(
+      (id) => !kept.has(id) && (queue !== undefined || !isRecordingId(id)),
+    );
   } catch (e) {
     // Launch goes on; the app reads the run list again and shows any error there
     console.warn('Could not check the saved tracks', e);

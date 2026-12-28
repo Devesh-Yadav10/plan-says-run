@@ -1,8 +1,9 @@
+import type { Format } from '../../format.js';
 import type { Text } from '../../text.js';
 
 const AGAIN = 'A Plan Says Run a következő megnyitáskor újra megpróbálja.';
 
-export const GARMIN: Text['garmin'] = {
+export const garminText = (f: Format): Text['garmin'] => ({
   row: {
     on: 'Be',
     off: 'Ki',
@@ -20,11 +21,11 @@ export const GARMIN: Text['garmin'] = {
     },
     connect: {
       title: '2. Csatlakoztasd az intervals.icu oldalt',
-      sub: 'Jelentkezz be ott, és engedélyezd, hogy a Plan Says Run elküldje a futásaidat.',
+      sub: 'Jelentkezz be ott, és engedélyezd, hogy a Plan Says Run elküldje a tervezett futásaidat, és beolvassa a befejezetteket.',
     },
   },
   offer:
-    'A tervezett futásaid az intervals.icu ingyenes edzésoldalra kerülnek, az pedig továbbítja őket a Garminnak, a COROS-nak vagy a Suuntónak. Ha ott még nincs küszöbtempód a futáshoz, a Plan Says Run megadja a tervedben szereplőt. A Suunto támogatása kísérleti.',
+    'A tervezett futásaid az intervals.icu ingyenes edzésoldalra kerülnek, az pedig továbbítja őket a Garminnak, a COROS-nak vagy a Suuntónak. Ha ott még nincs küszöbtempód a futáshoz, a Plan Says Run megadja a tervedben szereplőt. Ha engedélyezed, a befejezett futásaid onnan érkeznek vissza, és a hozzájuk tartozó tervezett edzés teljesítettként jelenik meg. Ez a rész és a Suunto támogatása kísérleti.',
   note: 'A tervezett futásaid az intervals.icu oldalra kerülnek, az pedig továbbítja őket a Garminnak, a COROS-nak vagy a Suuntónak. Akkor frissülnek, amikor a Plan Says Run meg van nyitva. A Garmin a következő 7 nap futásait kapja meg, a mait is beleértve. Az újak néhány perc alatt érnek oda. A Suunto támogatása kísérleti.',
   connectedAs: (name) => `Csatlakoztatva, fiók: ${name}`,
   connected: 'Csatlakoztatva',
@@ -75,7 +76,7 @@ export const GARMIN: Text['garmin'] = {
   disconnect: {
     action: 'Kapcsolat bontása',
     title: 'Bontod a kapcsolatot az intervals.icu oldallal?',
-    note: 'A Plan Says Run törli a következő futásaidat az intervals.icu oldalról, így a Garminból, a COROS-ból vagy a Suuntóból is. A többi edzéshez nem nyúl.',
+    note: 'A Plan Says Run törli a következő futásaidat az intervals.icu oldalról, így a Garminból, a COROS-ból vagy a Suuntóból is. A többi edzéshez nem nyúl. Az ide már megérkezett futásaid megmaradnak.',
     ended:
       'A hozzáférés megszűnt, ezért a Plan Says Run nem tudja törölni a következő futásaidat az intervals.icu oldalról. Ha szeretnéd, hogy törölje őket, előbb csatlakozz újra. Ha most bontod a kapcsolatot, ott te is törölheted őket.',
     anyway: 'Kapcsolat bontása így is',
@@ -87,5 +88,33 @@ export const GARMIN: Text['garmin'] = {
       'Nem sikerült menteni a választásodat. Lehet, hogy az intervals.icu újra csatlakozik, amikor megnyitod a Plan Says Runt. Ha így lesz, bontsd újra a kapcsolatot.',
     failed: `Nem sikerült törölni a futásaidat az intervals.icu oldalról. ${AGAIN}`,
   },
+  runs: {
+    label: 'Befejezett futások',
+    offer: {
+      title: 'Befejezett futásaid lekérése',
+      sub: 'Jelentkezz be újra az intervals.icu oldalon, és engedélyezd, hogy a Plan Says Run beolvassa a tevékenységeidet.',
+    },
+    offerNote:
+      'A Garmintól, a COROS-tól vagy a Suuntótól érkező befejezett futásaid alapján a Plan Says Run teljesítettként jelölheti a tervezett edzést, az ismétléseid tempóival együtt. Térképet és útvonalat nem olvas be. Ez a funkció kísérleti.',
+    note: 'Az órád új futásai akkor érkeznek meg, amikor megnyitod a Plan Says Runt, és a hozzájuk tartozó tervezett edzés teljesítettként jelenik meg. Ez a funkció kísérleti.',
+    checking: 'Új futások keresése…',
+    on: 'Be',
+    lastChecked: (day, hours, minutes) =>
+      `Utolsó ellenőrzés: ${day === 'today' ? 'ma' : `${f.date(day, 'short')},`} ${f.timeOfDay(hours, minutes)}`,
+    unread: (runs) =>
+      `${runs} futást még nem sikerült beolvasni. A Plan Says Run újra megpróbálja.`,
+    failed: { title: 'Nem sikerült lekérni a futásaidat', sub: AGAIN },
+    ended: {
+      title: 'Megszűnt a hozzáférés',
+      sub: 'Csatlakozz újra, hogy megkapd az új futásaidat.',
+    },
+    closed: (device) => ({
+      title: 'A Garmin így már nem adja tovább a futásaidat',
+      sub:
+        device === 'iPhone'
+          ? 'Kapcsold be a Garmin Connect appban az Egészség appba való mentést, és a Plan Says Run onnan kapja meg őket.'
+          : 'Egyelőre te jelöld teljesítettként a futásaidat.',
+    }),
+  },
   stopped: 'A futásaid nem jutnak el az órádra. Koppints ide, és megtudod, miért.',
-};
+});

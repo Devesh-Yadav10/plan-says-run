@@ -1,3 +1,4 @@
+import { SYNC_VERSION } from '@plansays/training';
 import {
   ADMIN,
   Browser,
@@ -252,7 +253,7 @@ describe('the token endpoint', () => {
     expect(answer.access_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const status = await apiGet(server, '/api/status', answer.access_token);
     expect(status.status).toBe(200);
-    expect(await status.json()).toMatchObject({ server: '0.6.0' });
+    expect(await status.json()).toMatchObject({ server: SYNC_VERSION });
   });
 
   it('stores the key only as its hash, with the device name and client', async () => {

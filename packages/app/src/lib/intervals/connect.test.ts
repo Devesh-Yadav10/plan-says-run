@@ -5,19 +5,23 @@ import { connectIntervals, intervalsAuthorizeUrl, readIntervalsCallback } from '
 const STATE = 'state-1';
 
 function setUp({
-  scope = 'CALENDAR:WRITE,SETTINGS:WRITE',
+  scope = 'CALENDAR:WRITE,SETTINGS:WRITE,ACTIVITY:READ',
   callback = `run.plansays.app://intervals?code=c0de&state=${STATE}`,
   signInError,
   saveError,
   fetchError,
+  held,
+  readError,
 }: {
   scope?: string;
   callback?: string;
   signInError?: unknown;
   saveError?: unknown;
   fetchError?: unknown;
+  held?: Access; // from a sign-in before
+  readError?: unknown;
 } = {}) {
-  let saved: Access | undefined;
+  let saved = held;
   const calls: string[] = [];
   const signIn = vi.fn(async (o: { url: string; callbackScheme: string }) => {
     void o;
@@ -29,7 +33,10 @@ function setUp({
     plugin: { signIn },
     newId: () => STATE,
     access: {
-      read: async () => saved,
+      async read() {
+        if (readError !== undefined) throw readError;
+        return saved;
+      },
       async save(access) {
         if (saveError !== undefined) throw saveError;
         saved = access;
@@ -64,10 +71,10 @@ describe('connecting intervals.icu', () => {
     vi.restoreAllMocks();
   });
 
-  it('asks for the calendar and the settings, without a secret', () => {
+  it('asks for the calendar, the settings and the finished runs, without a secret', () => {
     expect(intervalsAuthorizeUrl({ clientId: '12', state: STATE, challenge: 'ch' })).toBe(
       'https://intervals.icu/oauth/authorize?client_id=12&redirect_uri=run.plansays.app%3A%2F%2Fintervals' +
-        '&scope=CALENDAR%3AWRITE%2CSETTINGS%3AWRITE&state=state-1&code_challenge=ch' +
+        '&scope=CALENDAR%3AWRITE%2CSETTINGS%3AWRITE%2CACTIVITY%3AREAD&state=state-1&code_challenge=ch' +
         '&code_challenge_method=S256',
     );
   });
@@ -76,7 +83,7 @@ describe('connecting intervals.icu', () => {
     const { result, saved, calls, signIn } = setUp();
     expect(await result).toEqual({
       kind: 'connected',
-      connection: { name: 'Akos', settings: true },
+      connection: { name: 'Akos', settings: true, runs: true },
     });
     expect(saved()).toEqual({ kind: 'token', value: 'secret' });
     expect(calls).toEqual([EXCHANGE]);
@@ -86,6 +93,56 @@ describe('connecting intervals.icu', () => {
   it('connects without the settings', async () => {
     const { result } = setUp({ scope: 'CALENDAR:WRITE' });
     expect(await result).toMatchObject({ kind: 'connected', connection: { settings: false } });
+  });
+
+  it('connects without the finished runs', async () => {
+    const { result } = setUp({ scope: 'CALENDAR:WRITE,SETTINGS:WRITE' });
+    expect(await result).toEqual({
+      kind: 'connected',
+      connection: { name: 'Akos', settings: true, runs: false },
+    });
+  });
+
+  describe('while connected already', () => {
+    const held = { kind: 'token', value: 'before' } as const;
+
+    it('takes the new access', async () => {
+      const { result, saved, calls } = setUp({ held });
+      expect(await result).toMatchObject({ kind: 'connected' });
+      expect(saved()).toEqual({ kind: 'token', value: 'secret' });
+      expect(calls).toEqual([EXCHANGE]);
+    });
+
+    it('keeps the access before when cancelled', async () => {
+      const { result, saved, calls } = setUp({
+        held,
+        signInError: Object.assign(new Error(), { code: 'cancelled' }),
+      });
+      expect(await result).toEqual({ kind: 'cancelled' });
+      expect(saved()).toEqual(held);
+      expect(calls).toEqual([]);
+    });
+
+    // Ending the new one may end both
+    it.each([
+      ['has no calendar', { scope: 'ACTIVITY:READ' }, 'noCalendar'],
+      ['can’t be kept', { saveError: new Error('secret') }, 'notSaved'],
+    ])('keeps the access before when the new one %s, and ends neither', async (_, p, problem) => {
+      const { result, saved, calls } = setUp({ held, ...p });
+      expect(await result).toEqual({ kind: 'failed', problem });
+      expect(saved()).toEqual(held);
+      expect(calls).toEqual([EXCHANGE]);
+    });
+  });
+
+  it('ends no access when it can’t tell whether another is held', async () => {
+    const { result, calls } = setUp({ scope: 'ACTIVITY:READ', readError: new Error('secret') });
+    expect(await result).toEqual({ kind: 'failed', problem: 'noCalendar' });
+    expect(calls).toEqual([EXCHANGE]);
+    expect(console.warn).toHaveBeenCalledWith(
+      'Could not read the access to intervals.icu',
+      'Error',
+    );
   });
 
   it('ends an access without the calendar', async () => {

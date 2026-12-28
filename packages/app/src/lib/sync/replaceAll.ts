@@ -6,8 +6,9 @@ import { holdStorage, storedKeys } from '../storage';
 import type { StorageHold } from '../storage';
 import { markWelcomed } from '../welcome';
 import { documentKeys, trainingKeys } from './documentKeys';
+import { recordingId, recordingStore, recordingsOf } from './recordings';
 import { SYNC_KEY, saveSyncState } from './state';
-import type { SyncState } from './types';
+import type { QueueEntry, SyncState } from './types';
 
 type Options = { readonly hold?: () => StorageHold; readonly restart?: () => void };
 
@@ -21,12 +22,22 @@ export async function replaceAll(
   { hold: holdIt = holdStorage, restart = restartApp }: Options = {},
 ): Promise<void> {
   const hold = holdIt();
+  // Of the changes still waiting. They stay on failure, as those changes do
+  const waiting = new Set<string>();
+  const nextWaiting = (): QueueEntry | undefined =>
+    state()?.queue.find((e) => !waiting.has(recordingId(e.id)));
   const earlier = new Map<string, string | undefined>();
   try {
     for (const [id, track] of tracks) {
       // Before the write, which can fail halfway
       earlier.set(id, await hold.tracks.read(id));
       await hold.tracks.write(id, JSON.stringify(track));
+    }
+    // Read again after each write, for a change queued meanwhile. Nothing waits from here to the commit
+    for (let entry = nextWaiting(); entry !== undefined; entry = nextWaiting()) {
+      waiting.add(recordingId(entry.id));
+      const recordings = recordingsOf(entry.operation);
+      if (recordings) await recordingStore(() => hold.tracks).write(entry.id, recordings);
     }
     const set = documentKeys(doc);
     const commit = { setItem: (key: string, value: string) => !!set.set(key, value) };
@@ -51,7 +62,7 @@ export async function replaceAll(
   const runs = new Set(doc.runs.map((r) => r.id));
   try {
     for (const id of await hold.tracks.list()) {
-      if (runs.has(id) || tracks.has(id)) continue;
+      if (runs.has(id) || tracks.has(id) || waiting.has(id)) continue;
       try {
         await hold.tracks.remove(id);
       } catch (e) {

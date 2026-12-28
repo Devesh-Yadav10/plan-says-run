@@ -723,7 +723,8 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
   with the average as a dashed line.
 - **Heart rate zones:** one bar in the effort colours with the time and share of each zone. Its row
   opens the zones page, or asks for your max heart rate while there are no zones.
-- **Source:** "Apple Health" or another app.
+- **Source:** "Apple Health" or another app. A run from intervals.icu names the service it came from, such as
+  "Garmin", or "intervals.icu" when that isn't a known one.
 - **Link to a planned run,** a row in its own panel. It shows when the run isn't linked and its calendar
   week has a run of the current plan that is open, or logged as done by hand without a run. Its sheet
   has a row per session, those of the same day first: the name, the weekday and date, and the size. A tap
@@ -870,10 +871,10 @@ light for the top level, T3 to T5 for the pages).
   access, which the runner may not be able to do.
 
 **Garmin, COROS and Suunto page,** on a phone only: the round back button and the title, then one panel
-with a note under it. Back goes to Settings, or to Today when opened from its notice.
+with a note under it, and once connected a second one, "Finished runs". Back goes to Settings, or to Today when opened from its notice.
 - Not connected: two numbered rows. "1. Link your watch at intervals.icu" says what to tick there and opens
   its Connections page; "2. Connect intervals.icu" opens its sign-in. Either can come first. The note says
-  what is sent and that Suunto is experimental. After a disconnect it says how removing the runs went.
+  what is sent, that finished runs come back if allowed, and that this and Suunto are experimental. After a disconnect it says how removing the runs went.
 - Connected: intervals.icu with "Connected as …", a status row like the server's, and "Disconnect". The
   note also says that Garmin gets the runs of the next 7 days, and that new ones can take a few minutes.
 - **Status row,** the most pressing first: Access ended (grey dot, Connect again), "Can't reach
@@ -883,9 +884,23 @@ with a note under it. Back goes to Settings, or to Today when opened from its no
   right at intervals.icu gets a row that opens its settings.
 - **Disconnect** opens a sheet that says the upcoming runs are removed there. When the access has ended
   they can't be, so it offers to connect again first, or to disconnect anyway.
-- Today has a row that leads here when runs don't reach the watch, never for a lost connection.
-- Opening the page looks at intervals.icu again. Coming back to the app does so too, but not within an hour
-  of a look that found nothing wrong, as all runners share the requests the app may make.
+- **Finished runs,** a group of its own with a status, as one part can fail while the other works:
+  - Not allowed yet: a row, "Get your finished runs", that opens the sign-in once more. The note says what
+    comes in, that no map or route is read, and that this is experimental. A sign-in that failed is said
+    before it.
+  - Allowed: one status row. "On" with the time of the last check (green dot), or with "1 run couldn't be read
+    yet. Plan Says Run will try again." before that time (amber), "Checking for new runs…" (no
+    dot), "Can't reach intervals.icu", "Couldn't get your runs", "Isn't being updated" and "Garmin no longer
+    shares your runs this way" (amber), or "Access ended" (grey). The Garmin one says what to do instead:
+    Apple Health on the iPhone, marking runs by hand on Android.
+  - The note says that new runs come in when the app is opened, and that this is experimental. It is left out
+    when the access ended or Garmin stopped sharing. Connect again stays in the first group only.
+- Today has a row that leads here when runs don't reach the watch, never for a lost connection or for
+  finished runs.
+- Opening the page looks at intervals.icu again, for finished runs too. Coming back to the app does so too, but not within an hour
+  of a look that found nothing wrong, as all runners share the requests the app may make. For finished runs
+  it is not within 15 minutes of a check that reached the list; after one that failed the app asks again at
+  the next opening.
 
 **Your server page** (T3 connected, T4 not connected), on a phone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from

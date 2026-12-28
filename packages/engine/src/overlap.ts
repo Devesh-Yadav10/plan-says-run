@@ -2,12 +2,17 @@ import { isAppleSource } from './activity.js';
 import type { RunSummary } from './types.js';
 
 type TimedRun = Pick<RunSummary, 'id' | 'start' | 'end'>;
-type CountableRun = Pick<RunSummary, 'id' | 'start' | 'end' | 'hasTrack' | 'source' | 'distanceM'>;
+type CountableRun = Pick<
+  RunSummary,
+  'id' | 'start' | 'end' | 'hasTrack' | 'planned' | 'source' | 'distanceM'
+>;
 
-// Positive when b is the better copy to count: a track, then Apple, then distance, then id.
+// Positive when b is the better copy to count: a track, then the planned run it was, then Apple,
+// then distance, then id.
 function compareCopies(a: CountableRun, b: CountableRun): number {
   return (
     Number(b.hasTrack) - Number(a.hasTrack) ||
+    Number(b.planned !== undefined) - Number(a.planned !== undefined) ||
     Number(isAppleSource(b.source.bundleId)) - Number(isAppleSource(a.source.bundleId)) ||
     b.distanceM - a.distanceM ||
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)

@@ -3,6 +3,7 @@ import type { RunRecord } from '@plansays/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../test/fixtures/run.json';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns, loadTrack, sweepTracks } from './runStore';
+import { SYNC_KEY } from './sync/state';
 import type { TrackStore } from './trackStore';
 
 const memoryStorage = (entries: Record<string, string> = {}) => {
@@ -115,6 +116,33 @@ describe('sweepTracks', () => {
     const tracks = withTracks(['a', 'b']);
     expect(await sweepTracks(storage, tracks.store)).toBe(1);
     expect([...tracks.files.keys()]).toEqual(['a']);
+  });
+
+  it('keeps the recording of a change waiting to sync, and removes one whose change is gone', async () => {
+    const storage = loadedStorage({
+      [RUN_SUMMARIES_KEY]: '[]',
+      [SYNC_KEY]: JSON.stringify({ queue: [{ id: 'e1', recordings: ['a'] }] }),
+    });
+    const tracks = withTracks(['waiting.e1', 'waiting.e2']);
+    expect(await sweepTracks(storage, tracks.store)).toBe(1);
+    expect([...tracks.files.keys()]).toEqual(['waiting.e1']);
+  });
+
+  it("keeps a waiting run's own track, which can be the only copy of its recording", async () => {
+    const storage = loadedStorage({
+      [RUN_SUMMARIES_KEY]: '[]',
+      [SYNC_KEY]: JSON.stringify({ queue: [{ id: 'e1', recordings: ['a'] }] }),
+    });
+    const tracks = withTracks(['a', 'b']);
+    expect(await sweepTracks(storage, tracks.store)).toBe(1);
+    expect([...tracks.files.keys()]).toEqual(['a']);
+  });
+
+  it('keeps every waiting recording when the sync state is unreadable', async () => {
+    const storage = loadedStorage({ [RUN_SUMMARIES_KEY]: '[]', [SYNC_KEY]: '{' });
+    const tracks = withTracks(['waiting.e1', 'b']);
+    expect(await sweepTracks(storage, tracks.store)).toBe(1);
+    expect([...tracks.files.keys()]).toEqual(['waiting.e1']);
   });
 
   it('keeps every track when the summary list is unreadable', async () => {

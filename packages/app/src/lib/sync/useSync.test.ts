@@ -1,9 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import type { RunRecord } from '@plansays/engine';
 import { applyOperation, emptyDocument, makeOperation } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readStorage, trackStore } from '../storage';
 import type { Saved } from '../trainingStore';
 import type { ConnectFlow } from './appSync';
 import type { ConnectResult } from './connect';
+import { loadWaitingRecordings } from './recordings';
 import { SYNC_KEY } from './state';
 import type { SyncState } from './types';
 import { useSync } from './useSync';
@@ -96,6 +99,52 @@ describe('useSync', () => {
     const { result } = renderHook(() => useSync(store, language));
     expect(result.current.sync?.connection()).toEqual(state.connection);
     expect(result.current.status).toEqual({ kind: 'upToDate' });
+  });
+
+  it('keeps the recording of a waiting run beside the tracks, and has it again after a restart', async () => {
+    serverConnect.getKey.mockResolvedValue({ key: 'key' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('offline'))),
+    );
+    localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+    let shown = emptyDocument;
+    const live = { ...store, doc: () => shown };
+    const first = renderHook(() => useSync(live, language));
+    const run: RunRecord = {
+      id: 'r1',
+      source: { bundleId: 'com.apple.health' },
+      start: '2026-12-15T09:00:00.000Z',
+      end: '2026-12-15T09:02:10.000Z',
+      date: '2026-12-15',
+      location: 'outdoor',
+      distanceM: 180,
+      movingS: 60,
+      elapsedS: 130,
+      track: [
+        { t: 0, d: 0, hr: 141 },
+        { t: 60, d: 180, hr: 142 },
+      ],
+    };
+    const record = makeOperation(
+      { op: 'recordRuns', args: { records: [run] } },
+      { today: '2026-12-16', at: '2026-12-16T09:30:00.000Z' },
+      [],
+    );
+    shown = applyOperation(shown, record).doc;
+    act(() => first.result.current.changed(record));
+    const id = (JSON.parse(localStorage.getItem(SYNC_KEY) ?? '') as SyncState).queue[0]?.id;
+    const file = `plansays.track.waiting.${id}`;
+    await waitFor(() => expect(localStorage.getItem(file)).toBe(JSON.stringify({ r1: run.track })));
+    first.unmount();
+
+    await loadWaitingRecordings(readStorage, trackStore());
+    const { result } = renderHook(() => useSync(live, language));
+    // The restarted sync writes it again from what it loaded
+    localStorage.removeItem(file);
+    act(() => result.current.changed(op('mi')));
+    await waitFor(() => expect(localStorage.getItem(file)).toBe(JSON.stringify({ r1: run.track })));
+    vi.unstubAllGlobals();
   });
 
   it('connect starts a sync from the given state; a second connect is refused', () => {

@@ -9,8 +9,11 @@ import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Row } from '../components/ui/Row';
+import { localToday } from '../lib/dates';
 import { garminRemovalText } from '../lib/intervals/removalText';
+import type { RunsState, RunsSync } from '../lib/intervals/useIntervalsRuns';
 import type { GarminState, GarminSync } from '../lib/intervals/useIntervalsSync';
+import { device } from '../lib/phone';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 
@@ -50,6 +53,38 @@ function statusOf(state: GarminState, words: Text['garmin']): Status {
   }
 }
 
+function runsStatusOf(state: RunsState, words: Text['garmin']): Status {
+  const { runs } = words;
+  switch (state.kind) {
+    case 'off':
+    case 'checking':
+      return { title: runs.checking };
+    case 'notAllowed':
+      return runs.offer;
+    case 'ended':
+      return { ...runs.ended, tone: 'off' };
+    case 'failed':
+      return { ...runs.failed, tone: 'warn' };
+    case 'offline':
+    case 'unreadable':
+      return { ...words[state.kind], tone: 'warn' };
+    case 'on': {
+      if (state.closed) return { ...runs.closed(device()), tone: 'warn' };
+      const at = new Date(state.at);
+      const day = localToday(at);
+      const said = day === localToday(new Date()) ? 'today' : day;
+      const sub = runs.lastChecked(said, at.getHours(), at.getMinutes());
+      if (state.unread > 0) {
+        return { title: runs.on, sub: `${runs.unread(state.unread)} ${sub}`, tone: 'warn' };
+      }
+      return { title: runs.on, sub, tone: 'good' };
+    }
+  }
+}
+
+const StatusDot = ({ tone }: { tone: Status['tone'] | undefined }) =>
+  tone !== undefined && <span className="status-dot" data-tone={tone} aria-hidden="true" />;
+
 function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): void }) {
   const { garmin: words, shared } = useText();
   const ended = garmin.state.kind === 'ended';
@@ -87,12 +122,51 @@ function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): v
   );
 }
 
-function Connected({ garmin, name }: { garmin: GarminSync; name: string }) {
+// problem: of the sign-in that the offer started
+function FinishedRuns({
+  garmin,
+  state,
+  problem,
+}: {
+  garmin: GarminSync;
+  state: RunsState;
+  problem: string | undefined;
+}) {
+  const { garmin: words } = useText();
+  const { runs } = words;
+  const { title, sub, tone } = runsStatusOf(state, words);
+  if (state.kind === 'notAllowed')
+    return (
+      <Group
+        label={runs.label}
+        note={problem === undefined ? runs.offerNote : `${problem} ${runs.offerNote}`}
+        noteLive
+      >
+        <Row
+          {...(garmin.connecting ? { title: words.connecting } : { title, sub })}
+          disabled={garmin.connecting}
+          onClick={() => void garmin.connect()}
+        />
+      </Group>
+    );
+  // No new runs come in then
+  const isOver = state.kind === 'ended' || (state.kind === 'on' && state.closed);
+  return (
+    <Group label={runs.label} note={isOver ? undefined : runs.note}>
+      <Row title={title} ownWords sub={sub} end={<StatusDot tone={tone} />} />
+    </Group>
+  );
+}
+
+function Connected({ garmin, runs, name }: { garmin: GarminSync; runs: RunsState; name: string }) {
   const { garmin: words } = useText();
   const [leaving, setLeaving] = useState(false);
+  const problem = garmin.problem && words.problem[garmin.problem];
+  // Beside the button that was pressed: with the access ended that is Connect again
+  const isOfOffer = runs.kind === 'notAllowed' && garmin.state.kind !== 'ended';
   const { title, sub, tone, action } = statusOf(garmin.state, words);
   const said = [
-    garmin.problem && words.problem[garmin.problem],
+    isOfOffer ? undefined : problem,
     garminRemovalText(garmin.removal, words),
     words.note,
   ].filter((note) => note !== undefined);
@@ -106,9 +180,7 @@ function Connected({ garmin, name }: { garmin: GarminSync; name: string }) {
           sub={sub}
           end={
             <>
-              {tone !== undefined && (
-                <span className="status-dot" data-tone={tone} aria-hidden="true" />
-              )}
+              <StatusDot tone={tone} />
               {action === 'connect' && (
                 <Button
                   kind="quiet"
@@ -134,15 +206,31 @@ function Connected({ garmin, name }: { garmin: GarminSync; name: string }) {
           onClick={() => setLeaving(true)}
         />
       </Group>
+      <FinishedRuns garmin={garmin} state={runs} problem={isOfOffer ? problem : undefined} />
       {leaving && <DisconnectSheet garmin={garmin} onClose={() => setLeaving(false)} />}
     </>
   );
 }
 
-export function SettingsGarmin({ date, garmin }: { date: IsoDate; garmin: GarminSync }) {
+export function SettingsGarmin({
+  date,
+  garmin,
+  runs,
+}: {
+  date: IsoDate;
+  garmin: GarminSync;
+  runs: RunsSync;
+}) {
   const { shared } = useText();
   const { check } = garmin;
+  const { check: checkRuns } = runs;
   useEffect(() => check(), [check]);
+  useEffect(() => checkRuns(), [checkRuns]);
+  // Both use the same access, and only the sending part offers to connect again
+  const onlyRunsEnded = runs.state.kind === 'ended' && garmin.state.kind !== 'ended';
+  useEffect(() => {
+    if (onlyRunsEnded) check();
+  }, [onlyRunsEnded, check]);
   return (
     <div className="settings">
       <PageHeader
@@ -156,7 +244,7 @@ export function SettingsGarmin({ date, garmin }: { date: IsoDate; garmin: Garmin
       {garmin.name === undefined ? (
         <GarminConnectSteps garmin={garmin} />
       ) : (
-        <Connected garmin={garmin} name={garmin.name} />
+        <Connected garmin={garmin} runs={runs.state} name={garmin.name} />
       )}
     </div>
   );

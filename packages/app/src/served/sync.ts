@@ -20,5 +20,7 @@ export function createServedSync(
     replaceAll: 'inPlace',
     // The name only: a message can carry a document
     onError: (e) => console.error('Sync stopped', e instanceof Error ? e.name : typeof e),
+    // The page keeps its sync state in memory only
+    recordings: { write: () => Promise.resolve(), remove: () => Promise.resolve() },
   });
 }

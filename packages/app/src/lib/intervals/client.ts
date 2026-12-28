@@ -1,11 +1,35 @@
+import { isInstant } from '@plansays/engine';
 import type { IsoDate } from '@plansays/engine';
 import { isRecord } from '@plansays/training';
 import type { IntervalsEvent, IntervalsWorkout } from '@plansays/training';
+import { isValidIsoDate } from '../dates';
 
 const HOST = 'https://intervals.icu';
 // 0: the athlete the access belongs to
 const ATHLETE = `${HOST}/api/v1/athlete/0`;
+const ACTIVITY = `${HOST}/api/v1/activity`;
 const TIMEOUT_MS = 20_000;
+const ACTIVITY_FIELDS = [
+  'id',
+  'start_date_local',
+  'start_date',
+  'type',
+  'source',
+  'elapsed_time',
+  'moving_time',
+  'distance',
+  'total_elevation_gain',
+  'total_elevation_loss',
+  'trainer',
+  'analyzed',
+].join(',');
+const LAP_FIELDS = 'icu_intervals.elapsed_time,icu_intervals.moving_time,icu_intervals.distance';
+// Never the position
+const CURVE_TYPES = 'time,distance,heartrate';
+// It ends up in a path, in the name of a file and in a backup, which takes no other characters
+const ACTIVITY_ID = /^[A-Za-z0-9-]{1,80}$/;
+// A shorter lap is the watch being stopped
+const SHORTEST_LAP_S = 5;
 
 // key: the runner's own API key, only in a developer's build
 export type Access = { readonly kind: 'token' | 'key'; readonly value: string };
@@ -16,10 +40,17 @@ export type IntervalsFailure = 'ended' | 'forbidden' | 'offline' | 'busy' | 'fai
 
 export class IntervalsError extends Error {
   override readonly name = 'IntervalsError';
-  constructor(readonly reason: IntervalsFailure) {
+  // retryAfterMs: how long intervals.icu asks to wait when it is busy, when it says. detail: the HTTP
+  // status, or an answer that makes no sense; undefined without an answer
+  constructor(
+    readonly reason: IntervalsFailure,
+    readonly retryAfterMs?: number,
+    readonly detail?: number | 'unreadable',
+  ) {
     super(reason);
   }
 }
+const unreadable = () => new IntervalsError('failed', undefined, 'unreadable');
 
 // refused: a watch service did not take it
 export type FoundEvent = IntervalsEvent & { readonly refused: boolean };
@@ -28,6 +59,29 @@ export type Services = {
   readonly garmin: boolean | undefined;
   readonly coros: boolean | undefined;
   readonly suunto: boolean | undefined;
+};
+
+// What the list says of a finished activity. Missing: intervals.icu doesn't say, or it makes no sense
+export type FoundActivity = {
+  readonly id?: string;
+  readonly date?: IsoDate; // the local day it started
+  readonly source?: string;
+  readonly type?: string;
+  readonly start?: string; // ISO instant, always with Z
+  readonly elapsedS?: number;
+  readonly movingS?: number;
+  readonly distanceM?: number;
+  readonly ascentM?: number;
+  readonly descentM?: number;
+  readonly indoor: boolean;
+  readonly analyzed: boolean;
+};
+export type Lap = { readonly durationS: number; readonly distanceM: number };
+// The samples of each belong to the time at the same place; null: none was taken
+export type Curves = {
+  readonly time: readonly number[];
+  readonly distance?: readonly (number | null)[];
+  readonly heartRate?: readonly (number | null)[];
 };
 
 export interface IntervalsClient {
@@ -45,17 +99,22 @@ export interface IntervalsClient {
   }>;
   connections(): Promise<Services>;
   setThreshold(mps: number): Promise<void>;
+  // Of every kind and source
+  activities(oldest: IsoDate, newest: IsoDate): Promise<readonly FoundActivity[]>;
+  laps(id: string): Promise<readonly Lap[]>;
+  // Undefined when it has none
+  curves(id: string): Promise<Curves | undefined>;
   // Ends the access
   disconnect(): Promise<void>;
 }
 
 function objectOf(v: unknown): Record<string, unknown> {
-  if (!isRecord(v)) throw new IntervalsError('failed');
+  if (!isRecord(v)) throw unreadable();
   return v;
 }
 
 function listOf(v: unknown): readonly unknown[] {
-  if (!Array.isArray(v)) throw new IntervalsError('failed');
+  if (!Array.isArray(v)) throw unreadable();
   return v;
 }
 
@@ -65,7 +124,7 @@ function eventOf(raw: unknown): FoundEvent {
   const e = objectOf(raw);
   const { id, start_date_local: start } = e;
   if (!Number.isSafeInteger(id) || typeof start !== 'string' || !/^\d{4}-\d\d-\d\d/.test(start)) {
-    throw new IntervalsError('failed');
+    throw unreadable();
   }
   const text = (key: string) => (typeof e[key] === 'string' ? e[key] : undefined);
   const [externalId, name, description, type] = [
@@ -94,6 +153,68 @@ function thresholdOf(settings: unknown): number | 'none' | undefined {
   return typeof mps === 'number' && mps > 0 ? mps : 'none';
 }
 
+const amount = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
+const word = (v: unknown): string | undefined =>
+  typeof v === 'string' && v !== '' ? v : undefined;
+
+// A time without a zone is UTC
+function instantOf(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const start = [v, `${v}Z`].find(isInstant);
+  return start === undefined ? undefined : new Date(start).toISOString();
+}
+
+function activityOf(a: unknown): FoundActivity {
+  if (!isRecord(a)) return { indoor: false, analyzed: false };
+  const id = word(a['id']);
+  const date = word(a['start_date_local'])?.slice(0, 10);
+  const start = instantOf(a['start_date']);
+  const source = word(a['source']);
+  const type = word(a['type']);
+  const elapsedS = amount(a['elapsed_time']);
+  const movingS = amount(a['moving_time']);
+  const distanceM = amount(a['distance']);
+  const ascentM = amount(a['total_elevation_gain']);
+  const descentM = amount(a['total_elevation_loss']);
+  return {
+    ...(id !== undefined && ACTIVITY_ID.test(id) && { id }),
+    ...(date !== undefined && isValidIsoDate(date) && { date }),
+    ...(start !== undefined && { start }),
+    ...(source !== undefined && { source }),
+    ...(type !== undefined && { type }),
+    ...(elapsedS !== undefined && { elapsedS }),
+    ...(movingS !== undefined && { movingS }),
+    ...(distanceM !== undefined && { distanceM }),
+    ...(ascentM !== undefined && { ascentM }),
+    ...(descentM !== undefined && { descentM }),
+    indoor: a['trainer'] === true || type === 'VirtualRun',
+    analyzed: word(a['analyzed']) !== undefined, // when it was
+  };
+}
+
+function lapOf(raw: unknown): Lap {
+  const lap = objectOf(raw);
+  // A standing rest has no moving time
+  const seconds = amount(lap['elapsed_time']) ?? amount(lap['moving_time']);
+  if (seconds === undefined) throw unreadable();
+  return { durationS: Math.round(seconds), distanceM: amount(lap['distance']) ?? 0 };
+}
+
+function curvesOf(streams: readonly unknown[]): Curves | undefined {
+  const samples = (type: string): (number | null)[] | undefined => {
+    const data = streams.filter(isRecord).find((s) => s['type'] === type)?.['data'];
+    if (!Array.isArray(data)) return undefined;
+    const numbers = data.map((v: unknown) => amount(v) ?? null);
+    return numbers.some((n) => n !== null) ? numbers : undefined;
+  };
+  const time = samples('time');
+  if (!time?.every((s) => s !== null)) return undefined;
+  const distance = samples('distance');
+  const heartRate = samples('heartrate');
+  return { time, ...(distance && { distance }), ...(heartRate && { heartRate }) };
+}
+
 const bodyOf = ({ externalId, date, name, description }: IntervalsWorkout) => ({
   category: 'WORKOUT',
   type: 'Run',
@@ -103,6 +224,15 @@ const bodyOf = ({ externalId, date, name, description }: IntervalsWorkout) => ({
   name,
   description,
 });
+
+// Seconds or a date. Undefined when it can't be read, or when that time is over
+function retryAfterMs(answer: Response): number | undefined {
+  const said = answer.headers.get('Retry-After') ?? '';
+  let ms = 0;
+  if (/^\d+$/.test(said)) ms = Number(said) * 1000;
+  else if (/ GMT$/.test(said)) ms = Date.parse(said) - Date.now();
+  return ms > 0 ? ms : undefined;
+}
 
 // The answer, whatever its status
 async function request(fetchFn: typeof fetch, url: string, init: RequestInit): Promise<Response> {
@@ -117,9 +247,13 @@ async function request(fetchFn: typeof fetch, url: string, init: RequestInit): P
   } catch {
     throw new IntervalsError('offline');
   }
-  if (answer.status === 429) throw new IntervalsError('busy');
-  if (answer.status >= 500) throw new IntervalsError('offline');
+  if (answer.status === 429) throw new IntervalsError('busy', retryAfterMs(answer), 429);
   return answer;
+}
+
+function checkOk(answer: Response): void {
+  if (answer.status >= 500) throw new IntervalsError('offline', undefined, answer.status);
+  if (!answer.ok) throw new IntervalsError('failed', undefined, answer.status);
 }
 
 async function jsonOf(answer: Response): Promise<unknown> {
@@ -127,7 +261,7 @@ async function jsonOf(answer: Response): Promise<unknown> {
     return await answer.json();
   } catch (e) {
     // Any other error: the connection was lost halfway
-    throw new IntervalsError(e instanceof SyntaxError ? 'failed' : 'offline');
+    throw e instanceof SyntaxError ? unreadable() : new IntervalsError('offline');
   }
 }
 
@@ -151,23 +285,31 @@ export function intervalsClient(
       },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
-    if (answer.status === 401) throw new IntervalsError('ended');
-    if (answer.status === 403) throw new IntervalsError('forbidden');
+    if (answer.status === 401) throw new IntervalsError('ended', undefined, 401);
+    if (answer.status === 403) throw new IntervalsError('forbidden', undefined, 403);
     return answer;
   }
   async function ok(...args: Parameters<typeof call>): Promise<Response> {
     const answer = await call(...args);
-    if (!answer.ok) throw new IntervalsError('failed');
+    checkOk(answer);
     return answer;
   }
   const read = async (url: string): Promise<unknown> => jsonOf(await ok('GET', url));
+  // Undefined when intervals.icu doesn't know the run, or not any more. Failed when it is down as well:
+  // one run that never works must not hold up the others
+  async function readOfRun(url: string): Promise<unknown> {
+    const answer = await call('GET', url);
+    if (answer.status === 404) return undefined;
+    if (!answer.ok) throw new IntervalsError('failed', undefined, answer.status);
+    return jsonOf(answer);
+  }
   // Without the calendar the access is of no use, so one that lost it has ended
   async function onCalendar<T>(task: () => Promise<T>): Promise<T> {
     try {
       return await task();
     } catch (e) {
       if (e instanceof IntervalsError && e.reason === 'forbidden')
-        throw new IntervalsError('ended');
+        throw new IntervalsError('ended', undefined, e.detail);
       throw e;
     }
   }
@@ -213,6 +355,21 @@ export function intervalsClient(
     async setThreshold(mps) {
       await ok('PUT', `${ATHLETE}/sport-settings/Run?recalcHrZones=false`, { threshold_pace: mps });
     },
+    async activities(oldest, newest) {
+      const query = `oldest=${oldest}&newest=${newest}&fields=${ACTIVITY_FIELDS}`;
+      return listOf(await read(`${ATHLETE}/activities?${query}`)).map(activityOf);
+    },
+    async laps(id) {
+      const answer = await readOfRun(`${ACTIVITY}/${id}/intervals?fields=${LAP_FIELDS}`);
+      const laps = answer === undefined ? undefined : objectOf(answer)['icu_intervals'];
+      return listOf(laps ?? [])
+        .map(lapOf)
+        .filter(({ durationS }) => durationS >= SHORTEST_LAP_S);
+    },
+    async curves(id) {
+      const answer = await readOfRun(`${ACTIVITY}/${id}/streams.json?types=${CURVE_TYPES}`);
+      return answer === undefined ? undefined : curvesOf(listOf(answer));
+    },
     async disconnect() {
       // A key belongs to the runner, not to the app
       if (access.kind === 'token') await ok('DELETE', `${HOST}/api/v1/disconnect-app`);
@@ -235,13 +392,13 @@ export async function exchangeCode(
       code_verifier: p.verifier,
     }),
   });
-  if (!answer.ok) throw new IntervalsError('failed');
+  checkOk(answer);
   const got = objectOf(await jsonOf(answer));
   const { access_token: token, scope } = got;
   const athlete = isRecord(got['athlete']) ? got['athlete'] : {};
   const { id, name } = athlete;
   if (typeof token !== 'string' || token === '' || typeof scope !== 'string') {
-    throw new IntervalsError('failed');
+    throw unreadable();
   }
   return {
     token,

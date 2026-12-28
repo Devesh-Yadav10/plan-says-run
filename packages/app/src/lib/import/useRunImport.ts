@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { RunImport } from '@plansays/capacitor-watch';
 import type { NativeActivity } from '@plansays/capacitor-watch';
-import { ImportInvariantError, makeOperation, renamedIn } from '@plansays/training';
+import { ImportInvariantError, makeOperation, recordOf, renamedIn } from '@plansays/training';
 import type {
   ChainState,
   ImportInput,
@@ -13,6 +13,7 @@ import type {
 import { localToday } from '../dates';
 import { goToHash } from '../navigation';
 import { ACTIVITIES_KEY } from '../activityStore';
+import type { ImportFound } from '../intervals/runs';
 import { phone } from '../phone';
 import { PLAN_KEY, newId } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
@@ -36,14 +37,14 @@ import {
   withoutTreadmillRun,
 } from './importState';
 import type { PendingTreadmill } from './importState';
-import { gatherImport, noticesOf } from './runImport';
+import { dated, gatherImport, noticesOf } from './runImport';
 
 type Options = {
   // The chain the app shows
   chain: ChainState | undefined;
   enabled: boolean;
-  // Records the runs without logging them in the plan
-  recordOnly: boolean;
+  // Whether a pass records the runs without logging them in the plan
+  recordOnly: () => boolean;
   // The newest document, also before the app re-renders with it
   doc: () => TrainingDocument;
   dispatch: TrainingStore['dispatch'];
@@ -53,6 +54,11 @@ type Options = {
   // after a pass the locked phone stopped
   onPassEnd?: () => void;
 };
+
+// For logs, which show only the name
+class NotSavedError extends Error {
+  override readonly name = 'NotSavedError';
+}
 
 // An operation made now; the import needs no waiting treadmill runs
 function operationOf<T extends OperationBody>(body: (now: Date) => T) {
@@ -121,6 +127,10 @@ export function useRunImport({
   importFailedActivitiesOnly: boolean;
   active: boolean;
   settled: boolean;
+  // Runs of another source than Health
+  importFound: ImportFound;
+  // A pass runs, or waits for its turn or for the phone to be unlocked
+  isImporting: () => boolean;
 } {
   const { health } = phone();
   const [treadmill, setTreadmill] = useState(() => loadImportState(readWriteStorage).treadmill);
@@ -156,6 +166,15 @@ export function useRunImport({
   // True while a pass runs; `again` asks for one more pass once it ends
   const busy = useRef(false);
   const again = useRef(false);
+  // The last pass was stopped by the locked phone; one runs again once it is unlocked
+  const locked = useRef(false);
+  // A pass and an import of runs found elsewhere never overlap, as each writes the import state it read
+  const lastTurn = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = useCallback(<T>(task: () => Promise<T>): Promise<T> => {
+    const turn = lastTurn.current.then(task);
+    lastTurn.current = turn.catch(() => undefined);
+    return turn;
+  }, []);
   // Unlinked runs, as a pass may have read the import state before
   const forgotten = useRef(new Set<string>());
   const withoutForgotten = useCallback(
@@ -226,6 +245,71 @@ export function useRunImport({
     return { handled, failed: false };
   }, []);
 
+  // Resolves once all of it is on disk; rejects when it isn't
+  const importIntoPlan = useCallback(
+    async (input: Omit<ImportInput, 'moveEntryId'>) => {
+      const op = operationOf((now) => ({
+        op: 'importRuns' as const,
+        args: {
+          ...input,
+          treadmill: withoutForgotten(input.treadmill),
+          moveEntryId: newId(now),
+        },
+      }));
+      const before = docRef.current();
+      // Applied at once; the records, the import state and the plan are saved in that order
+      const saving = dispatchRunsRef.current(op);
+      const after = docRef.current();
+      const { outcome, saved } = await saving;
+      if (outcome.kind !== 'import') {
+        throw new ImportInvariantError('The import gave no import outcome');
+      }
+      for (const warning of outcome.warnings) console.warn(warning);
+      // Unacknowledged runs come back on a later pass
+      if (!saved) throw new NotSavedError('The imported runs were not saved');
+      // Same content keeps the same list, so the watch sync does not run again for nothing
+      const waiting = treadmillAfter(
+        withoutForgotten(outcome.state.treadmill),
+        after.chain,
+        docRef.current().chain,
+      );
+      setTreadmill((prev) => (JSON.stringify(prev) === JSON.stringify(waiting) ? prev : waiting));
+      await flushStorage([PLAN_KEY, IMPORT_KEY]);
+      return { before, after, outcome, today: op.today };
+    },
+    [withoutForgotten],
+  );
+
+  const importFound = useCallback<ImportFound>(
+    (found, isCurrent) =>
+      inTurn(async () => {
+        if (!isCurrent()) throw new Error('The runs are no longer wanted');
+        const today = localToday(new Date());
+        const runs = found.map((run) => dated(run, today));
+        if (docRef.current().chain !== undefined) {
+          const { fromWatch, treadmill } =
+            unsavedImportRef.current() ?? loadImportState(readWriteStorage);
+          await importIntoPlan({
+            runs,
+            unreadable: [],
+            sent: {},
+            recordOnly: false,
+            fromWatch,
+            treadmill,
+            efforts: [],
+          });
+          return;
+        }
+        const records = runs.flatMap((run) => recordOf(run, run.date, console.warn) ?? []);
+        const op = operationOf(() => ({ op: 'recordRuns' as const, args: { records } }));
+        if (!(await dispatchRunsRef.current(op)).saved) {
+          throw new NotSavedError('The runs were not saved');
+        }
+        await flushStorage([RUN_SUMMARIES_KEY]);
+      }),
+    [inTurn, importIntoPlan],
+  );
+
   // Saves before it acknowledges, so a run is only marked handled once its log is kept. A save
   // that failed leaves its changes to be written with the next one, so a later pass acknowledges
   // the runs once everything is on disk. Reports whether the pass failed; undefined when it ran no
@@ -240,39 +324,13 @@ export function useRunImport({
     const { input: gathered, failed } = await gatherImport(
       { plugin: RunImport, storage: readWriteStorage, unsaved: unsavedImportRef.current() },
       localToday(new Date()),
-      recordOnlyRef.current,
+      recordOnlyRef.current(),
     );
     const input = followingChanges(gathered, read, docRef.current());
-    const op = operationOf((now) => ({
-      op: 'importRuns' as const,
-      args: {
-        ...input,
-        treadmill: withoutForgotten(input.treadmill),
-        moveEntryId: newId(now),
-      },
-    }));
-    const before = docRef.current();
-    // Applied at once; the records, the import state and the plan are saved in that order
-    const saving = dispatchRunsRef.current(op);
-    const after = docRef.current();
-    const { outcome, saved } = await saving;
-    if (outcome.kind !== 'import') {
-      throw new ImportInvariantError('The import gave no import outcome');
-    }
-    for (const warning of outcome.warnings) console.warn(warning);
-    // Unacknowledged runs come back on a later pass
-    if (!saved) throw new Error('The imported runs were not saved');
-    // Same content keeps the same list, so the watch sync does not run again for nothing
-    const waiting = treadmillAfter(
-      withoutForgotten(outcome.state.treadmill),
-      after.chain,
-      docRef.current().chain,
-    );
-    setTreadmill((prev) => (JSON.stringify(prev) === JSON.stringify(waiting) ? prev : waiting));
-    await flushStorage([PLAN_KEY, IMPORT_KEY]);
+    const { before, after, outcome, today } = await importIntoPlan(input);
     const activities = await saveActivityPass();
     // A notification that cannot be posted must not hold back the acknowledgement
-    const notices = noticesOf(before, after, outcome, op.today, textRef.current, input.runs);
+    const notices = noticesOf(before, after, outcome, today, textRef.current, input.runs);
     for (const notice of notices) {
       await RunImport.notify(notice).catch((e: unknown) =>
         console.error('Could not post a run notification', e),
@@ -287,7 +345,7 @@ export function useRunImport({
     await followDeletions();
     if (outcome.waiting || failed > 0) return true;
     return activities.failed ? 'activities' : false;
-  }, [followDeletions, saveActivityPass, withoutForgotten]);
+  }, [followDeletions, saveActivityPass, importIntoPlan]);
 
   // One pass at a time; requests made meanwhile run one more pass. finished() releases
   // the background time HealthKit gave the app, also after a failure.
@@ -298,16 +356,14 @@ export function useRunImport({
     }
     busy.current = true;
     try {
-      // A locked phone cannot be read, so a run on a plan's last day may still be unread
-      let locked = false;
       do {
         again.current = false;
-        locked = false;
-        const failed = await pass().catch((e: unknown) => {
+        locked.current = false;
+        const failed = await inTurn(pass).catch((e: unknown) => {
           // The next pass after unlocking is not a retry of a failure
           if (isLockedError(e)) {
             console.info('Run import waits for the phone to unlock');
-            locked = true;
+            locked.current = true;
             return undefined;
           }
           console.error('Run import failed', e);
@@ -325,7 +381,8 @@ export function useRunImport({
           setActivitiesOnly(false);
         }
       } while (again.current);
-      if (!locked) onPassEndRef.current?.();
+      // A locked phone cannot be read, so a run on a plan's last day may still be unread
+      if (!locked.current) onPassEndRef.current?.();
     } finally {
       busy.current = false;
       setPassEnded(true);
@@ -333,7 +390,7 @@ export function useRunImport({
         console.error('Could not end the run import', e),
       );
     }
-  }, [pass]);
+  }, [pass, inTurn]);
 
   const active = health && enabled;
 
@@ -348,6 +405,7 @@ export function useRunImport({
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       stop();
+      locked.current = false;
     };
   }, [active, run]);
 
@@ -377,5 +435,7 @@ export function useRunImport({
     importFailedActivitiesOnly: activitiesOnly,
     active,
     settled: !active || plan === undefined || passEnded,
+    importFound,
+    isImporting: useCallback(() => busy.current || locked.current, []),
   };
 }

@@ -1,10 +1,11 @@
+import type { Format } from '../../format.js';
 import { pluralIn } from '../../plural.js';
 import type { Text } from '../../text.js';
 
 const plural = pluralIn('de');
 const AGAIN = 'Plan Says Run versucht es erneut, wenn du die App das nächste Mal öffnest.';
 
-export const GARMIN: Text['garmin'] = {
+export const garminText = (f: Format): Text['garmin'] => ({
   row: {
     on: 'Ein',
     off: 'Aus',
@@ -22,11 +23,11 @@ export const GARMIN: Text['garmin'] = {
     },
     connect: {
       title: '2. intervals.icu verbinden',
-      sub: 'Melde dich dort an und erlaube Plan Says Run, deine Läufe zu senden.',
+      sub: 'Melde dich dort an und erlaube Plan Says Run, deine geplanten Läufe zu senden und deine beendeten zu lesen.',
     },
   },
   offer:
-    'Deine geplanten Läufe gehen an intervals.icu, eine kostenlose Trainingsseite, die sie an Garmin, COROS oder Suunto weitergibt. Wenn dort noch keine Schwellenpace fürs Laufen steht, trägt Plan Says Run die aus deinem Plan ein. Suunto ist experimentell.',
+    'Deine geplanten Läufe gehen an intervals.icu, eine kostenlose Trainingsseite, die sie an Garmin, COROS oder Suunto weitergibt. Wenn dort noch keine Schwellenpace fürs Laufen steht, trägt Plan Says Run die aus deinem Plan ein. Wenn du es erlaubst, kommen deine beendeten Läufe von dort zurück, und ihre geplante Einheit wird als erledigt eingetragen. Dieser Teil und Suunto sind experimentell.',
   note: 'Deine geplanten Läufe gehen an intervals.icu, das sie an Garmin, COROS oder Suunto weitergibt. Sie werden aktualisiert, während Plan Says Run geöffnet ist. Garmin bekommt die Läufe der nächsten 7 Tage, heute eingeschlossen. Neue können ein paar Minuten brauchen. Suunto ist experimentell.',
   connectedAs: (name) => `Verbunden als ${name}`,
   connected: 'Verbunden',
@@ -88,7 +89,7 @@ export const GARMIN: Text['garmin'] = {
   disconnect: {
     action: 'Verbindung trennen',
     title: 'Verbindung zu intervals.icu trennen?',
-    note: 'Plan Says Run entfernt deine nächsten Läufe aus intervals.icu und damit auch aus Garmin, COROS oder Suunto. Andere Trainings bleiben.',
+    note: 'Plan Says Run entfernt deine nächsten Läufe aus intervals.icu und damit auch aus Garmin, COROS oder Suunto. Andere Trainings bleiben. Beendete Läufe, die schon hier sind, bleiben auch.',
     ended:
       'Der Zugriff ist beendet, deshalb kann Plan Says Run deine nächsten Läufe nicht aus intervals.icu entfernen. Wenn sie entfernt werden sollen, verbinde es zuerst noch einmal. Wenn du die Verbindung jetzt trennst, kannst du sie dort selbst löschen.',
     anyway: 'Trotzdem trennen',
@@ -100,5 +101,36 @@ export const GARMIN: Text['garmin'] = {
       'Deine Auswahl ließ sich nicht speichern. Vielleicht ist intervals.icu wieder verbunden, wenn du Plan Says Run das nächste Mal öffnest. Trenne die Verbindung dann noch einmal.',
     failed: `Deine Läufe ließen sich nicht aus intervals.icu entfernen. ${AGAIN}`,
   },
+  runs: {
+    label: 'Beendete Läufe',
+    offer: {
+      title: 'Beendete Läufe holen',
+      sub: 'Melde dich noch einmal bei intervals.icu an und erlaube Plan Says Run, deine Aktivitäten zu lesen.',
+    },
+    offerNote:
+      'Mit deinen beendeten Läufen von Garmin, COROS oder Suunto kann Plan Says Run die geplante Einheit als erledigt eintragen, mit den Paces deiner Wiederholungen. Karte und Route werden nicht gelesen. Das ist experimentell.',
+    note: 'Neue Läufe von deiner Uhr kommen dazu, wenn du Plan Says Run öffnest, und ihre geplante Einheit wird als erledigt eingetragen. Das ist experimentell.',
+    checking: 'Neue Läufe werden gesucht…',
+    on: 'Ein',
+    lastChecked: (day, hours, minutes) =>
+      `Zuletzt geprüft: ${day === 'today' ? 'heute' : `am ${f.date(day, 'short')}`} um ${f.timeOfDay(hours, minutes)} Uhr`,
+    unread: (runs) =>
+      plural(runs, {
+        one: `${runs} Lauf ließ sich noch nicht lesen. Plan Says Run versucht es erneut.`,
+        other: `${runs} Läufe ließen sich noch nicht lesen. Plan Says Run versucht es erneut.`,
+      }),
+    failed: { title: 'Läufe ließen sich nicht abrufen', sub: AGAIN },
+    ended: {
+      title: 'Zugriff beendet',
+      sub: 'Verbinde intervals.icu noch einmal, damit deine neuen Läufe ankommen.',
+    },
+    closed: (device) => ({
+      title: 'Garmin gibt deine Läufe so nicht mehr weiter',
+      sub:
+        device === 'iPhone'
+          ? 'Schalte in der App Garmin Connect das Speichern in Apple Health ein. Dann holt Plan Says Run deine Läufe von dort.'
+          : 'Trag deine Läufe vorerst selbst als erledigt ein.',
+    }),
+  },
   stopped: 'Deine Läufe kommen nicht auf deiner Uhr an. Tippe hier für den Grund.',
-};
+});

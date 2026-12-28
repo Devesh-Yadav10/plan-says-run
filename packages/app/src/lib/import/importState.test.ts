@@ -4,7 +4,13 @@ import { vi } from 'vitest';
 import { pruneImportState } from '@plansays/training';
 import type { ImportState } from '@plansays/training';
 import { fixturePlans } from '../../test/plans';
-import { IMPORT_KEY, loadImportState, pendingTreadmill, saveImportState } from './importState';
+import {
+  IMPORT_KEY,
+  loadImportState,
+  pendingTreadmill,
+  saveImportState,
+  withRenamed,
+} from './importState';
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -39,6 +45,23 @@ describe('importState', () => {
     expect(saveImportState(storage, state)).toBe(true);
     expect(JSON.parse(storage.getItem(IMPORT_KEY) ?? '')).toEqual(state);
     expect(loadImportState(storage)).toEqual(state);
+  });
+
+  it('keeps the marker of a run of another app, also when its session is renamed', () => {
+    const storage = memoryStorage();
+    const entry = entryOn('s1', '2026-12-01');
+    const item = { plannedId: 's1', workoutId: 'w1', date: '2026-12-01', entry };
+    const state: ImportState = { fromWatch: [{ ...item, matched: true }], treadmill: [] };
+    saveImportState(storage, state);
+    expect(loadImportState(storage)).toEqual(state);
+    const renamed = withRenamed(state, 'p1', [new Map([['s1', 's9']])]);
+    expect(renamed.fromWatch).toEqual([{ ...item, plannedId: 's9', matched: true }]);
+    // The server refuses an import with any other value
+    storage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({ fromWatch: [{ ...item, matched: 'yes' }], treadmill: [] }),
+    );
+    expect(loadImportState(storage).fromWatch).toEqual([item]);
   });
 
   it("keeps a treadmill item's workoutId", () => {

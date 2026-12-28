@@ -7,6 +7,7 @@ import type { PlanStorage } from '../planStore';
 import { trackJson } from '../trainingStore';
 import type { TrainingStore } from '../trainingStore';
 import { isAtLeast } from '../version';
+import { errorName } from '../wipe/launch';
 import type { Client, SendAnswer, Seen } from './client';
 import {
   applyLog,
@@ -20,6 +21,8 @@ import {
   resolveRecheck,
 } from './queue';
 import type { RefusedChange, Step } from './queue';
+import { recordingsOf } from './recordings';
+import type { RecordingStore } from './recordings';
 import { clearSyncState, saveSyncState } from './state';
 import type { Connection, Hold, QueueEntry, SyncState, Summary } from './types';
 
@@ -56,6 +59,7 @@ export type SyncDeps = {
       ) => Promise<void>);
   // An unexpected error in a run; the run has stopped syncing until syncNow
   onError: (e: unknown) => void;
+  recordings: RecordingStore;
 };
 
 // A change made while a sync was retired, with what was shown before and after it
@@ -139,11 +143,61 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     for (const listener of listeners) listener();
   };
 
+  // The changes whose recording may be stored, with their kind, and those whose recording is
+  const mayBeStored = new Map<string, Operation['op']>();
+  for (const { id, operation } of initial.queue) {
+    if (recordingsOf(operation) !== undefined) mayBeStored.set(id, operation.op);
+  }
+  const written = new Set<string>();
+  let keeping = false;
+  let keepAgain = false;
+
+  // Stores the recordings of the queued changes and removes the others. No change waits for its
+  // recording; what fails is tried again at the next commit
+  async function keepRecordings(): Promise<void> {
+    if (keeping) {
+      keepAgain = true;
+      return;
+    }
+    keeping = true;
+    do {
+      keepAgain = false;
+      for (const { id, operation } of state?.queue ?? []) {
+        const recordings = written.has(id) ? undefined : recordingsOf(operation);
+        if (recordings === undefined) continue;
+        mayBeStored.set(id, operation.op);
+        try {
+          await deps.recordings.write(id, recordings);
+          written.add(id);
+        } catch (e) {
+          console.warn(
+            'Could not keep the recording of a waiting change',
+            operation.op,
+            errorName(e),
+          );
+        }
+      }
+      const queued = new Set(state?.queue.map((e) => e.id));
+      for (const [id, op] of [...mayBeStored]) {
+        if (queued.has(id)) continue;
+        written.delete(id);
+        try {
+          await deps.recordings.remove(id);
+          mayBeStored.delete(id);
+        } catch (e) {
+          console.warn('Could not remove the recording of a sent change', op, errorName(e));
+        }
+      }
+    } while (keepAgain);
+    keeping = false;
+  }
+
   // A failed save keeps the state in memory; the next change saves it whole
   function commit(next: SyncState): void {
     if (next === state || retired !== undefined) return;
     state = next;
     if (!saveSyncState(storage, next)) console.warn('Could not save the sync state');
+    void keepRecordings();
     notify();
   }
 
@@ -206,6 +260,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     choosing = undefined;
     // The state first: a key left behind by a failed delete reconnects nothing without it
     clearSyncState(storage);
+    void keepRecordings();
     try {
       await deps.keychain.deleteKey();
     } finally {

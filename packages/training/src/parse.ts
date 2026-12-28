@@ -217,7 +217,7 @@ function suggestion(v: unknown, path: string): ActivitySuggestion {
 
 const repUnit = (v: unknown, path: string) => oneOf(v, path, ['mi'] as const);
 
-function attached(v: unknown, path: string): true {
+function onlyTrue(v: unknown, path: string): true {
   if (v !== true) fail(path, 'is not true');
   return v;
 }
@@ -243,7 +243,7 @@ function sessionLog(v: unknown, path: string): SessionLog {
     ...opt(o, 'repKph', path, (x, p) => list(x, p, num)),
     ...opt(o, 'repUnit', path, repUnit),
     ...opt(o, 'runId', path, id),
-    ...opt(o, 'runAttached', path, attached),
+    ...opt(o, 'runAttached', path, onlyTrue),
   };
 }
 
@@ -371,6 +371,7 @@ function importInput(o: Obj, path: string): ImportInput {
         workoutId: id(f.workoutId, `${at}.workoutId`),
         date: day(f.date, `${at}.date`),
         entry: sessionLog(f.entry, `${at}.entry`),
+        ...opt(f, 'matched', at, onlyTrue),
       };
     }),
     treadmill: list(o.treadmill, p('treadmill'), (x, at): ImportState['treadmill'][number] => {

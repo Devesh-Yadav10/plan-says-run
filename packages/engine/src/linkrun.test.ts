@@ -13,6 +13,7 @@ import {
   linkRun,
   matchRuns,
   needsSpeeds,
+  relinkWithReps,
   unlinkLog,
 } from './linkrun.js';
 import {
@@ -582,6 +583,50 @@ describe('needsSpeeds', () => {
     expect(needsSpeeds(quality, indoor)).toBe(true);
     expect(needsSpeeds(quality, summary(quality.date))).toBe(false);
     expect(needsSpeeds(easy, indoor)).toBe(false);
+  });
+});
+
+describe('relinkWithReps', () => {
+  const laps = recorded(quality, 12);
+  const copy = summary(quality.date, { id: 'R2', steps: laps });
+  const logged = (s: RunSession, over: Partial<SessionLog> = {}) =>
+    logSession(plan, done(s, { runId: 'R1', effort: 6, ...over }), today);
+
+  it('gives the log the other run and its rep paces, and keeps the rest', () => {
+    const result = relinkWithReps(logged(quality), 'R1', copy, today);
+    expect(result?.sessionId).toBe(quality.id);
+    expect(result?.plan).toEqual(
+      logged(quality, { runId: 'R2', repKph: pacedReps(quality, 'km').map(() => 12) }),
+    );
+  });
+
+  it('works on a session logged before its planned day', () => {
+    const before = addDays(quality.date, -1);
+    expect(relinkWithReps(logged(quality), 'R1', copy, before)?.sessionId).toBe(quality.id);
+  });
+
+  it.each<[string, Plan, Partial<RunSummary>]>([
+    ['no log names the run', plan, {}],
+    ['the run was added to a log made by hand', logged(quality, { runAttached: true }), {}],
+    ['the log has rep paces', logged(quality, { repKph: speeds(quality).repKph }), {}],
+    [
+      'the session was run on a treadmill',
+      logged(quality, { where: 'treadmill', repKph: speeds(quality).repKph }),
+      {},
+    ],
+    ['the log does not say where', logged(quality, { where: undefined } as object), {}],
+    ['the session was skipped', logSession(plan, skipped(quality), today), {}],
+    ['the other run is indoor', logged(quality), { location: 'indoor' }],
+    ['the other run has no laps', logged(quality), { steps: undefined } as object],
+    [
+      'the other run is linked already',
+      logSession(logged(quality), done(other, { runId: 'R2' }), today),
+      {},
+    ],
+    ['the session has no paced reps', logged(easy), { steps: recorded(easy, 12) }],
+    ['the laps do not fit', logged(quality), { steps: [...laps, laps[0] as RecordedStep] }],
+  ])('changes nothing when %s', (_what, of, over) => {
+    expect(relinkWithReps(of, 'R1', { ...copy, ...over }, today)).toBeUndefined();
   });
 });
 

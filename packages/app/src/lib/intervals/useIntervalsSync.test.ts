@@ -7,6 +7,8 @@ import type { UnreadTraining } from '../calendar/useCalendarSync';
 import { holdStorage } from '../storage';
 import { IntervalsError } from './client';
 import type { IntervalsClient } from './client';
+import { createPause } from './pause';
+import { RUNS_KEY } from './runs';
 import { CONNECTION_KEY, REMOVE_KEY } from './sync';
 import { isGarminStopped, useIntervalsSync } from './useIntervalsSync';
 
@@ -55,9 +57,13 @@ const doc: TrainingDocument = { ...emptyDocument, chain: newChainState(plan, 'c1
 const NONE: readonly string[] = [];
 const OURS = { id: 7, externalId: 'plansays:c1/gone', date: TODAY, name: 'Old', refused: false };
 
-const open = (from: TrainingDocument | UnreadTraining = doc) =>
+const open = (
+  from: TrainingDocument | UnreadTraining = doc,
+  pause = createPause(() => Date.now()),
+) =>
   renderHook(
-    (p: { doc: TrainingDocument | UnreadTraining }) => useIntervalsSync(p.doc, NONE, NONE, 'km'),
+    (p: { doc: TrainingDocument | UnreadTraining }) =>
+      useIntervalsSync(p.doc, NONE, NONE, 'km', pause),
     { initialProps: { doc: from } },
   );
 const connected = (key: string | undefined = JSON.stringify({ kind: 'token', value: 't' })) => {
@@ -214,7 +220,7 @@ describe('useIntervalsSync', () => {
   const connectTo = (id: string) =>
     connect.connectIntervals.mockImplementation(async () => {
       keychain.state.key = JSON.stringify({ kind: 'token', value: id });
-      return { kind: 'connected', connection: { name: 'Ben', settings: true, id } };
+      return { kind: 'connected', connection: { name: 'Ben', settings: true, runs: true, id } };
     });
 
   it.each([
@@ -295,7 +301,7 @@ describe('useIntervalsSync', () => {
     );
     connect.connectIntervals.mockResolvedValue({
       kind: 'connected',
-      connection: { name: 'Ben', settings: true, id: 'i2' },
+      connection: { name: 'Ben', settings: true, runs: true, id: 'i2' },
     });
     const { result } = open();
     await waitFor(() => expect(result.current.state.kind).toBe('on'));
@@ -308,7 +314,7 @@ describe('useIntervalsSync', () => {
     connect.connectIntervals.mockImplementation(async () => {
       keychain.state.key = JSON.stringify({ kind: 'token', value: 'new' });
       hold = holdStorage(); // refuses every write
-      return { kind: 'connected', connection: { name: 'Anna', settings: true } };
+      return { kind: 'connected', connection: { name: 'Anna', settings: true, runs: true } };
     });
     api.disconnect.mockResolvedValue(undefined);
     const { result } = open();
@@ -317,6 +323,115 @@ describe('useIntervalsSync', () => {
     expect(result.current).toMatchObject({ problem: 'notSaved', name: undefined });
     expect(api.disconnect).toHaveBeenCalledOnce();
     expect(keychain.state.key).toBeUndefined();
+  });
+
+  describe('when a new sign-in can’t be stored while connected', () => {
+    const signIn = async (id: string) => {
+      localStorage.setItem(
+        CONNECTION_KEY,
+        JSON.stringify({ name: 'Anna', settings: true, id: 'i1' }),
+      );
+      keychain.state.key = JSON.stringify({ kind: 'token', value: 'old' });
+      let hold: ReturnType<typeof holdStorage> | undefined;
+      connect.connectIntervals.mockImplementation(async () => {
+        keychain.state.key = JSON.stringify({ kind: 'token', value: 'new' });
+        hold = holdStorage(); // refuses every write
+        return { kind: 'connected', connection: { name: 'Ben', settings: true, runs: true, id } };
+      });
+      api.disconnect.mockResolvedValue(undefined);
+      const { result } = open();
+      await waitFor(() => expect(result.current.state.kind).toBe('on'));
+      await act(() => result.current.connect());
+      hold?.release();
+      expect(result.current.problem).toBe('notSaved');
+      return result;
+    };
+
+    it('goes on with the connection of the same account and the new access', async () => {
+      const result = await signIn('i1');
+      expect(result.current).toMatchObject({ name: 'Anna', removal: undefined });
+      expect(result.current.state.kind).toBe('on');
+      expect(api.disconnect).not.toHaveBeenCalled();
+      expect(keychain.state.key).toBe(JSON.stringify({ kind: 'token', value: 'new' }));
+      api.events.mockClear();
+      await comeBack();
+      await waitFor(() => expect(api.events).toHaveBeenCalledOnce());
+    });
+
+    it('says that the workouts of another account before are left', async () => {
+      const result = await signIn('i2');
+      expect(result.current).toMatchObject({ name: undefined, removal: 'left' });
+      expect(api.disconnect).toHaveBeenCalledOnce();
+      expect(keychain.state.key).toBeUndefined();
+    });
+  });
+
+  it('connects without reading the access back', async () => {
+    connectTo('i1');
+    const { result } = open();
+    keychain.getKey.mockRejectedValueOnce(new Error('locked'));
+    await act(() => result.current.connect());
+    expect(result.current).toMatchObject({ name: 'Ben', problem: undefined });
+  });
+
+  it('signs in once more for the finished runs, and leaves the workouts sent as they are', async () => {
+    localStorage.setItem(CONNECTION_KEY, JSON.stringify({ name: 'Ben', settings: true, id: 'i1' }));
+    keychain.state.key = JSON.stringify({ kind: 'token', value: 'i1' });
+    connectTo('i1');
+    api.events.mockImplementation(async () =>
+      api.save.mock.calls
+        .flatMap(([w]) => w)
+        .map((w, i) => ({ ...w, id: i + 1, type: 'Run', refused: false })),
+    );
+    const { result } = open();
+    await waitFor(() => expect(result.current.state.kind).toBe('on'));
+    const before = result.current.connection;
+    expect(before).toEqual({ name: 'Ben', settings: true, id: 'i1' });
+
+    await act(() => result.current.connect());
+    await waitFor(() => expect(result.current.state.kind).toBe('on'));
+    const allowed = result.current.connection;
+    expect(allowed).toEqual({ ...before, runsSince: TODAY });
+    await act(() => result.current.connect());
+    expect(result.current.connection).toEqual(allowed);
+    expect(result.current.connection).not.toBe(allowed);
+    expect(result.current.removal).toBeUndefined();
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(api.remove).not.toHaveBeenCalled();
+    expect(api.disconnect).not.toHaveBeenCalled();
+  });
+
+  it.each([{ kind: 'cancelled' }, { kind: 'failed', problem: 'noCalendar' }])(
+    'keeps the connection when signing in once more ends as %o',
+    async (outcome) => {
+      connected();
+      const held = keychain.state.key;
+      connect.connectIntervals.mockResolvedValue(outcome);
+      const { result } = open();
+      await waitFor(() => expect(result.current.state.kind).toBe('on'));
+      const before = result.current.connection;
+      await act(() => result.current.connect());
+      expect(result.current.connection).toBe(before);
+      expect(before).toBeDefined();
+      expect(keychain.state.key).toBe(held);
+      expect(api.remove).not.toHaveBeenCalled();
+      expect(api.disconnect).not.toHaveBeenCalled();
+    },
+  );
+
+  it('allows finished runs with a personal key', async () => {
+    const { result } = open();
+    await act(() => result.current.useKey('k'));
+    expect(result.current.connection).toMatchObject({ id: 'key', runsSince: TODAY });
+  });
+
+  it('sends nothing in the pause it shares', async () => {
+    connected();
+    const pause = createPause(() => Date.now());
+    pause.start();
+    const { result } = open(doc, pause);
+    await waitFor(() => expect(result.current.state.kind).toBe('offline'));
+    expect(api.events).not.toHaveBeenCalled();
   });
 
   it('does nothing when not connected', async () => {
@@ -368,7 +483,7 @@ describe('useIntervalsSync', () => {
   it('connects and sends at once', async () => {
     connect.connectIntervals.mockImplementation(async () => {
       keychain.state.key = JSON.stringify({ kind: 'token', value: 'new' });
-      return { kind: 'connected', connection: { name: 'Anna', settings: true } };
+      return { kind: 'connected', connection: { name: 'Anna', settings: true, runs: true } };
     });
     const { result } = open();
     await act(() => result.current.connect());
@@ -415,7 +530,7 @@ describe('useIntervalsSync', () => {
     const fresh = JSON.stringify({ kind: 'token', value: 'new' });
     connect.connectIntervals.mockImplementation(async () => {
       keychain.state.key = fresh;
-      return { kind: 'connected', connection: { name: 'Anna', settings: true } };
+      return { kind: 'connected', connection: { name: 'Anna', settings: true, runs: true } };
     });
     const { result } = open();
     await waitFor(() => expect(api.events).toHaveBeenCalledOnce());
@@ -439,5 +554,25 @@ describe('useIntervalsSync', () => {
     await comeBack();
     await waitFor(() => expect(result.current.state.kind).toBe('offline'));
     expect(isGarminStopped(result.current.state)).toBe(false);
+  });
+
+  it('forgets when finished runs were last asked for, as that was before the new access', async () => {
+    const handled = { i1: '2026-12-01' };
+    localStorage.setItem(
+      RUNS_KEY,
+      JSON.stringify({ checkedAt: new Date().toISOString(), closed: false, handled, tries: {} }),
+    );
+    connect.connectIntervals.mockResolvedValue({
+      kind: 'connected',
+      connection: { name: 'Anna', settings: true, runs: true, id: 'i2' },
+    });
+    const { result } = open();
+    await act(() => result.current.connect());
+    expect(result.current.connection?.id).toBe('i2');
+    expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? '')).toEqual({
+      closed: false,
+      handled,
+      tries: {},
+    });
   });
 });

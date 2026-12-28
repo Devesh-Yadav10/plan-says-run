@@ -116,6 +116,7 @@ export {
   linkRun,
   matchRuns,
   needsSpeeds,
+  relinkWithReps,
   unlinkLog,
 } from './linkrun.js';
 export type { MatchRun } from './linkrun.js';

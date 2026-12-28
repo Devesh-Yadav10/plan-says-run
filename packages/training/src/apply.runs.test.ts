@@ -15,6 +15,7 @@ import type {
   RunRecord,
   RunSession,
   SentWorkout,
+  SessionLog,
   WatchWorkout,
 } from '@plansays/engine';
 import { applyOperation } from './apply.js';
@@ -697,6 +698,206 @@ describe('applyOperation: importRuns of runs from other apps', () => {
     const { doc, outcome } = imported(restarted, args);
     expect(planOf(doc)).not.toHaveProperty('log');
     expect(outcome.records.map((r) => r.id)).toEqual(['g1']);
+  });
+
+  describe('a copy with laps', () => {
+    const laps = recorded(first, watchWorkout(first, 'outdoor', 'km'));
+    const repKph = pacedReps(first, 'km').map((r) => r.plannedKph);
+    const health = from('g1', first.date, {
+      source: { bundleId: 'com.apple.health.ABC', name: 'Watch' },
+    });
+    const lapped = from('i1', first.date, {
+      start: `${first.date}T11:01:00.000Z`,
+      steps: laps,
+    });
+    const log = {
+      sessionId: first.id,
+      date: first.date,
+      status: 'done',
+      where: 'outdoors',
+      runId: 'i1',
+      repKph,
+    };
+    const logOf = (doc: TrainingDocument) => logFor(planOf(doc), first.id);
+    const plannedNames = (doc: TrainingDocument) =>
+      Object.fromEntries(doc.runs.map((r) => [r.id, r.planned?.nameId]));
+    // The second import, with what the first one left
+    const then = (once: ReturnType<typeof imported>, list: readonly Run[]) =>
+      imported(once.doc, found(list, once.outcome.state));
+
+    it('takes the session over from a copy without, with its rep paces', () => {
+      const once = imported(docOf(plan), found([health]));
+      expect(logOf(once.doc)).toMatchObject({ runId: 'g1' });
+      const { doc, outcome } = then(once, [lapped]);
+      expect(logOf(doc)).toEqual(log);
+      expect(plannedNames(doc)).toEqual({ g1: undefined, i1: first.nameId });
+      expect(doc.runs.find((r) => r.id === 'i1')?.planned?.reps.map((r) => r.kph)).toEqual(repKph);
+      expect(outcome.imported).toEqual([]);
+      expect(outcome.logged).toEqual([first.id]);
+      expect(outcome.moved).toEqual([]);
+      expect(outcome.state.fromWatch.map((f) => [f.workoutId, f.entry])).toEqual([['i1', log]]);
+      expect(outcome.warnings).toEqual([]);
+      expect(() => checkDocument(doc)).not.toThrow();
+    });
+
+    it('keeps the session when the copy without comes later', () => {
+      const once = imported(docOf(plan), found([lapped]));
+      const { doc, outcome } = then(once, [health]);
+      expect(logOf(doc)).toEqual(log);
+      expect(plannedNames(doc)).toEqual({ g1: undefined, i1: first.nameId });
+      expect(outcome.imported).toEqual([]);
+      expect(outcome.logged).toEqual([]);
+    });
+
+    it('has the session when both come in one import, noted once', () => {
+      for (const list of [
+        [health, lapped],
+        [lapped, health],
+      ]) {
+        const { doc, outcome } = imported(docOf(plan), found(list));
+        expect(logOf(doc)).toEqual(log);
+        expect(plannedNames(doc)).toEqual({ g1: undefined, i1: first.nameId });
+        expect(outcome.imported).toHaveLength(1);
+        expect(outcome.state.fromWatch.map((f) => f.workoutId)).toEqual(['i1']);
+      }
+    });
+
+    it('takes over in the plan that follows', () => {
+      const doc = docOf(fixturePlans.baseOpenEnded, plan);
+      const once = imported(doc, found([health]));
+      const { doc: after, outcome } = then(once, [lapped]);
+      expect(outcome.followerChanged).toBe(true);
+      expect(logFor(chainOf(after).next?.plan as Plan, first.id)).toEqual(log);
+      expect(planOf(after)).toEqual(fixturePlans.baseOpenEnded);
+    });
+
+    it('leaves a log whose effort the runner changed', () => {
+      const once = imported(docOf(plan), found([health]));
+      const entry = { ...logOf(once.doc), effort: 5 } as SessionLog;
+      const edited = applyOperation(once.doc, make({ op: 'logSession', args: { entry } })).doc;
+      const { doc, outcome } = then({ ...once, doc: edited }, [lapped]);
+      expect(logOf(doc)).toEqual(entry);
+      expect(plannedNames(doc)).toEqual({ g1: first.nameId, i1: undefined });
+      expect(outcome.logged).toEqual([]);
+    });
+
+    it('leaves a session open whose run the runner unlinked', () => {
+      const once = imported(docOf(plan), found([health]));
+      const { doc } = then({ ...once, doc: unlink(once.doc, 'g1') }, [lapped]);
+      expect(planOf(doc)).toEqual(plan);
+      expect(plannedNames(doc)).toEqual({ g1: undefined, i1: undefined });
+    });
+
+    it.each([
+      [
+        'one-kilometre laps',
+        Array.from({ length: 40 }, () => ({ durationS: 300, distanceM: 1000 })),
+      ],
+      ['a stray last lap', [...laps, { durationS: 4, distanceM: 10 }]],
+    ])('takes nothing over with %s', (_what, steps) => {
+      const once = imported(docOf(plan), found([health]));
+      const { doc, outcome } = then(once, [{ ...lapped, steps }]);
+      expect(logOf(doc)).toEqual(logOf(once.doc));
+      expect(plannedNames(doc)).toEqual({ g1: first.nameId, i1: undefined });
+      expect(outcome.warnings).toEqual([]);
+    });
+
+    it('leaves a treadmill run that waits for its speeds', () => {
+      const once = imported(docOf(plan), found([{ ...health, indoor: true }]));
+      const { doc, outcome } = then(once, [lapped]);
+      expect(logOf(doc)).toBeUndefined();
+      expect(outcome.state.treadmill.map((t) => t.workoutId)).toEqual(['g1']);
+      expect(plannedNames(doc)).toEqual({ g1: first.nameId, i1: undefined });
+    });
+
+    it('leaves the session to our own workout, before and after', () => {
+      const ours = input([{ session: first, workoutId: 'w1' }]);
+      const before = then(imported(docOf(plan), ours), [lapped]);
+      expect(runIdOf(before.doc, first)).toBe('w1');
+      const taken = then(imported(docOf(plan), found([health])), [lapped]);
+      const { doc, outcome } = imported(taken.doc, { ...ours, ...taken.outcome.state });
+      expect(logOf(doc)).toEqual({ ...log, runId: 'w1' });
+      expect(outcome.state.fromWatch.map((f) => f.workoutId)).toEqual(['w1']);
+      expect(plannedNames(doc)).toEqual({ g1: undefined, i1: undefined, w1: first.nameId });
+    });
+
+    it('takes nothing over from our own workout whose laps do not fit', () => {
+      const native = { steps: [{ durationS: 300, distanceM: 1000 }] };
+      const once = imported(docOf(plan), input([{ session: first, workoutId: 'w1', native }]));
+      expect(logOf(once.doc)).not.toHaveProperty('repKph');
+      const { doc } = then(once, [lapped]);
+      expect(logOf(doc)).toEqual(logOf(once.doc));
+    });
+
+    it('takes nothing over from our own workout that came without steps', () => {
+      const ours = input([{ session: first, workoutId: 'w1', native: { steps: [] } }]);
+      const once = imported(docOf(plan), ours);
+      expect(logOf(once.doc)).toMatchObject({ runId: 'w1' });
+      expect(once.outcome.state.fromWatch[0]).not.toHaveProperty('matched');
+      const { doc } = then(once, [lapped]);
+      expect(logOf(doc)).toEqual(logOf(once.doc));
+      expect(plannedNames(doc)).toEqual({ w1: first.nameId, i1: undefined });
+      const both = imported(docOf(plan), { ...ours, runs: [...ours.runs, lapped] });
+      expect(runIdOf(both.doc, first)).toBe('w1');
+    });
+
+    it('takes nothing over from our own workout that replaced a run of another app', () => {
+      const ours = { session: first, workoutId: 'w1', native: { steps: [] } };
+      const matched = imported(docOf(plan), found([health]));
+      const once = imported(matched.doc, input([ours], matched.outcome.state));
+      expect(once.outcome.state.fromWatch[0]).not.toHaveProperty('matched');
+      expect(runIdOf(then(once, [lapped]).doc, first)).toBe('w1');
+    });
+
+    it('takes nothing over from a log an older version wrote', () => {
+      const once = imported(docOf(plan), found([health]));
+      const fromWatch = once.outcome.state.fromWatch.map(
+        ({ plannedId, workoutId, date, entry }) => ({ plannedId, workoutId, date, entry }),
+      );
+      const { doc } = imported(once.doc, found([lapped], { ...once.outcome.state, fromWatch }));
+      expect(logOf(doc)).toEqual(logOf(once.doc));
+    });
+
+    it('marks the runs of other apps, also after a rating and a takeover', () => {
+      const once = imported(docOf(plan), found([health]));
+      const efforts = [{ workoutId: 'g1', effort: 7 }];
+      const rated = imported(once.doc, found([], { ...once.outcome.state, efforts }));
+      const taken = then(rated, [lapped]);
+      for (const { outcome } of [once, rated, taken]) {
+        expect(outcome.state.fromWatch.map((f) => f.matched)).toEqual([true]);
+      }
+    });
+
+    it('takes nothing over from another run of the day', () => {
+      const once = imported(docOf(plan), found([health]));
+      const { doc } = then(once, [{ ...lapped, ...evening(first.date) }]);
+      expect(logOf(doc)).toEqual(logOf(once.doc));
+    });
+
+    it('takes nothing over on the day of a run held back for the sent record', () => {
+      const once = imported(docOf(plan), found([health]));
+      const held = withOurs({ session: first, workoutId: 'w1' }, [lapped], {
+        ...once.outcome.state,
+        sent: 'unreadable',
+      });
+      const { doc, outcome } = imported(once.doc, held);
+      expect(outcome.waiting).toBe(true);
+      expect(logOf(doc)).toEqual(logOf(once.doc));
+    });
+
+    it('takes nothing over with recordOnly', () => {
+      const once = imported(docOf(plan), found([health]));
+      const args = found([lapped], { ...once.outcome.state, recordOnly: true });
+      expect(imported(once.doc, args).doc.chain).toBe(once.doc.chain);
+    });
+
+    it('keeps the effort Health gave the first copy', () => {
+      const once = imported(docOf(plan), found([health]));
+      const efforts = [{ workoutId: 'g1', effort: 7 }];
+      const rated = imported(once.doc, found([], { ...once.outcome.state, efforts }));
+      expect(logOf(rated.doc)).toMatchObject({ runId: 'g1', effort: 7 });
+      expect(logOf(then(rated, [lapped]).doc)).toEqual({ ...log, effort: 7 });
+    });
   });
 
   it('matches no run whose record cannot be kept', () => {

@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntervalsError, exchangeCode, intervalsClient } from './client';
 import type { IntervalsClient } from './client';
 
-type Reply = { status?: number; body?: unknown; raw?: string };
+type Reply = {
+  status?: number;
+  body?: unknown;
+  raw?: string;
+  headers?: Record<string, string>;
+};
 const ATHLETE = 'https://intervals.icu/api/v1/athlete/0';
 
 function fake(reply: Reply | Error) {
@@ -11,6 +16,7 @@ function fake(reply: Reply | Error) {
     if (reply instanceof Error) throw reply;
     return new Response(reply.raw ?? JSON.stringify(reply.body ?? {}), {
       status: reply.status ?? 200,
+      ...(reply.headers && { headers: reply.headers }),
     });
   });
   const sent = () => {
@@ -47,7 +53,10 @@ const body = {
   description: 'Easy.\n\n- Run 8km',
 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('the intervals.icu client', () => {
   it('sends the access of a sign-in as a bearer, and a personal key as a password', async () => {
@@ -189,6 +198,20 @@ describe('the intervals.icu client', () => {
     expect(await reasonOf(withReply({ status: 429 }).client.connections())).toBe('busy');
   });
 
+  it.each([
+    ['in seconds', '120', 120_000],
+    ['as a date', 'Sun, 27 Dec 2026 10:05:00 GMT', 5 * 60_000],
+    ['as a date that is over', 'Sun, 27 Dec 2026 09:00:00 GMT', undefined],
+    ['as no time at all', '0', undefined],
+    ['in a way that can’t be read', 'later', undefined],
+  ])('says how long to wait when intervals.icu gives it %s', async (_, header, ms) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-27T10:00:00Z') });
+    const { client } = withReply({ status: 429, headers: { 'Retry-After': header } });
+    const error = await client.connections().catch((e: unknown) => e);
+    expect(error).toMatchObject({ reason: 'busy' });
+    expect((error as IntervalsError).retryAfterMs).toBe(ms);
+  });
+
   it('is offline without an answer, or with one that says that it is down', async () => {
     expect(await reasonOf(withReply(new TypeError('no network')).client.connections())).toBe(
       'offline',
@@ -208,6 +231,227 @@ describe('the intervals.icu client', () => {
     expect(await reasonOf(withReply(reply).client.events('2026-12-25', '2026-12-31'))).toBe(
       'failed',
     );
+  });
+});
+
+describe('the finished runs', () => {
+  const activities = (body: unknown) =>
+    withReply({ body }).client.activities('2026-12-13', '2026-12-28');
+
+  it('are listed with only the fields the app needs', async () => {
+    const { client, sent } = withReply({
+      body: [
+        {
+          id: 'i123',
+          start_date_local: '2026-12-27T00:30:00',
+          start_date: '2026-12-26T23:30:00Z',
+          type: 'Run',
+          source: 'GARMIN_CONNECT',
+          elapsed_time: 3000,
+          moving_time: 2900,
+          distance: 10012.5,
+          total_elevation_gain: 80,
+          total_elevation_loss: 78.5,
+          trainer: false,
+          analyzed: '2026-12-27T00:31:00.000+00:00',
+        },
+      ],
+    });
+    expect(await client.activities('2026-12-13', '2026-12-28')).toEqual([
+      {
+        id: 'i123',
+        date: '2026-12-27',
+        start: '2026-12-26T23:30:00.000Z',
+        type: 'Run',
+        source: 'GARMIN_CONNECT',
+        elapsedS: 3000,
+        movingS: 2900,
+        distanceM: 10012.5,
+        ascentM: 80,
+        descentM: 78.5,
+        indoor: false,
+        analyzed: true,
+      },
+    ]);
+    const url = new URL(sent().url as string);
+    expect(url.origin + url.pathname).toBe(`${ATHLETE}/activities`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      oldest: '2026-12-13',
+      newest: '2026-12-28',
+      fields:
+        'id,start_date_local,start_date,type,source,elapsed_time,moving_time,distance,' +
+        'total_elevation_gain,total_elevation_loss,trainer,analyzed',
+    });
+  });
+
+  it('are listed without what is missing or makes no sense', async () => {
+    const bare = { indoor: false, analyzed: false };
+    expect(
+      await activities([
+        { id: 'i1' },
+        {
+          id: 'i2',
+          start_date_local: '2026-13-45T00:00:00',
+          start_date: 'yesterday',
+          type: 7,
+          source: null,
+          elapsed_time: '3000',
+          moving_time: -1,
+          distance: null,
+          total_elevation_gain: {},
+          total_elevation_loss: [],
+          trainer: 'yes',
+          analyzed: null,
+        },
+      ]),
+    ).toEqual([
+      { id: 'i1', ...bare },
+      { id: 'i2', ...bare },
+    ]);
+  });
+
+  it.each([
+    ['2026-12-27T07:00:00', '2026-12-27T07:00:00.000Z'],
+    ['2026-12-27T07:00:00Z', '2026-12-27T07:00:00.000Z'],
+    ['2026-12-27T07:00:00.000+00:00', '2026-12-27T07:00:00.000Z'],
+    ['2026-12-27T07:00:00+02:00', '2026-12-27T05:00:00.000Z'],
+    ['2026-12-27', undefined],
+    ['2026-12-27T27:00:00', undefined],
+  ])('that start at %s started at %s', async (start_date, start) => {
+    expect((await activities([{ id: 'i1', start_date }]))[0]?.start).toBe(start);
+  });
+
+  it('have no id when it does not fit in a path, a file name and a backup', async () => {
+    const ids = [undefined, 5, '', '../1', 'a b', 'A_b-9', 'a'.repeat(81)];
+    const found = await activities([null, ...ids.map((id) => ({ id })), { id: 'Ab-9' }]);
+    expect(found).toHaveLength(9);
+    expect(found.flatMap(({ id }) => id ?? [])).toEqual(['Ab-9']);
+  });
+
+  it('are indoor on a treadmill and in a virtual run', async () => {
+    const found = await activities([
+      { id: 'i1', type: 'Run', trainer: true },
+      { id: 'i2', type: 'VirtualRun' },
+      { id: 'i3', type: 'Run' },
+    ]);
+    expect(found.map(({ indoor }) => indoor)).toEqual([true, true, false]);
+  });
+
+  it('may be forbidden while the access still works', async () => {
+    const { client } = withReply({ status: 403 });
+    expect(await reasonOf(client.activities('2026-12-13', '2026-12-28'))).toBe('forbidden');
+  });
+
+  it('have laps, a standing rest too, without the moments the watch was stopped', async () => {
+    const { client, sent } = withReply({
+      body: {
+        icu_intervals: [
+          { elapsed_time: 240, moving_time: 238, distance: 1000.4 },
+          { elapsed_time: 90, moving_time: 0 },
+          { moving_time: 61.6, distance: 200 },
+          { elapsed_time: 4, moving_time: 4, distance: 9 },
+        ],
+      },
+    });
+    expect(await client.laps('i123')).toEqual([
+      { durationS: 240, distanceM: 1000.4 },
+      { durationS: 90, distanceM: 0 },
+      { durationS: 62, distanceM: 200 },
+    ]);
+    const url = new URL(sent().url as string);
+    expect(url.origin + url.pathname).toBe('https://intervals.icu/api/v1/activity/i123/intervals');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      fields: 'icu_intervals.elapsed_time,icu_intervals.moving_time,icu_intervals.distance',
+    });
+  });
+
+  it.each<[string, Reply]>([
+    ['the answer has none', { body: {} }],
+    ['the answer says so', { body: { icu_intervals: null } }],
+    ['intervals.icu doesn’t know the run', { status: 404 }],
+  ])('have no laps when %s', async (_, reply) => {
+    expect(await withReply(reply).client.laps('i1')).toEqual([]);
+  });
+
+  it.each<[string, Reply]>([
+    ['a lap has no time', { body: { icu_intervals: [{ elapsed_time: 60 }, { distance: 9 }] } }],
+    ['the laps are no list', { body: { icu_intervals: {} } }],
+    ['the request is refused', { status: 422 }],
+  ])('fail when %s', async (_, reply) => {
+    expect(await reasonOf(withReply(reply).client.laps('i1'))).toBe('failed');
+  });
+
+  it('have curves of time, distance and heart rate, and no position is asked for', async () => {
+    const { client, sent } = withReply({
+      body: [
+        { type: 'time', data: [0, 1, 3] },
+        { type: 'distance', data: [0, null, 9.5] },
+        { type: 'heartrate', data: [null, 120, '130'] },
+      ],
+    });
+    expect(await client.curves('i123')).toEqual({
+      time: [0, 1, 3],
+      distance: [0, null, 9.5],
+      heartRate: [null, 120, null],
+    });
+    const url = new URL(sent().url as string);
+    expect(url.origin + url.pathname).toBe(
+      'https://intervals.icu/api/v1/activity/i123/streams.json',
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual({ types: 'time,distance,heartrate' });
+  });
+
+  it('have curves without the ones that are missing or empty', async () => {
+    const { client } = withReply({
+      body: [
+        { type: 'time', data: [0, 1] },
+        { type: 'distance' },
+        { type: 'heartrate', data: [null, null] },
+      ],
+    });
+    expect(await client.curves('i1')).toEqual({ time: [0, 1] });
+  });
+
+  it.each<[string, Reply]>([
+    ['there is no time', { body: [{ type: 'distance', data: [0, 5] }] }],
+    ['the time is empty', { body: [{ type: 'time', data: [] }] }],
+    ['the time can’t be read', { body: [{ type: 'time', data: [0, null, 2] }] }],
+    ['there is none', { body: [] }],
+    ['intervals.icu doesn’t know the run', { status: 404 }],
+  ])('have no curves when %s', async (_, reply) => {
+    expect(await withReply(reply).client.curves('i1')).toBeUndefined();
+  });
+
+  // One run that never works must not look like a site that is down
+  it.each([500, 503])('fail when only their details answer %i', async (status) => {
+    const { client } = withReply({ status });
+    expect(await reasonOf(client.laps('i1'))).toBe('failed');
+    expect(await reasonOf(client.curves('i1'))).toBe('failed');
+    expect(await reasonOf(client.activities('2026-12-13', '2026-12-28'))).toBe('offline');
+  });
+
+  it('say with what intervals.icu answered when they fail', async () => {
+    const failureOf = (reply: Reply | Error) =>
+      withReply(reply)
+        .client.laps('i1')
+        .catch((e: unknown) => e);
+    expect(await failureOf({ status: 503 })).toMatchObject({ reason: 'failed', detail: 503 });
+    expect(await failureOf({ status: 422 })).toMatchObject({ reason: 'failed', detail: 422 });
+    expect(await failureOf({ status: 403 })).toMatchObject({ reason: 'forbidden', detail: 403 });
+    for (const reply of [{ raw: '<html>' }, { body: [] }, { body: { icu_intervals: [{}] } }]) {
+      expect(await failureOf(reply)).toMatchObject({ reason: 'failed', detail: 'unreadable' });
+    }
+    expect(await failureOf(new TypeError('no network'))).toMatchObject({ detail: undefined });
+  });
+
+  it('are offline without an answer', async () => {
+    const { client } = withReply(new TypeError('no network'));
+    expect(await reasonOf(client.laps('i1'))).toBe('offline');
+    expect(await reasonOf(client.curves('i1'))).toBe('offline');
+  });
+
+  it('fail when the curves are no list', async () => {
+    expect(await reasonOf(withReply({ body: {} }).client.curves('i1'))).toBe('failed');
   });
 });
 

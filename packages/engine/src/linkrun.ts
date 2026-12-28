@@ -178,6 +178,27 @@ export function linkRun(
   };
 }
 
+// Gives a log of the run `runId` a copy of that run instead, with the rep paces of its laps.
+// undefined when the log has its paces already or was made by hand, or the laps do not fit
+export function relinkWithReps(
+  plan: Plan,
+  runId: string,
+  run: Pick<RunSummary, 'id' | 'location' | 'steps'>,
+  today: IsoDate,
+): { plan: Plan; sessionId: string } | undefined {
+  const log = plan.log?.find((l) => l.runId === runId);
+  if (log?.status !== 'done' || log.where !== 'outdoors') return undefined;
+  if (log.runAttached || log.repKph !== undefined) return undefined;
+  if (run.location === 'indoor' || run.steps === undefined || isLinked(plan, run.id))
+    return undefined;
+  const { sessionId } = log;
+  const session = runById(plan, sessionId);
+  const match = session && matchRecording(session, { steps: run.steps });
+  if (match === undefined || !('repKph' in match)) return undefined;
+  const relinked = { ...log, runId: run.id, repKph: match.repKph };
+  return { plan: logSession(plan, relinked, logDay(log.date, today)), sessionId };
+}
+
 // Opens the session again; a log made by hand stays, without the run
 export function unlinkLog(plan: Plan, runId: string): Plan {
   const entry = plan.log?.find((l) => l.runId === runId);

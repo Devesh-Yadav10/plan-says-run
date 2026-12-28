@@ -1,4 +1,6 @@
-import type { GarminConnectProblem } from '../../codes.js';
+import type { IsoDate } from '@plansays/engine';
+import type { Device, GarminConnectProblem } from '../../codes.js';
+import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 
 const AGAIN = 'Plan Says Run will try again the next time you open it.';
@@ -11,8 +13,8 @@ const PROBLEMS: Record<GarminConnectProblem, string> = {
   offline: "Can't reach intervals.icu. Check your connection and try again.",
 };
 
-// Planned runs on a Garmin, COROS or Suunto watch, through intervals.icu
-export const garminText = (plural: Plural) => ({
+// Planned runs on a Garmin, COROS or Suunto watch and finished runs from it, through intervals.icu
+export const garminText = (f: Format, plural: Plural) => ({
   // The row in Settings: how it stands, and in short what is wrong. The page behind it says the rest
   row: {
     on: 'On',
@@ -32,12 +34,12 @@ export const garminText = (plural: Plural) => ({
     },
     connect: {
       title: '2. Connect intervals.icu',
-      sub: 'Sign in there and allow Plan Says Run to send your runs.',
+      sub: 'Sign in there and allow Plan Says Run to send your planned runs and read your finished ones.',
     },
   },
   // Before connecting: what it does and what is sent
   offer:
-    'Your planned runs go to intervals.icu, a free training site, which passes them to Garmin, COROS or Suunto. If it has no threshold pace for running yet, Plan Says Run adds the one from your plan. Suunto is experimental.',
+    'Your planned runs go to intervals.icu, a free training site, which passes them to Garmin, COROS or Suunto. If it has no threshold pace for running yet, Plan Says Run adds the one from your plan. If you allow it, your finished runs come back from there and mark their planned session as done. This part and Suunto are experimental.',
   // While connected
   note: 'Your planned runs go to intervals.icu, which passes them to Garmin, COROS or Suunto. They are updated while Plan Says Run is open. Garmin gets the runs of the next 7 days, today included. New ones can take a few minutes. Suunto is experimental.',
   connectedAs: (name: string): string => `Connected as ${name}`,
@@ -98,7 +100,7 @@ export const garminText = (plural: Plural) => ({
   disconnect: {
     action: 'Disconnect',
     title: 'Disconnect intervals.icu?',
-    note: 'Plan Says Run removes your upcoming runs from intervals.icu, and so from Garmin, COROS or Suunto. Workouts it did not add stay.',
+    note: 'Plan Says Run removes your upcoming runs from intervals.icu, and so from Garmin, COROS or Suunto. Workouts it did not add stay. Finished runs already here stay.',
     // The access had ended already
     ended:
       "The access has ended, so Plan Says Run can't remove your upcoming runs from intervals.icu. To have them removed, connect again first. If you disconnect now, you can delete them there yourself.",
@@ -112,6 +114,37 @@ export const garminText = (plural: Plural) => ({
     notKept:
       "Couldn't save your choice. intervals.icu may be connected again when you reopen Plan Says Run. If it is, disconnect it again.",
     failed: `Couldn't remove your runs from intervals.icu. ${AGAIN}`,
+  },
+  // The second part of the page, while connected
+  runs: {
+    label: 'Finished runs',
+    // Not allowed yet
+    offer: {
+      title: 'Get your finished runs',
+      sub: 'Sign in at intervals.icu once more and allow Plan Says Run to read your activities.',
+    },
+    offerNote:
+      'Your finished runs from Garmin, COROS or Suunto can mark their planned session as done, with the paces of your reps. No map or route is read. This is experimental.',
+    note: 'New runs from your watch come in when you open Plan Says Run, and mark their planned session as done. This is experimental.',
+    checking: 'Checking for new runs…',
+    on: 'On',
+    lastChecked: (day: 'today' | IsoDate, hours: number, minutes: number): string =>
+      `Last checked ${day === 'today' ? day : `on ${f.date(day, 'short')}`} at ${f.timeOfDay(hours, minutes)}`,
+    // Before the last check, when the details of some runs are still missing
+    unread: (runs: number): string =>
+      plural(runs, {
+        one: `${runs} run couldn't be read yet. Plan Says Run will try again.`,
+        other: `${runs} runs couldn't be read yet. Plan Says Run will try again.`,
+      }),
+    failed: { title: "Couldn't get your runs", sub: AGAIN },
+    ended: { title: 'Access ended', sub: 'Connect again to get your new runs.' },
+    closed: (device: Device) => ({
+      title: 'Garmin no longer shares your runs this way',
+      sub:
+        device === 'iPhone'
+          ? 'Turn on saving to Apple Health in the Garmin Connect app, and Plan Says Run gets them from there.'
+          : 'Mark your runs as done by hand for now.',
+    }),
   },
   // On Today, when the runner has to do something
   stopped: "Your runs aren't reaching your watch. Tap to see why.",

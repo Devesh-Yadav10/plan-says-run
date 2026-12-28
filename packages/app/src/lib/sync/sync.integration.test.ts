@@ -32,6 +32,7 @@ import type { ConnectDeps, ConnectResult } from './connect';
 import { createSync } from './controller';
 import type { Sync, SyncDeps } from './controller';
 import { documentKeys } from './documentKeys';
+import { readRecordings, recordingStore } from './recordings';
 import { replaceAll } from './replaceAll';
 import { exportServerTraining } from './serverExport';
 import { SYNC_KEY, loadSyncState } from './state';
@@ -180,12 +181,12 @@ async function newPhone(
     errors: [],
   } as Omit<Phone, 'store'> as Phone;
   for (const [id, points] of tracks) await phone.tracks.write(id, JSON.stringify(points));
-  launch(phone);
+  await launch(phone);
   return phone;
 }
 
 // What the app's launch does: the store and the sync from storage
-function launch(phone: Phone): void {
+async function launch(phone: Phone): Promise<void> {
   const loaded = loadTrainingDocument(phone.storage, today);
   phone.store = createTrainingStore(loaded.doc, {
     storage: phone.storage,
@@ -195,7 +196,8 @@ function launch(phone: Phone): void {
     fitnessStored: loaded.fitnessStored,
     held: () => false,
   });
-  const state = loadSyncState(phone.storage, today);
+  const recordings = await readRecordings(phone.storage, phone.tracks);
+  const state = loadSyncState(phone.storage, today, recordings);
   if (state === 'unreadable') throw new Error('The stored sync state is unreadable');
   phone.sync = state && createSync(state, syncDeps(phone));
 }
@@ -244,6 +246,7 @@ const syncDeps = (phone: Phone): SyncDeps => ({
   newId: () => crypto.randomUUID(),
   replaceAll: replaceAllOf(phone),
   onError: (e) => phone.errors.push(e),
+  recordings: recordingStore(() => phone.tracks),
 });
 
 const exports = { phone: 0, server: 0 };
@@ -289,7 +292,7 @@ async function connected(phone: Phone, result: Promise<ConnectResult>): Promise<
   const restarts = phone.restarts;
   const answer = await result;
   if (answer.kind !== 'connected') throw new Error(`The connect ended ${answer.kind}`);
-  if (phone.restarts > restarts) launch(phone);
+  if (phone.restarts > restarts) await launch(phone);
   else phone.sync = createSync(answer.state, syncDeps(phone));
   return answer.state;
 }
@@ -371,7 +374,7 @@ describe('sync against the real server', () => {
 
   it('a connected phone keeps its changes until a server that is too old is updated', async () => {
     const phone = await phoneWith(example, exampleTracks);
-    launch(phone);
+    await launch(phone);
     phone.oldServer = '0.3.0';
     phone.requests.length = 0;
     await phone.sync?.syncNow();
@@ -550,7 +553,7 @@ describe('sync against the real server', () => {
     await phone.sync.syncNow();
     expect(phone.requests).toContain('GET /api/document');
     expect(phone.restarts).toBe(1);
-    launch(phone);
+    await launch(phone);
     await phone.sync.syncNow();
 
     expect(phone.sync.status()).toEqual({ kind: 'upToDate', at });
@@ -558,6 +561,24 @@ describe('sync against the real server', () => {
     const doc = await expectSame(phone);
     expect(doc.runs.filter((r) => r.id === 'run-lost')).toHaveLength(1);
     warn.mockRestore();
+  });
+
+  it('a run recorded offline is sent with its recording after a restart, which the stored state lacks', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    phone.offline = true;
+    await change(phone, recordRun('run-offline'));
+    const file = 'plansays.track.waiting.';
+    const waiting = () => [...phone.entries.keys()].filter((k) => k.startsWith(file));
+    await vi.waitFor(() => expect(waiting()).toHaveLength(1));
+    expect(phone.entries.get(SYNC_KEY)).not.toContain('"hr":130');
+
+    await launch(phone);
+    phone.offline = false;
+    await phone.sync.syncNow();
+    expect(phone.sync.status()).toEqual({ kind: 'upToDate', at });
+    const sent = await clientOf({ offline: false }, () => phone.key).track('run-offline');
+    expect(sent).toEqual(track);
+    await vi.waitFor(() => expect(waiting()).toEqual([]));
   });
 
   it("another device's change arrives in catch-up", async () => {

@@ -4,7 +4,7 @@ const { garmin } = textFor('en');
 
 it('says before connecting what is sent, where, and that Suunto is experimental', () => {
   expect(garmin.offer).toBe(
-    'Your planned runs go to intervals.icu, a free training site, which passes them to Garmin, COROS or Suunto. If it has no threshold pace for running yet, Plan Says Run adds the one from your plan. Suunto is experimental.',
+    'Your planned runs go to intervals.icu, a free training site, which passes them to Garmin, COROS or Suunto. If it has no threshold pace for running yet, Plan Says Run adds the one from your plan. If you allow it, your finished runs come back from there and mark their planned session as done. This part and Suunto are experimental.',
   );
   expect(garmin.note).toBe(
     'Your planned runs go to intervals.icu, which passes them to Garmin, COROS or Suunto. They are updated while Plan Says Run is open. Garmin gets the runs of the next 7 days, today included. New ones can take a few minutes. Suunto is experimental.',
@@ -19,7 +19,7 @@ it('says the two things to do before connecting', () => {
     },
     connect: {
       title: '2. Connect intervals.icu',
-      sub: 'Sign in there and allow Plan Says Run to send your runs.',
+      sub: 'Sign in there and allow Plan Says Run to send your planned runs and read your finished ones.',
     },
   });
 });
@@ -78,7 +78,7 @@ it('says what is wrong and what to do', () => {
 
 it('says what disconnecting removes and what may be left', () => {
   expect(garmin.disconnect.note).toBe(
-    'Plan Says Run removes your upcoming runs from intervals.icu, and so from Garmin, COROS or Suunto. Workouts it did not add stay.',
+    'Plan Says Run removes your upcoming runs from intervals.icu, and so from Garmin, COROS or Suunto. Workouts it did not add stay. Finished runs already here stay.',
   );
   expect(garmin.removal).toEqual({
     pending: 'Removing your runs from intervals.icu…',
@@ -87,5 +87,44 @@ it('says what disconnecting removes and what may be left', () => {
     left: 'Runs of the next 14 days may still be in intervals.icu. You can delete them there.',
     failed:
       "Couldn't remove your runs from intervals.icu. Plan Says Run will try again the next time you open it.",
+  });
+});
+
+it('says how the finished runs come in', () => {
+  const { runs } = garmin;
+  expect(runs).toMatchObject({
+    label: 'Finished runs',
+    offer: {
+      title: 'Get your finished runs',
+      sub: 'Sign in at intervals.icu once more and allow Plan Says Run to read your activities.',
+    },
+    checking: 'Checking for new runs…',
+    on: 'On',
+    failed: {
+      title: "Couldn't get your runs",
+      sub: 'Plan Says Run will try again the next time you open it.',
+    },
+    ended: { title: 'Access ended', sub: 'Connect again to get your new runs.' },
+    note: 'New runs from your watch come in when you open Plan Says Run, and mark their planned session as done. This is experimental.',
+    offerNote:
+      'Your finished runs from Garmin, COROS or Suunto can mark their planned session as done, with the paces of your reps. No map or route is read. This is experimental.',
+  });
+  expect(runs.lastChecked('today', 14, 5)).toBe('Last checked today at 14:05');
+  expect(runs.lastChecked('2026-12-14', 9, 30)).toBe('Last checked on 14 Dec at 09:30');
+  expect([1, 2].map(runs.unread)).toEqual([
+    "1 run couldn't be read yet. Plan Says Run will try again.",
+    "2 runs couldn't be read yet. Plan Says Run will try again.",
+  ]);
+});
+
+it('says where the runs of Garmin come from once it no longer shares them', () => {
+  const title = 'Garmin no longer shares your runs this way';
+  expect(garmin.runs.closed('iPhone')).toEqual({
+    title,
+    sub: 'Turn on saving to Apple Health in the Garmin Connect app, and Plan Says Run gets them from there.',
+  });
+  expect(garmin.runs.closed('android')).toEqual({
+    title,
+    sub: 'Mark your runs as done by hand for now.',
   });
 });

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
 import { IntervalsError } from './client';
 import type { Access, FoundEvent, IntervalsClient, IntervalsFailure } from './client';
+import { createPause } from './pause';
 import { CONNECTION_KEY, REMOVE_KEY, createIntervalsSync, wantedWorkouts } from './sync';
 import type { Wanted } from './sync';
 
@@ -56,7 +57,9 @@ function setUp({
   removeItem?: () => boolean;
 } = {}) {
   const values = new Map(Object.entries(stored));
+  let stores = setItem;
   const calls: string[] = [];
+  let retryAfterMs: number | undefined;
   const failing = new Map<string, IntervalsFailure>(); // a call, or a call on one workout
   let during: ((call: string) => void) | undefined;
   const did = async (call: Call, ...what: (string | number)[]) => {
@@ -67,7 +70,7 @@ function setUp({
     const reason = [call, said, ...what.map((w) => `${call} ${w}`)]
       .map((c) => failing.get(c))
       .find(Boolean);
-    if (reason !== undefined) throw new IntervalsError(reason);
+    if (reason !== undefined) throw new IntervalsError(reason, retryAfterMs);
   };
   const client: IntervalsClient = {
     async events() {
@@ -86,8 +89,12 @@ function setUp({
     },
     setThreshold: (mps) => did('setThreshold', mps),
     disconnect: () => did('disconnect'),
+    activities: async () => [],
+    laps: async () => [],
+    curves: async () => undefined,
   };
   const state = { held, wanted, found, now: 0 };
+  const pause = createPause(() => state.now);
   const sync = createIntervalsSync({
     client: () => client,
     access: {
@@ -103,21 +110,24 @@ function setUp({
     storage: {
       getItem: (key) => values.get(key) ?? null,
       setItem(key, value) {
-        if (setItem) values.set(key, value);
-        return setItem;
+        if (stores) values.set(key, value);
+        return stores;
       },
       removeItem: (key) => removeItem() && (values.delete(key), true),
     },
     wanted: () => state.wanted,
     today: () => TODAY,
-    now: () => state.now,
+    pause,
   });
   return {
     sync,
+    pause,
     calls,
     values,
     state,
     fail: (call: string, reason: IntervalsFailure) => failing.set(call, reason),
+    canStore: () => void (stores = true),
+    waitFor: (ms: number) => void (retryAfterMs = ms),
     works: () => failing.clear(),
     onCall: (listener: typeof during) => void (during = listener),
   };
@@ -294,6 +304,27 @@ describe('updating intervals.icu', () => {
     expect(await s.sync.update()).toEqual(fine);
   });
 
+  it('waits as long as intervals.icu says', async () => {
+    const s = setUp();
+    s.waitFor(60 * 60_000);
+    s.fail('events', 'busy');
+    await s.sync.update();
+    s.works();
+    s.state.now = 60 * 60_000 - 1;
+    expect(await s.sync.update()).toEqual({ kind: 'offline' });
+    s.state.now = 60 * 60_000;
+    expect(await s.sync.update()).toEqual(fine);
+  });
+
+  it('asks nothing in a pause that something else started', async () => {
+    const s = setUp();
+    const asked: string[] = [];
+    s.onCall((call) => void asked.push(call));
+    s.pause.start();
+    expect(await s.sync.update()).toEqual({ kind: 'offline' });
+    expect(asked).toEqual([]);
+  });
+
   it('keeps a removal for after the pause', async () => {
     const s = setUp();
     s.fail('events', 'busy');
@@ -448,16 +479,119 @@ describe('a new connection', () => {
   it('is kept', () => {
     const s = setUp({ stored: { [REMOVE_KEY]: '1' } });
     const connection = { name: 'Akos', settings: false };
-    expect(s.sync.connected(connection)).toBe('runsLeft');
-    expect(s.sync.connected(connection)).toBe('runsLeft'); // whose they are is not known
+    const signedIn = { ...connection, runs: false };
+    expect(s.sync.connected(signedIn)).toBe('runsLeft');
+    expect(s.sync.connected(signedIn)).toBe('runsLeft'); // whose they are is not known
     expect(s.sync.connection()).toEqual(connection);
     expect(Object.fromEntries(s.values)).toEqual({ [CONNECTION_KEY]: JSON.stringify(connection) });
   });
 
+  describe('says since when finished runs are allowed', () => {
+    const SINCE = '2026-11-02';
+    const before = { name: 'Akos', settings: true, id: 'i1' };
+    const signedIn = { ...before, runs: true };
+    const storedAs = (c: object) => ({ [CONNECTION_KEY]: JSON.stringify(c) });
+
+    it.each([
+      ['today, on the first sign-in', {}, signedIn, TODAY],
+      ['today, when they were not allowed before', storedAs(before), signedIn, TODAY],
+      [
+        'as before, for the same account',
+        storedAs({ ...before, runsSince: SINCE }),
+        signedIn,
+        SINCE,
+      ],
+      [
+        'today, for another account',
+        storedAs({ ...before, runsSince: SINCE }),
+        { ...signedIn, id: 'i2' },
+        TODAY,
+      ],
+      [
+        'today, when it is not known whose account it is',
+        storedAs({ name: 'Akos', settings: true, runsSince: SINCE }),
+        { name: 'Akos', settings: true, runs: true },
+        TODAY,
+      ],
+      [
+        'not at all, when they are not allowed',
+        storedAs({ ...before, runsSince: SINCE }),
+        { ...signedIn, runs: false },
+        undefined,
+      ],
+    ])('%s', (_, stored, next, since) => {
+      const s = setUp({ stored });
+      s.sync.connected(next);
+      expect(s.sync.connection()?.runsSince).toBe(since);
+      expect(JSON.parse(s.values.get(CONNECTION_KEY) ?? '')).toEqual(s.sync.connection());
+    });
+
+    it.each([undefined, 'soon', 5])('and loads one that says %s', (runsSince) => {
+      const s = setUp({ stored: storedAs({ ...before, runsSince }) });
+      expect(s.sync.connection()).toEqual(before);
+    });
+
+    it('and loads the day', () => {
+      const s = setUp({ stored: storedAs({ ...before, runsSince: SINCE }) });
+      expect(s.sync.connection()).toEqual({ ...before, runsSince: SINCE });
+    });
+  });
+
+  it.each([true, false])(
+    'of the same account leaves the workouts as they are, runs allowed: %s',
+    async (runs) => {
+      const account = { name: 'Akos', settings: true, id: 'i1' };
+      const s = setUp({
+        stored: { [CONNECTION_KEY]: JSON.stringify(account) },
+        found: [own, eventOf(1, workout(1)), eventOf(2, workout(2))],
+      });
+      await s.sync.update();
+      expect(s.sync.connected({ ...account, runs })).toBe('kept');
+      expect(s.sync.isRemovalPending()).toBe(false);
+      expect(s.values.has(REMOVE_KEY)).toBe(false);
+      expect(await s.sync.update()).toEqual({ ...fine, wrote: false });
+      expect(await s.sync.remove()).toBeUndefined();
+      expect(s.calls).toEqual([]);
+    },
+  );
+
   it('is none when it can’t be stored', () => {
     const s = setUp({ stored: {}, setItem: false });
-    expect(s.sync.connected({ name: 'Akos', settings: true })).toBe('notKept');
+    expect(s.sync.connected({ name: 'Akos', settings: true, runs: true })).toBe('notKept');
     expect(s.sync.connection()).toBeUndefined();
+  });
+
+  describe('that can’t be stored while connected', () => {
+    const before = { name: 'Akos', settings: true, id: 'i1' };
+    const refusing = (stored: object = before) =>
+      setUp({ stored: { [CONNECTION_KEY]: JSON.stringify(stored) }, setItem: false });
+
+    it('leaves the one of the same account and its record', async () => {
+      const s = refusing();
+      const connection = s.sync.connection();
+      expect(s.sync.connected({ ...before, runs: true })).toBe('unchanged');
+      expect(s.sync.connection()).toBe(connection);
+      expect(s.values.get(CONNECTION_KEY)).toBe(JSON.stringify(before));
+      expect(await s.sync.update()).toEqual(fine);
+    });
+
+    it.each([
+      ['another account', before, { ...before, id: 'i2' }],
+      ['an unknown account', { name: 'Akos', settings: true }, { name: 'Akos', settings: true }],
+    ])('is none for %s', (_, stored, next) => {
+      const s = refusing(stored);
+      expect(s.sync.connected({ ...next, runs: true })).toBe('notKept');
+      expect(s.sync.connection()).toBeUndefined();
+      expect(s.values.has(CONNECTION_KEY)).toBe(false);
+    });
+  });
+
+  it('still knows of the workouts left before one that could not be stored', () => {
+    const before = { name: 'Akos', settings: true, id: 'i1' };
+    const s = setUp({ stored: { [CONNECTION_KEY]: JSON.stringify(before) }, setItem: false });
+    expect(s.sync.connected({ ...before, id: 'i2', runs: true })).toBe('notKept');
+    s.canStore();
+    expect(s.sync.connected({ ...before, id: 'i2', runs: true })).toBe('runsLeft');
   });
 
   it('is still one when its record is damaged', () => {

@@ -1,13 +1,17 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Capacitor } from '@capacitor/core';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RunsState } from '../lib/intervals/useIntervalsRuns';
 import type { GarminState, GarminSync } from '../lib/intervals/useIntervalsSync';
 import { garminSync } from '../test/garminSync';
+import { runsSync } from '../test/runsSync';
 import { SettingsGarmin } from './SettingsGarmin';
 
-const show = (overrides: Partial<GarminSync> = {}) => {
+const show = (overrides: Partial<GarminSync> = {}, state: RunsState = { kind: 'off' }) => {
   const garmin = garminSync(overrides);
-  const { container } = render(<SettingsGarmin date="2026-12-15" garmin={garmin} />);
-  return { garmin, container };
+  const runs = runsSync({ state });
+  const { container } = render(<SettingsGarmin date="2026-12-15" garmin={garmin} runs={runs} />);
+  return { garmin, runs, container };
 };
 const on = (over: Partial<Extract<GarminState, { kind: 'on' }>> = {}): GarminState => ({
   kind: 'on',
@@ -33,16 +37,25 @@ describe('SettingsGarmin before connecting', () => {
     );
   });
 
-  it('checks at once when it opens, and not at every change', () => {
-    const { garmin } = show();
-    expect(garmin.check).toHaveBeenCalledOnce();
-    cleanup();
-    const check = garmin.check;
-    const { rerender } = render(
-      <SettingsGarmin date="2026-12-15" garmin={garminSync({ check })} />,
+  it('checks both parts at once when it opens, and not at every change', () => {
+    const { check } = garminSync();
+    const { check: checkRuns } = runsSync();
+    const page = (name?: string) => (
+      <SettingsGarmin
+        date="2026-12-15"
+        garmin={garminSync({ check, name })}
+        runs={runsSync({ check: checkRuns })}
+      />
     );
-    rerender(<SettingsGarmin date="2026-12-15" garmin={garminSync({ check, name: 'Anna' })} />);
-    expect(check).toHaveBeenCalledTimes(2);
+    const { rerender } = render(page());
+    rerender(page('Anna'));
+    expect(check).toHaveBeenCalledOnce();
+    expect(checkRuns).toHaveBeenCalledOnce();
+  });
+
+  it('has no part for finished runs yet', () => {
+    show();
+    expect(screen.queryByRole('region', { name: 'Finished runs' })).toBeNull();
   });
 
   it('says what is sent and connects', () => {
@@ -187,5 +200,135 @@ describe('SettingsGarmin while connected', () => {
     fireEvent.click(button('Disconnect anyway'));
     expect(garmin.disconnect).toHaveBeenCalledOnce();
     expect(garmin.connect).not.toHaveBeenCalled();
+  });
+});
+
+describe('the finished runs on SettingsGarmin', () => {
+  const ALLOWED =
+    'New runs from your watch come in when you open Plan Says Run, and mark their planned session as done. This is experimental.';
+  const NOT_ALLOWED = /can mark their planned session as done, with the paces of your reps\./;
+  const AGAIN = 'Plan Says Run will try again the next time you open it.';
+  const CLOSED = 'Garmin no longer shares your runs this way';
+  const part = () => within(screen.getByRole('region', { name: 'Finished runs' }));
+  const dot = () =>
+    screen
+      .getByRole('region', { name: 'Finished runs' })
+      .querySelector('.status-dot')
+      ?.getAttribute('data-tone') ?? undefined;
+  const checked = (at: Date, closed = false, unread = 0): RunsState => ({
+    kind: 'on',
+    at: at.toISOString(),
+    closed,
+    unread,
+  });
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T15:00:00') }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it.each<[RunsState, string, string | undefined, string | undefined]>([
+    [{ kind: 'checking' }, 'Checking for new runs…', undefined, undefined],
+    [checked(new Date('2026-12-15T14:05:00')), 'On', 'Last checked today at 14:05', 'good'],
+    [checked(new Date('2026-12-14T09:30:00')), 'On', 'Last checked on 14 Dec at 09:30', 'good'],
+    [
+      checked(new Date('2026-12-15T14:05:00'), false, 1),
+      'On',
+      "1 run couldn't be read yet. Plan Says Run will try again. Last checked today at 14:05",
+      'warn',
+    ],
+    [{ kind: 'offline' }, "Can't reach intervals.icu", AGAIN, 'warn'],
+    [{ kind: 'failed' }, "Couldn't get your runs", AGAIN, 'warn'],
+    [
+      { kind: 'unreadable' },
+      "Isn't being updated",
+      "Some of your saved training couldn't be read. Close Plan Says Run and open it again, or start a new plan.",
+      'warn',
+    ],
+  ])('says how it stands: %o', (state, title, sub, tone) => {
+    show({ name: 'Anna', state: on() }, state);
+    expect(part().getByText(title)).toBeTruthy();
+    if (sub !== undefined) expect(part().getByText(sub)).toBeTruthy();
+    expect(dot()).toBe(tone);
+    expect(part().getByText(ALLOWED)).toBeTruthy();
+    expect(part().queryByRole('button')).toBeNull();
+  });
+
+  it.each([
+    [
+      'ios',
+      'Turn on saving to Apple Health in the Garmin Connect app, and Plan Says Run gets them from there.',
+    ],
+    ['android', 'Mark your runs as done by hand for now.'],
+  ])('says what to do once Garmin no longer shares them: %s', (platform, sub) => {
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue(platform);
+    show({ name: 'Anna', state: on() }, checked(new Date(), true));
+    expect(part().getByText(CLOSED)).toBeTruthy();
+    expect(part().getByText(sub)).toBeTruthy();
+    expect(part().queryByText(/^Last checked/)).toBeNull();
+    expect(part().queryByText(ALLOWED)).toBeNull();
+    expect(dot()).toBe('warn');
+  });
+
+  it('says that the access ended, and nothing of new runs coming in', () => {
+    show({ name: 'Anna', state: on() }, { kind: 'ended' });
+    expect(part().getByText('Access ended')).toBeTruthy();
+    expect(part().getByText('Connect again to get your new runs.')).toBeTruthy();
+    expect(dot()).toBe('off');
+    expect(part().queryByText(ALLOWED)).toBeNull();
+  });
+
+  it('looks at the sending once more, and only once, when only the runs ended', () => {
+    const { check } = garminSync();
+    const page = (state: GarminState, runs: RunsState) => (
+      <SettingsGarmin
+        date="2026-12-15"
+        garmin={garminSync({ name: 'Anna', state, check })}
+        runs={runsSync({ state: runs })}
+      />
+    );
+    const { rerender } = render(page(on(), { kind: 'checking' }));
+    expect(check).toHaveBeenCalledTimes(1);
+    rerender(page(on(), { kind: 'ended' }));
+    expect(check).toHaveBeenCalledTimes(2);
+    rerender(page(on({ sent: 5 }), { kind: 'ended' }));
+    rerender(page({ kind: 'offline' }, { kind: 'ended' }));
+    rerender(page({ kind: 'ended' }, { kind: 'ended' }));
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not look at the sending again when its access ended first', () => {
+    const { garmin } = show({ name: 'Anna', state: { kind: 'ended' } }, { kind: 'ended' });
+    expect(garmin.check).toHaveBeenCalledOnce();
+  });
+
+  it('offers to get them, which signs in once more, while they are not allowed', () => {
+    const { garmin } = show({ name: 'Anna', state: on() }, { kind: 'notAllowed' });
+    expect(part().getByText(NOT_ALLOWED)).toBeTruthy();
+    expect(part().queryByText(ALLOWED)).toBeNull();
+    expect(dot()).toBeUndefined();
+    fireEvent.click(part().getByRole('button', { name: /^Get your finished runs/ }));
+    expect(garmin.connect).toHaveBeenCalledOnce();
+  });
+
+  it('waits while it signs in', () => {
+    show({ name: 'Anna', state: on(), connecting: true }, { kind: 'notAllowed' });
+    expect(part().getByRole<HTMLButtonElement>('button', { name: 'Connecting…' }).disabled).toBe(
+      true,
+    );
+  });
+
+  it('says beside the offer, and only there, how that sign-in failed', () => {
+    show({ name: 'Anna', state: on(), problem: 'noSignIn' }, { kind: 'notAllowed' });
+    expect(screen.getAllByText(/The sign-in didn't finish\./)).toHaveLength(1);
+    expect(part().getByRole('status').textContent).toMatch(/^The sign-in didn't finish\./);
+  });
+
+  it('connects again only in the part that sends', () => {
+    show({ name: 'Anna', state: { kind: 'ended' }, problem: 'noSignIn' }, { kind: 'ended' });
+    expect(screen.getAllByRole('button', { name: 'Connect again' })).toHaveLength(1);
+    expect(part().queryByText(/The sign-in didn't finish\./)).toBeNull();
+    expect(screen.getByText(/The sign-in didn't finish\./)).toBeTruthy();
   });
 });

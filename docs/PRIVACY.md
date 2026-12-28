@@ -15,10 +15,10 @@ Last changed on 27 December 2026.
 - **Backups of an iPhone.** If you back up your iPhone, the backup can include it.
 - **Backups of an Android phone.** If you back up your Android phone, the backup can include what the app
   keeps, but only when Android encrypts it so that nobody else can read it. That includes health data:
-  your answers in setup, your heart rate settings, your runs with their distance, times and effort, and
-  the average and highest heart rate of other activities. Only the detailed recording along each run,
-  its distance and heart rate from moment to moment, stays out. When you move straight from one phone to
-  another, that comes along too.
+  your answers in setup, your heart rate settings, your runs with their distance, times, laps and effort,
+  also those that came in from intervals.icu, and the average and highest heart rate of other activities.
+  Only the detailed recording along each run, its distance and heart rate from moment to moment, stays
+  out. When you move straight from one phone to another, that comes along too.
 - **Apple Health (iPhone).** If you allow it, the app reads your workouts, with distance, heart rate
   and effort, and your date of birth to estimate your maximum heart rate. It writes nothing to Health,
   and never uses this data for advertising.
@@ -36,6 +36,13 @@ This connection is off until you connect it, and only the app on a phone has it.
 - **What is read.** Your name and athlete number there, your calendar from today to a year ahead, your
   running threshold pace, and whether a Garmin, COROS or Suunto watch is connected. The app uses the
   calendar to find the workouts it added. It never changes or removes your other entries.
+- **Your finished runs, only if you allow it.** Reading them is off until you allow it when you sign in at
+  intervals.icu. While the app is open, it then looks there for runs since the day you allowed it, at most
+  14 days back. It takes the date, time, distance, climb, laps and heart rate of each run, and which
+  service it came from. It asks for no map or position. Other activities, and everything from Strava, are
+  left out. The app changes nothing about your runs there.
+- **Where your finished runs are kept.** On your phone, like all your runs. If you connect your own server
+  or an assistant, runs from Garmin, COROS or Suunto can reach them too, as described below.
 - **Where it goes next.** intervals.icu passes your planned workouts on to Garmin, COROS or Suunto if you
   connected them there. What these services do with your data is up to their own privacy policies.
 - **The access.** You sign in on the page of intervals.icu, so the app never sees your password. The
@@ -43,7 +50,8 @@ This connection is off until you connect it, and only the app on a phone has it.
   backup includes it. It goes only to intervals.icu.
 - **Disconnecting.** The app removes its upcoming workouts from intervals.icu and gives up the access.
   If the access has already ended it can't, and tells you. Workouts of past days stay there until you
-  delete them. You can also take the access away in the settings of intervals.icu.
+  delete them. No new finished runs are read, and those already in the app stay. You can also take the
+  access away in the settings of intervals.icu.
 
 ## Your own server and an assistant
 

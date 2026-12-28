@@ -4,7 +4,7 @@ const { garmin } = textFor('hu');
 
 it('says before connecting what is sent, where, and that Suunto is experimental', () => {
   expect(garmin.offer).toBe(
-    'A tervezett futásaid az intervals.icu ingyenes edzésoldalra kerülnek, az pedig továbbítja őket a Garminnak, a COROS-nak vagy a Suuntónak. Ha ott még nincs küszöbtempód a futáshoz, a Plan Says Run megadja a tervedben szereplőt. A Suunto támogatása kísérleti.',
+    'A tervezett futásaid az intervals.icu ingyenes edzésoldalra kerülnek, az pedig továbbítja őket a Garminnak, a COROS-nak vagy a Suuntónak. Ha ott még nincs küszöbtempód a futáshoz, a Plan Says Run megadja a tervedben szereplőt. Ha engedélyezed, a befejezett futásaid onnan érkeznek vissza, és a hozzájuk tartozó tervezett edzés teljesítettként jelenik meg. Ez a rész és a Suunto támogatása kísérleti.',
   );
 });
 
@@ -34,4 +34,19 @@ it('says what is wrong, and what may be left after disconnecting', () => {
         'Nem sikerült törölni a futásaidat az intervals.icu oldalról. A Plan Says Run a következő megnyitáskor újra megpróbálja.',
     },
   });
+});
+
+it('says how the finished runs come in', () => {
+  const { runs } = garmin;
+  expect(runs.offer.title).toBe('Befejezett futásaid lekérése');
+  expect(runs.lastChecked('today', 14, 5)).toBe('Utolsó ellenőrzés: ma 14:05');
+  expect(runs.lastChecked('2026-12-14', 9, 30)).toBe('Utolsó ellenőrzés: dec. 14., 9:30');
+  expect([1, 2].map(runs.unread)).toEqual([
+    '1 futást még nem sikerült beolvasni. A Plan Says Run újra megpróbálja.',
+    '2 futást még nem sikerült beolvasni. A Plan Says Run újra megpróbálja.',
+  ]);
+  expect(runs.closed('iPhone').sub).toBe(
+    'Kapcsold be a Garmin Connect appban az Egészség appba való mentést, és a Plan Says Run onnan kapja meg őket.',
+  );
+  expect(runs.closed('android').sub).toBe('Egyelőre te jelöld teljesítettként a futásaidat.');
 });

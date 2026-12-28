@@ -65,7 +65,7 @@ describe('parseOperation', () => {
   // call the kind invalid. Change both here together
   it('raises the engine version with every new kind', () => {
     expect({ version: ENGINE_VERSION, kinds: [...OPERATION_KINDS].sort() }).toEqual({
-      version: '0.8.9',
+      version: '0.8.10',
       kinds: [
         'addActivity',
         'addTuneUp',
@@ -213,6 +213,19 @@ describe('parseOperation', () => {
     });
     expect(parsed(withMarker(true))).toEqual(withMarker(true));
     expect(() => parsed(withMarker(false))).toThrow(/args\.entry\.runAttached/);
+  });
+
+  it('reads the marker of a log written for a run of another app', () => {
+    const op = fixture('importRuns') as Extract<Operation, { op: 'importRuns' }>;
+    const withMarker = (matched: unknown) => ({
+      ...op,
+      args: { ...op.args, fromWatch: op.args.fromWatch.map((f) => ({ ...f, matched })) },
+    });
+    expect(op.args.fromWatch.length).toBeGreaterThan(0);
+    expect(parsed(json(withMarker(true)))).toEqual(withMarker(true));
+    for (const bad of [false, 1, 'true', null]) {
+      expect(() => parsed(json(withMarker(bad)))).toThrow(/args\.fromWatch\[0\]\.matched/);
+    }
   });
 
   it('reads why a run was skipped', () => {

@@ -1358,6 +1358,14 @@ export const EXAMPLES: Examples<Shown> = {
     sent: [[0], [1], [6]],
     refused: [[1], [2]],
     unsent: [[1], [2]],
+    runs: {
+      lastChecked: [
+        ['today', 14, 5],
+        ['2026-12-14', 9, 5],
+      ],
+      unread: [[1], [2]],
+      closed: [['iPhone'], ['android']],
+    },
   },
   // Last, like their sections in the review list
   server: {

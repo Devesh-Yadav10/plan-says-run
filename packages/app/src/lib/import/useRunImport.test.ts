@@ -1,8 +1,16 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { changeDays, moveSession, watchWorkout } from '@plansays/engine';
+import {
+  changeDays,
+  logFor,
+  moveSession,
+  needsSpeeds,
+  pacedReps,
+  watchWorkout,
+} from '@plansays/engine';
 import type { RunRecord, RunSession, RunSummary } from '@plansays/engine';
 import { emptyDocument, newChainState } from '@plansays/training';
 import type {
+  FoundRun,
   ImportInput,
   ImportOutcome,
   ImportState,
@@ -20,6 +28,7 @@ import { RUN_SUMMARIES_KEY } from '../runStore';
 import { createTrainingStore } from '../trainingStore';
 import type { RunsOperation, TrainingStore } from '../trainingStore';
 import type { TrackStore } from '../trackStore';
+import { recorded } from '../../test/laps';
 import { IMPORT_KEY } from './importState';
 import { IMPORT_FAILED_KEY } from './importStatus';
 import { openPlace } from '../navigation';
@@ -52,7 +61,11 @@ vi.mock('@capacitor/core', async (importOriginal) => {
 });
 const gatherImport = vi.hoisted(() => vi.fn());
 const noticesOf = vi.hoisted(() => vi.fn());
-vi.mock('./runImport', () => ({ gatherImport, noticesOf }));
+vi.mock('./runImport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./runImport')>()),
+  gatherImport,
+  noticesOf,
+}));
 const flushStorage = vi.hoisted(() => vi.fn());
 vi.mock('../storage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../storage')>()),
@@ -207,7 +220,7 @@ afterEach(() => {
 const options = (over: Partial<Parameters<typeof useRunImport>[0]> = {}) => ({
   chain,
   enabled: true,
-  recordOnly,
+  recordOnly: () => recordOnly,
   doc: store.doc,
   dispatch: store.dispatch,
   dispatchRuns: store.dispatchRuns,
@@ -939,6 +952,224 @@ describe('useRunImport', () => {
       expect(gatherImport.mock.calls[1]?.[0]).toMatchObject({ unsaved });
       setItem.mockRestore();
       vi.useRealTimers();
+    });
+  });
+
+  describe('runs found elsewhere', () => {
+    const isCurrent = () => true;
+    const sessions = plan.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run');
+    const paced = sessions.filter((s) => pacedReps(s, 'km').length > 0);
+    const [first, second] = paced as [RunSession, RunSession];
+    const foundRun = (session: RunSession, id: string, over: Partial<FoundRun> = {}): FoundRun => {
+      const steps = recorded(session, watchWorkout(session, 'outdoor', 'km'));
+      const seconds = Math.round(steps.reduce((sum, s) => sum + s.durationS, 0));
+      const end = new Date(`${session.date}T12:00:00`);
+      return {
+        workoutId: id,
+        start: new Date(end.getTime() - seconds * 1000).toISOString(),
+        end: end.toISOString(),
+        indoor: false,
+        distanceM: steps.reduce((sum, s) => sum + s.distanceM, 0),
+        movingS: seconds,
+        elapsedS: seconds,
+        steps,
+        track: [{ t: 5, d: 15 }],
+        source: { bundleId: 'icu.intervals.coros', name: 'COROS' },
+        ...over,
+      };
+    };
+    const opened = (doc: TrainingDocument = { ...emptyDocument, chain, unit: 'km' }) => {
+      const files = new Map<string, string>();
+      const real = createTrainingStore(doc, {
+        storage: readWriteStorage,
+        tracks: () => ({
+          read: async (id) => files.get(id),
+          write: async (id, data) => void files.set(id, data),
+          remove: async (id) => void files.delete(id),
+          list: async () => [...files.keys()],
+        }),
+        flush: async () => undefined,
+        fitnessWritable: true,
+        fitnessStored: true,
+        held: () => false,
+      });
+      const { result } = renderHook(() =>
+        useRunImport(
+          options({
+            chain: real.doc().chain,
+            doc: real.doc,
+            dispatch: real.dispatch,
+            dispatchRuns: real.dispatchRuns,
+            unsavedImport: real.unsavedImport,
+          }),
+        ),
+      );
+      const logged = (session: RunSession) => {
+        const current = real.doc().chain?.current.plan;
+        return current && logFor(current, session.id);
+      };
+      return { real, result, logged };
+    };
+    beforeEach(() => {
+      platform.name = 'android';
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${second.date}T18:00:00`) });
+    });
+    afterEach(() => void vi.useRealTimers());
+
+    it('logs the session with the paces of its reps, on disk, without a word to Health', async () => {
+      const { result, logged } = opened();
+      await act(() => result.current.importFound([foundRun(first, 'icu-i1')], isCurrent));
+      expect(logged(first)).toMatchObject({ status: 'done', runId: 'icu-i1' });
+      expect(logged(first)?.repKph).toHaveLength(pacedReps(first, 'km').length);
+      const saved = (key: string) => localStorage.getItem(key) ?? '';
+      expect(saved(RUN_SUMMARIES_KEY)).toContain('icu-i1');
+      expect(saved(PLAN_KEY)).toContain('icu-i1');
+      expect(saved(IMPORT_KEY)).toContain('icu-i1');
+      expect(flushStorage).toHaveBeenLastCalledWith([PLAN_KEY, IMPORT_KEY]);
+      for (const call of Object.values(plugin)) expect(call).not.toHaveBeenCalled();
+    });
+
+    it('runs one import after the other when two are asked for at once', async () => {
+      const { result, logged } = opened();
+      await act(() =>
+        Promise.all([
+          result.current.importFound([foundRun(first, 'icu-i1')], isCurrent),
+          result.current.importFound([foundRun(second, 'icu-i2')], isCurrent),
+        ]),
+      );
+      expect(logged(first)?.runId).toBe('icu-i1');
+      expect(logged(second)?.runId).toBe('icu-i2');
+      expect(JSON.parse(localStorage.getItem(IMPORT_KEY) ?? '{}')).toMatchObject({
+        fromWatch: [{ workoutId: 'icu-i1' }, { workoutId: 'icu-i2' }],
+      });
+    });
+
+    it('waits for the pass of Health that runs, and the next pass waits for it', async () => {
+      platform.name = 'ios';
+      const steps: string[] = [];
+      const gates: (() => void)[] = [];
+      gatherImport.mockImplementation(async () => {
+        steps.push('pass');
+        await new Promise<void>((resolve) => gates.push(resolve));
+        return { input, failed: 0 };
+      });
+      plugin.finished.mockImplementation(async () => void steps.push('passed'));
+      let save: () => void = () => undefined;
+      const { result: hook } = mount();
+      await waitFor(() => expect(gates).toHaveLength(1));
+      expect(hook.current.isImporting()).toBe(true);
+      store.dispatchRuns.mockImplementation(async (op) => {
+        const runs = op.op === 'importRuns' ? op.args.runs.length : 0;
+        steps.push(`import ${runs}`);
+        if (runs > 0) await new Promise<void>((resolve) => (save = resolve));
+        return { outcome: outcome(), saved: true, archiveFailed: false, logUnsaved: false };
+      });
+      const importing = hook.current.importFound([foundRun(first, 'icu-i1')], isCurrent);
+      await act(async () => undefined);
+      expect(steps).toEqual(['pass']);
+      gates[0]?.();
+      await waitFor(() => expect(steps).toEqual(['pass', 'import 0', 'import 1', 'passed']));
+      act(() => listeners.get('runsChanged')?.({}));
+      await act(async () => undefined);
+      expect(gates).toHaveLength(1);
+      expect(hook.current.isImporting()).toBe(true);
+      save();
+      await act(() => importing);
+      await waitFor(() => expect(gates).toHaveLength(2));
+      gates[1]?.();
+      await waitFor(() => expect(hook.current.isImporting()).toBe(false));
+    });
+
+    it('still counts as importing while a pass waits for the phone to be unlocked', async () => {
+      platform.name = 'ios';
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      gatherImport.mockRejectedValueOnce({ code: 'locked' });
+      const { result: hook } = mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(hook.current.isImporting()).toBe(true);
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+      expect(hook.current.isImporting()).toBe(false);
+    });
+
+    it('shows a treadmill run that waits for its speeds, also on Android', async () => {
+      const { result, logged } = opened();
+      const indoor = foundRun(first, 'icu-i1', { indoor: true });
+      expect(needsSpeeds(first, { location: 'indoor' } as RunSummary)).toBe(true);
+      await act(() => result.current.importFound([indoor], isCurrent));
+      expect(result.current.pendingTreadmill).toMatchObject([
+        { sessionId: first.id, workoutId: 'icu-i1' },
+      ]);
+      expect(logged(first)).toBeUndefined();
+    });
+
+    it('only records the run without a plan', async () => {
+      const { real, result } = opened(emptyDocument);
+      await act(() => result.current.importFound([foundRun(first, 'icu-i1')], isCurrent));
+      expect(real.doc().runs).toMatchObject([{ id: 'icu-i1', date: first.date }]);
+      expect(localStorage.getItem(RUN_SUMMARIES_KEY)).toContain('icu-i1');
+      expect(flushStorage).toHaveBeenLastCalledWith([RUN_SUMMARIES_KEY]);
+    });
+
+    it.each([
+      ['with a plan', undefined],
+      ['without a plan', emptyDocument],
+    ])(
+      'rejects when the run is not saved, and saves it when it comes again: %s',
+      async (_, doc) => {
+        const { real, result } = opened(doc);
+        const setItem = vi.spyOn(readWriteStorage, 'setItem').mockReturnValue(false);
+        const again = () => result.current.importFound([foundRun(first, 'icu-i1')], isCurrent);
+        await act(() => expect(again()).rejects.toMatchObject({ name: 'NotSavedError' }));
+        setItem.mockRestore();
+        await act(() => again());
+        expect(real.doc().runs.map((r) => r.id)).toEqual(['icu-i1']);
+        expect(localStorage.getItem(RUN_SUMMARIES_KEY)).toContain('icu-i1');
+      },
+    );
+
+    it('takes no run in that is no longer wanted once its turn comes', async () => {
+      const { real, result, logged } = opened();
+      let wanted = true;
+      const importing = [
+        result.current.importFound([foundRun(first, 'icu-i1')], isCurrent),
+        result.current.importFound([foundRun(second, 'icu-i2')], () => wanted),
+      ];
+      wanted = false;
+      await act(async () => void (await Promise.allSettled(importing)));
+      await expect(importing[1]).rejects.toThrow('no longer wanted');
+      expect(real.doc().runs.map((r) => r.id)).toEqual(['icu-i1']);
+      expect(logged(second)).toBeUndefined();
+    });
+
+    it('lands after a pass of Health that the locked phone stopped', async () => {
+      platform.name = 'ios';
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      let lock: () => void = () => undefined;
+      gatherImport.mockImplementationOnce(
+        () => new Promise((_, reject) => (lock = () => reject({ code: 'locked' }))),
+      );
+      const { result, logged } = opened();
+      await waitFor(() => expect(gatherImport).toHaveBeenCalledOnce());
+      const importing = result.current.importFound([foundRun(first, 'icu-i1')], isCurrent);
+      lock();
+      await act(() => importing);
+      expect(logged(first)?.runId).toBe('icu-i1');
+      expect(plugin.markHandled).not.toHaveBeenCalled();
+    });
+
+    it('goes on after an import that failed', async () => {
+      const { result, logged } = opened();
+      flushStorage.mockRejectedValueOnce(new Error('full'));
+      await act(() =>
+        expect(result.current.importFound([foundRun(first, 'icu-i1')], isCurrent)).rejects.toThrow(
+          'full',
+        ),
+      );
+      await act(() => result.current.importFound([foundRun(second, 'icu-i2')], isCurrent));
+      expect(logged(second)?.runId).toBe('icu-i2');
     });
   });
 

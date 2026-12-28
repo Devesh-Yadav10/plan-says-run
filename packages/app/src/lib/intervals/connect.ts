@@ -5,7 +5,6 @@ import { errorName } from '../wipe/launch';
 import type { AccessStore } from './access';
 import { IntervalsError, authorizePage, exchangeCode, intervalsClient } from './client';
 import type { IntervalsClient } from './client';
-import type { Connection } from './sync';
 
 // Given by intervals.icu; public, as an app on a phone has no secret
 export const INTERVALS_CLIENT_ID = '2878';
@@ -15,9 +14,19 @@ const CALLBACK_SCHEME = 'run.plansays.app';
 const REDIRECT_URI = `${CALLBACK_SCHEME}://intervals`;
 const CALENDAR = 'CALENDAR:WRITE';
 const SETTINGS = 'SETTINGS:WRITE';
+const ACTIVITIES = 'ACTIVITY:READ';
+
+// name and id: the athlete's. settings: whether the app may set the threshold pace. runs: whether it
+// may read finished runs
+export type SignedIn = {
+  readonly name: string;
+  readonly settings: boolean;
+  readonly runs: boolean;
+  readonly id?: string;
+};
 
 export type IntervalsConnectResult =
-  | { kind: 'connected'; connection: Connection }
+  | { kind: 'connected'; connection: SignedIn }
   | { kind: 'cancelled' }
   | { kind: 'failed'; problem: GarminConnectProblem };
 
@@ -42,7 +51,7 @@ export function intervalsAuthorizeUrl(p: {
   const query = new URLSearchParams({
     client_id: p.clientId,
     redirect_uri: REDIRECT_URI,
-    scope: `${CALENDAR},${SETTINGS}`,
+    scope: `${CALENDAR},${SETTINGS},${ACTIVITIES}`,
     state: p.state,
     code_challenge: p.challenge,
     code_challenge_method: 'S256',
@@ -104,8 +113,17 @@ export async function connectIntervals(deps: Deps): Promise<IntervalsConnectResu
     return failed(offline ? 'offline' : 'noSignIn');
   }
   const token = { kind: 'token', value: got.token } as const;
+  const holdsNone = () =>
+    access.read().then(
+      (held) => held === undefined,
+      (e: unknown) => {
+        console.warn('Could not read the access to intervals.icu', errorName(e));
+        return false;
+      },
+    );
   const giveUp = async (problem: GarminConnectProblem) => {
-    await endAccess(intervalsClient(token, deps.fetch));
+    // Ending it may end the one from a sign-in before as well
+    if (await holdsNone()) await endAccess(intervalsClient(token, deps.fetch));
     return failed(problem);
   };
   if (!got.scopes.includes(CALENDAR)) return giveUp('noCalendar');
@@ -120,6 +138,7 @@ export async function connectIntervals(deps: Deps): Promise<IntervalsConnectResu
     connection: {
       name: got.name,
       settings: got.scopes.includes(SETTINGS),
+      runs: got.scopes.includes(ACTIVITIES),
       ...(got.id !== undefined && { id: got.id }),
     },
   };

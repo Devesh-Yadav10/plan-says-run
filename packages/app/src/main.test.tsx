@@ -281,6 +281,35 @@ describe('a launch on iOS', () => {
     expect(onDisk).toBe('7');
   });
 
+  it('has the recordings of waiting changes before the app opens, and removes those of no change', async () => {
+    const point = { t: 1, d: 2 };
+    seedFiles({
+      [FORMAT]: '7',
+      'plansays.runSummaries': '[]',
+      'plansays.sync': JSON.stringify({
+        queue: [
+          { id: 'e1', recordings: ['r1'] },
+          { id: 'e2', recordings: ['r2'] },
+        ],
+      }),
+    });
+    files.set('plansays-tracks/waiting.e1.json', JSON.stringify({ r1: [point] }));
+    files.set('plansays-tracks/waiting.gone.json', '{}');
+    // The app was closed before its run and the waiting recording were saved: the only copy
+    files.set('plansays-tracks/r2.json', JSON.stringify([point]));
+    await launch();
+    screen.getByText('the app');
+    const { waitingRecordings } = await import('./lib/sync/recordings');
+    expect(waitingRecordings()).toEqual(
+      new Map([
+        ['e1', { r1: [point] }],
+        ['e2', { r2: [point] }],
+      ]),
+    );
+    const tracks = [...files.keys()].filter((file) => file.startsWith('plansays-tracks/'));
+    expect(tracks).toEqual(['plansays-tracks/waiting.e1.json', 'plansays-tracks/r2.json']);
+  });
+
   it('leaves old files alone, tracks and shared exports too', async () => {
     seedFiles(OLD);
     files.set('plansays-tracks/gone.json', '[]');

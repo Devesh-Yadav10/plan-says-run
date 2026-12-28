@@ -12,6 +12,7 @@ import type { Client, LogPage, SendAnswer } from './client';
 import { createSync } from './controller';
 import type { SyncDeps } from './controller';
 import { enqueue, rebuild } from './queue';
+import type { Recordings } from './recordings';
 import { SYNC_KEY } from './state';
 import type { SyncState } from './types';
 
@@ -153,6 +154,11 @@ function setup(initial: SyncState, client: Partial<Client> = {}, inPlace = false
   const keychain = { deleteKey: vi.fn(() => Promise.resolve()) };
   const replaceAll = vi.fn<Exclude<SyncDeps['replaceAll'], 'inPlace'>>(() => Promise.resolve());
   const onError = vi.fn<SyncDeps['onError']>();
+  const recorded = new Map<string, Recordings>();
+  const recordings = {
+    write: vi.fn<SyncDeps['recordings']['write']>(async (id, r) => void recorded.set(id, r)),
+    remove: vi.fn<SyncDeps['recordings']['remove']>(async (id) => void recorded.delete(id)),
+  };
   let ids = 0;
   const sync = createSync(initial, {
     client: fullClient,
@@ -163,12 +169,24 @@ function setup(initial: SyncState, client: Partial<Client> = {}, inPlace = false
     newId: () => `new-${ids++}`,
     replaceAll: inPlace ? 'inPlace' : replaceAll,
     onError,
+    recordings,
   });
   const change = (op: Operation) => {
     store.apply(op);
     sync.changed(op);
   };
-  return { sync, store, replaced, storage, keychain, replaceAll, onError, change };
+  return {
+    sync,
+    store,
+    replaced,
+    storage,
+    keychain,
+    replaceAll,
+    onError,
+    change,
+    recorded,
+    recordings,
+  };
 }
 
 const confirmedAt = (version: number) => expect.objectContaining({ version });
@@ -1190,7 +1208,8 @@ describe('sync controller', () => {
       const operations = logOf(old(runsOf('r1')));
       const ctx = setup(initial, { operations, document, ...client }, inPlace);
       ctx.replaceAll.mockRejectedValue(new Error('disk full'));
-      const { queue, confirmed } = initial;
+      const { confirmed } = initial;
+      const queue = initial.queue.map(({ id }) => ({ id }));
 
       await ctx.sync.syncNow().catch(() => undefined);
 
@@ -1266,5 +1285,94 @@ describe('sync controller', () => {
     await ctx.sync.syncNow();
     expect(operations).toHaveBeenCalledTimes(1);
     expect(ctx.sync.status()).toEqual({ kind: 'upToDate', at: later });
+  });
+
+  describe('the recording of a waiting change', () => {
+    const offline = () => Promise.resolve<SendAnswer>({ status: 'offline' });
+    const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    afterEach(() => void vi.restoreAllMocks());
+
+    it('is kept apart while the change waits, and goes once it is applied', async () => {
+      const answer = deferred<SendAnswer>();
+      const ctx = setup(empty, { send: () => answer.promise });
+      ctx.change(runsOf('r1'));
+      // Saved at once, without the recording
+      expect(stored(ctx.storage)?.queue).toMatchObject([{ id: 'new-0', recordings: ['r1'] }]);
+      expect(ctx.storage.getItem(SYNC_KEY)).not.toContain('52.5');
+      await vi.waitFor(() => expect(ctx.recorded).toEqual(new Map([['new-0', { r1: track }]])));
+
+      answer.resolve(applied(4, after(doc, runsOf('r1'))));
+      await ctx.sync.syncNow();
+      await vi.waitFor(() => expect(ctx.recorded.size).toBe(0));
+      expect(ctx.sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it('is written once, and none is for a change without one', async () => {
+      const ctx = setup(empty, { send: offline });
+      ctx.change(runsOf('r1'));
+      ctx.change(goalTime('e1', 3000));
+      ctx.change(goalTime('e2', 3100));
+      await ctx.sync.syncNow();
+      expect(ctx.recordings.write.mock.calls).toEqual([['new-0', { r1: track }]]);
+      expect(ctx.recordings.remove).not.toHaveBeenCalled();
+    });
+
+    it('that could not be written is tried again, and the change is sent whole', async () => {
+      const warn = quiet();
+      const send = vi.fn<Client['send']>(offline);
+      const ctx = setup(empty, { send });
+      ctx.recordings.write.mockRejectedValueOnce(new Error('disk full'));
+      ctx.change(runsOf('r1'));
+      await vi.waitFor(() =>
+        expect(warn.mock.calls).toEqual([
+          ['Could not keep the recording of a waiting change', 'recordRuns', 'Error'],
+        ]),
+      );
+      expect(send.mock.calls[0]?.[0].operation).toEqual(runsOf('r1'));
+
+      ctx.change(goalTime('e1', 3000));
+      await vi.waitFor(() => expect(ctx.recorded.has('new-0')).toBe(true));
+    });
+
+    it('that could not be removed is tried again', async () => {
+      const warn = quiet();
+      const ctx = setup(withQueue(runsOf('r1')), {
+        send: vi
+          .fn<Client['send']>()
+          .mockResolvedValueOnce(applied(4, after(doc, runsOf('r1'))))
+          .mockResolvedValue({ status: 'offline' }),
+      });
+      ctx.recordings.remove.mockRejectedValueOnce(new Error('io'));
+      await ctx.sync.syncNow();
+      await vi.waitFor(() =>
+        expect(warn.mock.calls).toEqual([
+          ['Could not remove the recording of a sent change', 'recordRuns', 'Error'],
+        ]),
+      );
+      ctx.change(goalTime('e1', 3000));
+      await vi.waitFor(() => expect(ctx.recordings.remove).toHaveBeenCalledTimes(2));
+      expect(ctx.recordings.remove.mock.lastCall).toEqual(['id-0']);
+    });
+
+    it('goes when the change is applied while the recording is still being written', async () => {
+      const writing = deferred<undefined>();
+      const ctx = setup(empty, {
+        send: () => Promise.resolve(applied(4, after(doc, runsOf('r1')))),
+      });
+      ctx.recordings.write.mockReturnValueOnce(writing.promise);
+      ctx.change(runsOf('r1'));
+      await ctx.sync.syncNow();
+      expect(ctx.recordings.remove).not.toHaveBeenCalled();
+      writing.resolve(undefined);
+      await vi.waitFor(() => expect(ctx.recordings.remove.mock.calls).toEqual([['new-0']]));
+    });
+
+    it('goes with a disconnect', async () => {
+      const ctx = setup(empty, { send: offline });
+      ctx.change(runsOf('r1'));
+      await vi.waitFor(() => expect(ctx.recorded.size).toBe(1));
+      await ctx.sync.disconnect();
+      await vi.waitFor(() => expect(ctx.recorded.size).toBe(0));
+    });
   });
 });

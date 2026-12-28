@@ -33,10 +33,14 @@ const treadmillItem = (v: unknown): ImportState['treadmill'][number] | undefined
 };
 
 // The entry is only ever compared with the plan's log, so its shape needs no deeper check
-const fromWatchItem = (v: unknown): ImportState['fromWatch'][number] | undefined =>
-  isItem(v) && typeof v.workoutId === 'string' && isRecord(v.entry)
-    ? (v as ImportState['fromWatch'][number])
-    : undefined;
+const fromWatchItem = (v: unknown): ImportState['fromWatch'][number] | undefined => {
+  if (!isItem(v) || typeof v.workoutId !== 'string' || !isRecord(v.entry)) return;
+  const { matched, ...rest } = v;
+  return {
+    ...(rest as ImportState['fromWatch'][number]),
+    ...(matched === true && { matched }),
+  };
+};
 
 type Keyed = { planId?: string; plannedId: string };
 

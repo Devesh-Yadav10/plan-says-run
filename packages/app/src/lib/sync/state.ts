@@ -7,9 +7,14 @@ import {
   parseOperation,
 } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
+import { recordingsOf, withRecordings, withoutRecordings } from './recordings';
+import type { Recordings } from './recordings';
+import { SYNC_KEY } from './types';
 import type { Connection, Hold, QueueEntry, SyncState } from './types';
 
-export const SYNC_KEY = 'plansays.sync';
+export { SYNC_KEY };
+
+type Kept = ReadonlyMap<string, Recordings>;
 
 class InvalidSyncStateError extends Error {
   override readonly name = 'InvalidSyncStateError';
@@ -54,14 +59,15 @@ function checkConnection(v: unknown): Connection {
   };
 }
 
-function checkEntry(v: unknown, today: IsoDate): QueueEntry {
+function checkEntry(v: unknown, today: IsoDate, recordings: Kept): QueueEntry {
   const o = object(v, 'queue entry');
   const operation = parseOperation(o.operation, today);
   if ((o.expect !== undefined) !== needsExpect(operation)) fail('queue entry expect');
+  const id = text(o.id, 'queue entry id');
   return {
-    id: text(o.id, 'queue entry id'),
+    id,
     base: version(o.base, 'queue entry base'),
-    operation,
+    operation: withRecordings(operation, recordings.get(id) ?? {}),
     ...(o.expect !== undefined && { expect: text(o.expect, 'queue entry expect') }),
   };
 }
@@ -89,11 +95,11 @@ function checkHold(v: unknown): Hold {
   }
 }
 
-function checkState(v: unknown, today: IsoDate): SyncState {
+function checkState(v: unknown, today: IsoDate, recordings: Kept): SyncState {
   const o = object(v, 'sync state');
   const confirmed = object(o.confirmed, 'confirmed');
   if (!Array.isArray(o.queue)) fail('queue');
-  const queue = (o.queue as unknown[]).map((e) => checkEntry(e, today));
+  const queue = (o.queue as unknown[]).map((e) => checkEntry(e, today, recordings));
   const ids = new Set(queue.map((e) => e.id));
   if (ids.size !== queue.length) fail('queue ids');
   const hold = o.hold === undefined ? undefined : checkHold(o.hold);
@@ -111,15 +117,17 @@ function checkState(v: unknown, today: IsoDate): SyncState {
   };
 }
 
-// A stored operation can be older than today but never newer, so it is checked against the phone's today
+// A stored operation can be older than today but never newer, so it is checked against the phone's today.
+// recordings: from readRecordings
 export function loadSyncState(
   storage: Pick<PlanStorage, 'getItem'>,
   today: IsoDate,
+  recordings: Kept = new Map(),
 ): SyncState | undefined | 'unreadable' {
   const stored = storage.getItem(SYNC_KEY);
   if (stored === null) return undefined;
   try {
-    return checkState(JSON.parse(stored), today);
+    return checkState(JSON.parse(stored), today, recordings);
   } catch (e) {
     if (
       e instanceof InvalidSyncStateError ||
@@ -132,8 +140,20 @@ export function loadSyncState(
   }
 }
 
+// recordings: the runs whose recording is left out, for readRecordings
+function entryToStore(entry: QueueEntry): QueueEntry & { recordings?: readonly string[] } {
+  const recordings = recordingsOf(entry.operation);
+  if (recordings === undefined) return entry;
+  return {
+    ...entry,
+    operation: withoutRecordings(entry.operation),
+    recordings: Object.keys(recordings),
+  };
+}
+
 export function saveSyncState(storage: Pick<PlanStorage, 'setItem'>, state: SyncState): boolean {
-  return storage.setItem(SYNC_KEY, JSON.stringify(state));
+  const queue = state.queue.map(entryToStore);
+  return storage.setItem(SYNC_KEY, JSON.stringify({ ...state, queue }));
 }
 
 export function clearSyncState(storage: Pick<PlanStorage, 'removeItem'>): void {
