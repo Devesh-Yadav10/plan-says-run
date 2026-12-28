@@ -12,7 +12,8 @@ import type { Operation, TrainingDocument } from '@plansays/training';
 import { isAtLeast, versionOf } from '../version';
 import type { Confirmed, QueueEntry } from './types';
 
-type Failure = 'unauthorized' | 'offline' | 'invalid' | 'updateApp' | 'updateServer';
+// noKey: this phone holds no key, so nothing was asked. unauthorized: the server refused the key
+type Failure = 'noKey' | 'unauthorized' | 'offline' | 'invalid' | 'updateApp' | 'updateServer';
 type Refusal = { status: Failure };
 
 // The part of the server's outcome the phone reads; the server leaves out each record's track
@@ -40,6 +41,7 @@ export type SendAnswer =
         | 'idReused'
         | 'invalid'
         | 'tooLarge'
+        | 'noKey'
         | 'unauthorized'
         | 'offline';
     };
@@ -236,12 +238,12 @@ export function createClient(opts: ClientOptions): Client {
     method: string,
     path: string,
     init: { body?: unknown; auth?: boolean } = {},
-  ): Promise<Reply | 'offline' | 'unauthorized' | 'updateServer'> {
+  ): Promise<Reply | 'offline' | 'noKey' | 'updateServer'> {
     const headers: Record<string, string> = { 'PlanSays-Client-Version': version };
     if (init.auth !== false) {
       if (!('session' in opts)) {
         const key = await opts.key();
-        if (key === undefined) return 'unauthorized';
+        if (key === undefined) return 'noKey';
         headers.Authorization = `Bearer ${key}`;
         if (opts.waiting)
           headers['PlanSays-Waiting'] = opts.waiting().slice(-MAX_WAITING).join(',');

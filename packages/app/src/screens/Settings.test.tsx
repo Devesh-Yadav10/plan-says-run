@@ -477,6 +477,14 @@ describe('Settings server row', () => {
     expect(row().querySelector('.status-dot')?.getAttribute('data-tone')).toBe('warn');
   });
 
+  it('says only why a phone without a key is not syncing, as a status beside it leaves no room', () => {
+    show({ server: connected({ kind: 'noKey' }) });
+    screen.getByRole('link', {
+      name: 'Your server This phone has no key for your server. Connect again to go on syncing.',
+    });
+    expect(row().querySelector('.row-value')).toBeNull();
+  });
+
   it('shows an offline wait with an amber dot', () => {
     show({ server: connected({ kind: 'waiting', count: 0, offline: true }) });
     screen.getByRole('link', { name: 'Your server No changes waiting' });

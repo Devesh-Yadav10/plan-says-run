@@ -99,7 +99,7 @@ export async function createFileStorage(
     },
     removeItem(key) {
       if (readOnly) return false;
-      if (items.delete(key)) enqueue(key, () => backend.remove(fileName(key)));
+      if (items.delete(key) || failed.has(key)) enqueue(key, () => backend.remove(fileName(key)));
       return true;
     },
     onWriteError(listener) {

@@ -24,6 +24,7 @@ const PROBLEMS: [string, SyncStatus][] = [
   ['broken', { kind: 'broken', reason: 'invalid' }],
   ['stopped', { kind: 'stopped' }],
   ['signed out', { kind: 'disconnected', address }],
+  ['no key', { kind: 'noKey' }],
   ['replaced', { kind: 'choose', phone: side, server: side }],
 ];
 
@@ -56,6 +57,7 @@ it.each([
   ['broken', 'tryAgain'],
   ['stopped', 'tryAgain'],
   ['signed out', 'signIn'],
+  ['no key', 'signIn'],
   ['replaced', 'reload'],
 ])('%s: the action is %s', (name, action) => {
   const status = new Map(PROBLEMS).get(name);

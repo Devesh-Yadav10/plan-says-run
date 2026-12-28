@@ -12,7 +12,7 @@ import type { Operation, TrainingDocument } from '@plansays/training';
 import type { LogPage, SendAnswer } from './client';
 import type { Hold, QueueEntry, SyncState } from './types';
 
-export type Effect = 'none' | 'catchUp' | 'download' | 'choose' | 'disconnect';
+export type Effect = 'none' | 'catchUp' | 'download' | 'choose' | 'disconnect' | 'noKey';
 // download: the controller fetches the document; same generation → replace with the queue on top;
 // another generation (the account was cleared or replaced elsewhere) → the which-to-keep choice.
 // choose: that choice in any case, as an older copy of the server's data was put back
@@ -152,6 +152,8 @@ export function onAnswer(
       return { state, effect: 'choose' };
     case 'unauthorized':
       return { state, effect: 'disconnect' };
+    case 'noKey':
+      return { state, effect: 'noKey' };
     case 'offline':
       return { state, effect: 'none' };
   }

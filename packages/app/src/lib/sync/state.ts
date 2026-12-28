@@ -104,6 +104,7 @@ function checkState(v: unknown, today: IsoDate, recordings: Kept): SyncState {
   if (ids.size !== queue.length) fail('queue ids');
   const hold = o.hold === undefined ? undefined : checkHold(o.hold);
   if (hold?.kind === 'recheck' && !ids.has(hold.id)) fail('hold id');
+  if (o.noKey !== undefined && o.noKey !== true) fail('noKey');
   return {
     connection: checkConnection(o.connection),
     confirmed: {
@@ -114,6 +115,7 @@ function checkState(v: unknown, today: IsoDate, recordings: Kept): SyncState {
     queue,
     ...(hold !== undefined && { hold }),
     ...(o.syncedAt !== undefined && { syncedAt: instant(o.syncedAt, 'syncedAt') }),
+    ...(o.noKey === true && { noKey: true }),
   };
 }
 
@@ -138,6 +140,15 @@ export function loadSyncState(
       return 'unreadable';
     throw e;
   }
+}
+
+// Later than any stored operation, so that a state which can be read on another day counts as readable
+const ANY_DAY = '9999-12-31' as IsoDate;
+
+// Whether nothing stored would sync with a key that may be another account's
+export function isSafeForNewKey(storage: Pick<PlanStorage, 'getItem'>): boolean {
+  const state = loadSyncState(storage, ANY_DAY);
+  return state === undefined || state === 'unreadable' || state.noKey === true;
 }
 
 // recordings: the runs whose recording is left out, for readRecordings

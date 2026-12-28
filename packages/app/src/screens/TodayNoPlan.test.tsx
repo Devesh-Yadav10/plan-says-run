@@ -54,6 +54,15 @@ describe('TodayNoPlan', () => {
     expect(row.getAttribute('href')).toBe('#/settings/calendar?date=2026-12-21');
   });
 
+  it('says when the server misses its key', () => {
+    show();
+    expect(screen.queryByText(/server/)).toBeNull();
+    cleanup();
+    show({ serverStopped: true });
+    const row = screen.getByRole('link', { name: /^Not syncing with your server\./ });
+    expect(row.getAttribute('href')).toBe('#/settings/server?date=2026-12-21');
+  });
+
   it('cannot be dismissed', () => {
     show();
     expect(screen.queryByRole('button', { name: /dismiss|close/i })).toBeNull();

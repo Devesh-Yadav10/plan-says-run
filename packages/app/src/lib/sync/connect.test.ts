@@ -423,6 +423,12 @@ describe('signing in', () => {
     },
   );
 
+  it('a missing key reads as a sign-in that did not finish', async () => {
+    const { client, deps } = setup({ phone: phoneDoc });
+    client.upload.mockResolvedValueOnce({ status: 'noKey' });
+    expect(await connect(address, deps)).toEqual({ kind: 'failed', problem: 'noSignIn' });
+  });
+
   it('passes on that this app is too old to read the server’s training', async () => {
     const { client, deps } = setup({});
     client.document.mockResolvedValueOnce({ status: 'updateApp' });
@@ -436,6 +442,86 @@ describe('signing in', () => {
     expect(result).toEqual({ kind: 'failed', problem: 'noSignIn' });
     expect(JSON.stringify(result)).not.toMatch(/Error/);
     expect(plugin.setKey).not.toHaveBeenCalled();
+  });
+});
+
+describe('connecting again without a key', () => {
+  const waiting: SyncState = {
+    connection: { address, account: 'Ana', generation: 'gen-1' },
+    confirmed: { version: 5, doc: phoneDoc },
+    queue: [],
+    noKey: true,
+  };
+  function restored() {
+    const all = setup({ phone: phoneDoc, server });
+    all.storage.setItem(SYNC_KEY, JSON.stringify(waiting));
+    return all;
+  }
+
+  it('the same server and account go on where they were', async () => {
+    const { client, plugin, storage, replaceAll, deps } = restored();
+    expect(await connect(address, deps, waiting.connection)).toEqual({ kind: 'resumed' });
+    expect(plugin.setKey).toHaveBeenCalledWith({ key: KEY });
+    expect(client.document).not.toHaveBeenCalled();
+    expect(client.upload).not.toHaveBeenCalled();
+    expect(client.clear).not.toHaveBeenCalled();
+    expect(replaceAll).not.toHaveBeenCalled();
+    expect(stored(storage)).toEqual(waiting);
+  });
+
+  it.each([
+    ['account', { account: 'Bea' }],
+    ['server', { address: 'https://other.example.com' }],
+  ])('another %s asks which training to keep', async (_, was) => {
+    const { storage, deps } = restored();
+    const result = await connect(address, deps, { ...waiting.connection, ...was });
+    expect(result.kind).toBe('choose');
+    expect(stored(storage)).toEqual(waiting);
+  });
+
+  it('stores no key while a stored connection could still use it', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { client, plugin, storage, deps } = restored();
+    storage.setItem(SYNC_KEY, JSON.stringify({ ...waiting, noKey: undefined }));
+    expect(await connect(address, deps, waiting.connection)).toEqual({
+      kind: 'failed',
+      problem: 'keyNotSaved',
+    });
+    expect(plugin.signIn).not.toHaveBeenCalled();
+    expect(plugin.setKey).not.toHaveBeenCalled();
+    expect(client.status).not.toHaveBeenCalled();
+    expect(error.mock.calls).toEqual([['The stored sync state could use a new key']]);
+    error.mockRestore();
+  });
+
+  it('stores no key before the sync state is on disk', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { plugin, deps } = restored();
+    flushStorage.mockRejectedValueOnce(new Error('disk full'));
+    expect(await connect(address, deps, waiting.connection)).toEqual({
+      kind: 'failed',
+      problem: 'keyNotSaved',
+    });
+    expect(flushStorage).toHaveBeenCalledWith([SYNC_KEY]);
+    // A sign-in would leave a device on the server
+    expect(plugin.signIn).not.toHaveBeenCalled();
+    expect(plugin.setKey).not.toHaveBeenCalled();
+    expect(error.mock.calls).toEqual([['Could not save the sync state before the key', 'Error']]);
+    error.mockRestore();
+  });
+
+  it('writes the sync state again before the sign-in, as an earlier write can have failed', async () => {
+    const { storage, deps } = restored();
+    const setItem = vi.spyOn(storage, 'setItem');
+    await connect(address, deps, waiting.connection);
+    expect(setItem.mock.calls).toEqual([[SYNC_KEY, JSON.stringify(waiting)]]);
+  });
+
+  it('removes a forgotten sync state again before the sign-in', async () => {
+    const { storage, deps } = setup({ phone: phoneDoc });
+    const removeItem = vi.spyOn(storage, 'removeItem');
+    await connect(address, deps);
+    expect(removeItem).toHaveBeenCalledWith(SYNC_KEY);
   });
 });
 

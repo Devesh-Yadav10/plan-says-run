@@ -211,20 +211,26 @@ describe('send', () => {
       last: 'op-2',
     });
   });
+});
 
-  it('says unauthorized without a request when there is no key', async () => {
-    const seen: string[] = [];
-    const client = createClient({
-      address: 'https://run.example.com',
-      key: () => Promise.resolve(undefined),
-      fetch: ((url: string) => {
-        seen.push(url);
-        return Promise.reject(new Error('unexpected'));
-      }) as unknown as typeof fetch,
-      version: '0.1.0',
-    });
-    expect(await client.send(entry, undefined, SEEN)).toEqual({ status: 'unauthorized' });
-    expect(seen).toEqual([]);
+describe('the key of this phone', () => {
+  const withKey = (key: () => Promise<string | undefined>) => {
+    const fetchFake = vi.fn<typeof fetch>(() => Promise.reject(new Error('unexpected')));
+    const client = createClient({ address: 'https://run.example.com', key, fetch: fetchFake });
+    return { client, fetchFake };
+  };
+
+  it('says that this phone has no key, without asking the server', async () => {
+    const { client, fetchFake } = withKey(() => Promise.resolve(undefined));
+    expect(await client.status()).toEqual({ status: 'noKey' });
+    expect(await client.send(entry, undefined, SEEN)).toEqual({ status: 'noKey' });
+    expect(fetchFake).not.toHaveBeenCalled();
+  });
+
+  it('a key store that fails rejects', async () => {
+    const { client, fetchFake } = withKey(() => Promise.reject(new Error('keystore')));
+    await expect(client.status()).rejects.toThrow('keystore');
+    expect(fetchFake).not.toHaveBeenCalled();
   });
 });
 

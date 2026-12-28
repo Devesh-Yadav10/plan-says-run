@@ -8,10 +8,10 @@ import { useText } from '../lib/text';
 
 const SCHEME = 'https://';
 
-export type Connected = Extract<ConnectResult, { kind: 'connected' | 'choose' }>;
+export type Connected = Extract<ConnectResult, { kind: 'connected' | 'resumed' | 'choose' }>;
 
-// Locked from Continue until the connect ends, sign-in included. onResult: connected, or both
-// sides have training
+// Locked from Continue until the connect ends, sign-in included. onResult: connected, going on with
+// the same account, or both sides have training
 export const ConnectSheet: FC<{
   address?: string;
   connect: (address: string) => Promise<ConnectResult>;
@@ -36,7 +36,7 @@ export const ConnectSheet: FC<{
       console.error('The connect failed', e instanceof Error ? e.name : typeof e);
       result = { kind: 'failed', problem: 'unknown' };
     }
-    if (result.kind === 'connected' || result.kind === 'choose') {
+    if (result.kind !== 'failed' && result.kind !== 'cancelled') {
       onResult(result);
       return;
     }

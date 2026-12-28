@@ -65,6 +65,8 @@ export function serverText(
         ? `${WHEN_SYNCED} Design, Sprache, Textgröße und die Verbindung zur Uhr bleiben auf diesem Telefon.`
         : `${WHEN_SYNCED} Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.`,
     signedInAs: (account) => `Angemeldet als „${account}“`,
+    account: (account) => `Konto: ${account}`,
+    notSyncing: 'Keine Synchronisierung mit deinem Server. Tippe, um dich neu zu verbinden.',
 
     status: {
       upToDate: 'Aktuell',
@@ -107,6 +109,10 @@ export function serverText(
       disconnected: {
         title: 'Getrennt',
         sub: 'Der Schlüssel dieses Telefons wurde auf dem Server entfernt. Dein Training bleibt hier.',
+      },
+      noKey: {
+        title: NOT_SYNCING,
+        sub: 'Dieses Telefon hat keinen Schlüssel für deinen Server. Verbinde dich neu, damit weiter synchronisiert wird.',
       },
       choose: {
         title: WHICH_TO_KEEP,

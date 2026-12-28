@@ -730,6 +730,205 @@ describe('sync controller', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  describe('a missing key', () => {
+    const noKey = { status: 'noKey' } as const;
+    const g1 = goalTime('e1', 3000);
+    const g2 = goalTime('e2', 3100);
+    const marked = (...ops: Operation[]): SyncState => ({ ...withQueue(...ops), noKey: true });
+    // Every call a sync makes
+    const calls = () => ({
+      status: vi.fn<Client['status']>(),
+      send: vi.fn<Client['send']>(),
+      operations: vi.fn<Client['operations']>(),
+      document: vi.fn<Client['document']>(),
+      track: vi.fn<Client['track']>(),
+    });
+    const expectNoCalls = (client: ReturnType<typeof calls>) =>
+      expect(Object.values(client).flatMap((f) => f.mock.calls as unknown[])).toEqual([]);
+
+    it('without a key the connection and the waiting changes stay', async () => {
+      const send = vi.fn<Client['send']>(() => Promise.resolve(noKey));
+      const { sync, storage, keychain } = setup(withQueue(g1, g2), { send });
+
+      await sync.syncNow();
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(sync.status()).toEqual({ kind: 'noKey' });
+      expect(sync.connection()).toEqual(empty.connection);
+      expect(sync.waiting()).toBe(2);
+      expect(stored(storage)?.noKey).toBe(true);
+      expect(stored(storage)?.queue.map((e) => e.id)).toEqual(['id-0', 'id-1']);
+      expect(keychain.deleteKey).not.toHaveBeenCalled();
+    });
+
+    it('finds the missing key at launch with nothing waiting', async () => {
+      const { sync, storage, keychain } = setup(empty, { operations: async () => noKey });
+      await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'noKey' });
+      expect(stored(storage)).toMatchObject({ connection: empty.connection, noKey: true });
+      expect(keychain.deleteKey).not.toHaveBeenCalled();
+    });
+
+    it('still asks to connect again after a restart, without asking the client', async () => {
+      const before = setup(withQueue(g1), { operations: async () => noKey });
+      await before.sync.syncNow();
+      const held = stored(before.storage);
+      if (held === null) throw new Error('nothing stored');
+
+      const client = calls();
+      const { sync } = setup(held, client);
+      await sync.syncNow();
+      await sync.syncNow();
+
+      expect(sync.status()).toEqual({ kind: 'noKey' });
+      expect(sync.waiting()).toBe(1);
+      expectNoCalls(client);
+    });
+
+    it('queues and stores a change while the key is missing', async () => {
+      const client = calls();
+      const { sync, storage, change } = setup(marked(g1), client);
+
+      change(g2);
+      await sync.syncNow();
+
+      expect(stored(storage)?.queue.map((e) => e.id)).toEqual(['id-0', 'new-0']);
+      expect(stored(storage)?.noKey).toBe(true);
+      expect(sync.status()).toEqual({ kind: 'noKey' });
+      expectNoCalls(client);
+    });
+
+    it('resume catches up, then sends each waiting change once', async () => {
+      const order: string[] = [];
+      const { sync, storage } = setup(marked(g1, g2), {
+        operations: () => {
+          order.push('operations');
+          // The first change reached the server before the key was gone
+          return page([{ version: 4, id: 'id-0', operation: g1 }]);
+        },
+        send: (entry) => {
+          order.push(`send ${entry.id}`);
+          return Promise.resolve(applied(5, after(doc, g1, g2)));
+        },
+      });
+
+      await sync.resume();
+
+      expect(order).toEqual(['operations', 'send id-1']);
+      expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+      expect(stored(storage)).toMatchObject({ queue: [], confirmed: { version: 5 } });
+      expect(stored(storage)).not.toHaveProperty('noKey');
+    });
+
+    it('a re-check waits through a missing key', async () => {
+      const document = after(doc, g1);
+      const operations = vi
+        .fn<Client['operations']>()
+        .mockReturnValueOnce(page([]))
+        .mockResolvedValueOnce(noKey)
+        .mockReturnValue(page([]));
+      const { sync } = setup(withQueue(g1, g2), {
+        send: () => Promise.resolve({ status: 'recheck', version: 3, document }),
+        operations,
+      });
+
+      await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'noKey' });
+      await sync.resume();
+
+      expect(sync.status()).toMatchObject({ kind: 'recheck', behind: 1 });
+      expect(sync.recheck()).toMatchObject({ entry: { id: 'id-0' }, after: document });
+    });
+
+    it.each(['applyRecheck', 'dropRecheck'] as const)(
+      '%s sends nothing while the key is missing',
+      async (answer) => {
+        const client = calls();
+        const hold = { kind: 'recheck', id: 'id-0', version: 3, document: after(doc, g1) } as const;
+        const { sync, storage } = setup({ ...marked(g1, g2), hold }, client);
+        await sync[answer]();
+        expectNoCalls(client);
+        expect(stored(storage)?.noKey).toBe(true);
+        expect(sync.waiting()).toBe(answer === 'applyRecheck' ? 2 : 1);
+      },
+    );
+
+    it('asks no more once the key is found missing, also for what came meanwhile', async () => {
+      const client = calls();
+      let answer: (a: typeof noKey) => void = () => undefined;
+      client.operations.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const { sync, storage, change } = setup(empty, client);
+      const first = sync.syncNow();
+      change(g1);
+      void sync.syncNow();
+      answer(noKey);
+      await first;
+      expect(client.operations).toHaveBeenCalledTimes(1);
+      expect(client.send).not.toHaveBeenCalled();
+      expect(stored(storage)).toMatchObject({ noKey: true, queue: [{ id: 'new-0' }] });
+    });
+
+    const got = { generation: 'gen-1', version: 5, doc: after(doc, runsOf('r1')) };
+    it.each<[string, Partial<Client>]>([
+      ['the document', { document: async () => noKey }],
+      [
+        'the date of another training',
+        { document: async () => ({ ...got, generation: 'gen-2' }), status: async () => noKey },
+      ],
+      ['a track', { document: async () => got, track: async () => noKey }],
+    ])('a missing key while %s loads replaces nothing', async (_, client) => {
+      const { sync, storage, replaced, replaceAll, keychain } = setup(withQueue(g1), {
+        operations: async () => ({ status: 'download' }),
+        ...client,
+      });
+
+      await sync.syncNow();
+
+      expect(sync.status()).toEqual({ kind: 'noKey' });
+      expect(replaceAll).not.toHaveBeenCalled();
+      expect(replaced).toEqual([]);
+      expect(stored(storage)).toMatchObject({ confirmed: { version: 3 }, queue: [{ id: 'id-0' }] });
+      expect(keychain.deleteKey).not.toHaveBeenCalled();
+    });
+
+    it('a 401 still forgets the connection', async () => {
+      const { sync, storage, keychain } = setup(withQueue(g1), {
+        operations: async () => ({ status: 'unauthorized' }),
+      });
+      await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'disconnected', address: 'https://run.example.com' });
+      expect(stored(storage)).toBeNull();
+      expect(keychain.deleteKey).toHaveBeenCalledTimes(1);
+    });
+
+    it('a key store that fails is not a missing key', async () => {
+      const send = vi
+        .fn<Client['send']>()
+        .mockRejectedValueOnce(new Error('keystore'))
+        .mockResolvedValueOnce(applied(4, after(doc, g1)));
+      const { sync, storage, change } = setup(empty, { send });
+
+      change(g1);
+      await vi.waitFor(() => expect(sync.status()).toEqual({ kind: 'stopped' }));
+      expect(stored(storage)).not.toHaveProperty('noKey');
+      expect(sync.connection()).toEqual(empty.connection);
+
+      await sync.syncNow();
+      expect(sentIds(send)).toEqual(['new-0', 'new-0']);
+      expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it('disconnect works without a key', async () => {
+      const { sync, storage, keychain, change } = setup(marked(), calls());
+      change(g1);
+      expect(stored(storage)).not.toBeNull();
+      await sync.disconnect();
+      expect(stored(storage)).toBeNull();
+      expect(keychain.deleteKey).toHaveBeenCalledTimes(1);
+      expect(sync.status()).toEqual({ kind: 'disconnected', address: 'https://run.example.com' });
+    });
+  });
+
   it('counts the changes that have not reached the server', async () => {
     const { sync } = setup(withQueue(goalTime('e1', 3000), goalTime('e2', 3100)));
     expect(sync.waiting()).toBe(2);

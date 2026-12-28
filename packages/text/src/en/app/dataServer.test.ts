@@ -48,8 +48,17 @@ describe('the sync status', () => {
   });
 
   it('every other status', () => {
-    const { upToDate, checkAgain, updateApp, tooLarge, broken, stopped, disconnected, choose } =
-      status;
+    const {
+      upToDate,
+      checkAgain,
+      updateApp,
+      tooLarge,
+      broken,
+      stopped,
+      disconnected,
+      noKey,
+      choose,
+    } = status;
     expect(upToDate).toBe('Up to date');
     expect(checkAgain).toBe('Check a change again on Today.');
     expect(updateApp).toEqual({
@@ -71,6 +80,10 @@ describe('the sync status', () => {
     expect(disconnected).toEqual({
       title: 'Disconnected',
       sub: "This phone's key was removed on the server. Your training stays here.",
+    });
+    expect(noKey).toEqual({
+      title: 'Not syncing',
+      sub: 'This phone has no key for your server. Connect again to go on syncing.',
     });
     expect(choose).toEqual({
       title: 'Which training to keep?',
@@ -117,6 +130,8 @@ it('says why a connect failed', () => {
 
 it('names the account, and the server to disconnect from', () => {
   expect(server.signedInAs('Ana')).toBe('Signed in as Ana');
+  expect(server.account('Ana')).toBe('Account: Ana');
+  expect(server.notSyncing).toBe('Not syncing with your server. Tap to connect again.');
   expect(server.disconnect.title('run.example.com')).toBe('Disconnect from run.example.com?');
 });
 

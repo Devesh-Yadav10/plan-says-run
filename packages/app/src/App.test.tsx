@@ -599,7 +599,7 @@ describe('App', () => {
       expect(await screen.findByText('Access ended')).toBeTruthy();
     });
 
-    it('without its keys, as after a restore, sends nothing, keeps the training and drops the server until the runner connects again', async () => {
+    it('without its keys, as after a restore, sends nothing, keeps the training and the server, and asks to connect again', async () => {
       native.platform = 'android';
       serverConnect.getKey.mockResolvedValue({});
       serverConnect.deleteKey.mockResolvedValue(undefined);
@@ -625,22 +625,27 @@ describe('App', () => {
       expect(connection).toBeDefined();
       window.location.hash = '#/settings/server?date=2026-12-11';
       const { unmount } = render(<App />);
-      expect(await screen.findByText('Disconnected')).toBeTruthy();
+      expect(await screen.findByText('Not syncing')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy();
       window.location.hash = '#/settings/garmin?date=2026-12-11';
       expect(await screen.findByRole('button', { name: 'Connect again' })).toBeTruthy();
-      // The change that waited in the queue is still in the training
+      // The change that waited in the queue is still in the training, and still waits
       expect({ ...localStorage }).toMatchObject(training);
-      expect(localStorage.getItem(SYNC_KEY)).toBeNull();
+      const kept = JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null') as SyncState;
+      expect(kept).toMatchObject({ connection: state.connection, queue: [{ id: 'q1' }] });
+      expect(serverConnect.deleteKey).not.toHaveBeenCalled();
 
-      // The second start knows no server any more, only intervals.icu still asks
+      // The second start asks the same
       unmount();
       window.location.hash = '#/settings/server?date=2026-12-11';
       render(<App />);
-      expect(await screen.findByRole('button', { name: /^Connect a server/ })).toBeTruthy();
-      expect(screen.queryByText('Disconnected')).toBeNull();
+      expect(await screen.findByText('Not syncing')).toBeTruthy();
       window.location.hash = '#/settings/garmin?date=2026-12-11';
       expect(await screen.findByRole('button', { name: 'Connect again' })).toBeTruthy();
+      window.location.hash = '#/?date=2026-12-11';
+      expect(
+        await screen.findByRole('link', { name: /^Not syncing with your server/ }),
+      ).toBeTruthy();
       expect({ ...localStorage }).toMatchObject(training);
       expect(fetched).not.toHaveBeenCalled();
     });
@@ -5403,6 +5408,16 @@ describe('App sync', () => {
     expect(localStorage.getItem(SYNC_KEY)).toBeNull();
   });
 
+  it('a key the server removed gets no row on Today', async () => {
+    connect();
+    answer = () => ({ status: 401, body: {} });
+    window.location.hash = '#/?date=2026-12-11';
+    render(<App />);
+    await waitFor(() => expect(localStorage.getItem(SYNC_KEY)).toBeNull());
+    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeTruthy();
+    expect(screen.queryByText(/^Not syncing with your server/)).toBeNull();
+  });
+
   it('connected, start times it cannot read come back from the server, and the notice goes', async () => {
     const id = storedChain().plan.weeks[0]?.sessions[0]?.id ?? '';
     localStorage.setItem(START_TIMES_KEY, JSON.stringify({ [id]: '18:00' }));
@@ -6609,7 +6624,7 @@ describe('App welcome', () => {
     fireEvent.change(sheet.getByLabelText('Server address'), { target: { value: ADDRESS } });
     fireEvent.click(sheet.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('button', { name: 'Start a plan' });
-    expect(connect).toHaveBeenCalledWith(ADDRESS);
+    expect(connect).toHaveBeenCalledWith(ADDRESS, undefined);
     // The connected server syncs
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(localStorage.getItem(WELCOME_KEY)).toBe('1');

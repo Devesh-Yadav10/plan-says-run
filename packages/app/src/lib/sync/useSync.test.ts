@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { RunRecord } from '@plansays/engine';
-import { applyOperation, emptyDocument, makeOperation } from '@plansays/training';
+import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@plansays/training';
+import type { Operation, TrainingDocument } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readStorage, trackStore } from '../storage';
 import type { Saved } from '../trainingStore';
@@ -43,6 +44,12 @@ const store = {
 };
 
 const language = () => 'en-IE';
+const flowWith = (connect: ConnectFlow['connect']): ConnectFlow => ({
+  connect,
+  finishChoice: vi.fn<ConnectFlow['finishChoice']>(),
+  abandonChoice: vi.fn<ConnectFlow['abandonChoice']>(),
+  resumeChoice: vi.fn<ConnectFlow['resumeChoice']>(),
+});
 
 beforeEach(() => {
   localStorage.clear();
@@ -228,12 +235,9 @@ describe('useSync', () => {
       result.current.changed(op);
     };
     let finish: (r: ConnectResult) => void = () => undefined;
-    const flow = result.current.connecting({
-      connect: () => new Promise<ConnectResult>((resolve) => (finish = resolve)),
-      finishChoice: vi.fn<ConnectFlow['finishChoice']>(),
-      abandonChoice: vi.fn<ConnectFlow['abandonChoice']>(),
-      resumeChoice: vi.fn<ConnectFlow['resumeChoice']>(),
-    });
+    const flow = result.current.connecting(
+      flowWith(() => new Promise<ConnectResult>((resolve) => (finish = resolve))),
+    );
 
     const connecting = flow.connect('https://run.example.com');
     change(op('mi'));
@@ -269,6 +273,113 @@ describe('useSync', () => {
     };
     act(() => result.current.connect(next));
     expect(result.current.sync?.waiting()).toBe(0);
+  });
+
+  describe('connecting again without a key', () => {
+    const stored = () => JSON.parse(localStorage.getItem(SYNC_KEY) ?? '{}') as SyncState;
+
+    // Without its key, with a change waiting and a connect that ends with finish
+    function restored() {
+      localStorage.setItem(SYNC_KEY, JSON.stringify({ ...state, noKey: true }));
+      serverConnect.getKey.mockResolvedValue({ key: 'key' });
+      let shown: TrainingDocument = emptyDocument;
+      const live = { ...store, doc: () => shown };
+      const { result } = renderHook(() => useSync(live, language));
+      const change = (op: Operation) => {
+        shown = applyOperation(shown, op).doc;
+        act(() => result.current.changed(op));
+      };
+      change(op('mi'));
+      let end: (r: ConnectResult) => void = () => undefined;
+      const connect = vi.fn(() => new Promise<ConnectResult>((resolve) => (end = resolve)));
+      const connecting = result.current.connecting(flowWith(connect)).connect(address);
+      const finish = async (r: ConnectResult) => {
+        await act(async () => {
+          end(r);
+          await connecting;
+        });
+      };
+      return { result, change, connect, finish, shown: () => shown };
+    }
+    const { address } = state.connection;
+
+    // A server at the confirmed version, that applies what it is sent
+    function serve() {
+      const sent: { id: string; operation: Operation }[] = [];
+      let doc: TrainingDocument = emptyDocument;
+      const fetched = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/health')) {
+          return new Response(JSON.stringify({ app: 'plansays', server: '0.9.0' }));
+        }
+        if (init?.method !== 'POST') {
+          return new Response(JSON.stringify({ operations: [], more: false }));
+        }
+        const entry = JSON.parse(String(init.body)) as (typeof sent)[number];
+        sent.push(entry);
+        doc = applyOperation(doc, entry.operation).doc;
+        const answer = {
+          status: 'applied',
+          generation: 'gen-1',
+          version: state.confirmed.version + sent.length,
+          fingerprint: fingerprint(doc),
+          outcome: { kind: 'none' },
+        };
+        return new Response(JSON.stringify(answer));
+      });
+      vi.stubGlobal('fetch', fetched);
+      return { sent, fetched };
+    }
+    afterEach(() => void vi.unstubAllGlobals());
+
+    it('connecting again sends the waiting changes and one made meanwhile once', async () => {
+      const { sent, fetched } = serve();
+      const { result, change, connect, finish } = restored();
+      expect(connect).toHaveBeenCalledWith(address, state.connection);
+      change(op('km'));
+      expect(fetched).not.toHaveBeenCalled();
+
+      await finish({ kind: 'resumed' });
+      await waitFor(() => expect(result.current.status?.kind).toBe('upToDate'));
+      expect(sent.map((e) => e.operation.args)).toEqual([{ unit: 'mi' }, { unit: 'km' }]);
+      expect(stored()).toMatchObject({ connection: state.connection, queue: [] });
+      expect(stored()).not.toHaveProperty('noKey');
+    });
+
+    it('another account gets none of the old changes', async () => {
+      const { sent, fetched } = serve();
+      const { result, change, finish, shown } = restored();
+      const old = result.current.sync;
+      // What the upload sent; only the change after it is new to the server
+      const uploaded = shown();
+      change(op('km'));
+      const next: SyncState = {
+        ...state,
+        connection: { address: 'https://other.example.com', account: 'b', generation: 'gen-1' },
+        confirmed: { ...state.confirmed, doc: uploaded },
+      };
+      await finish({ kind: 'connected', state: next });
+      act(() => result.current.connect(next));
+      await waitFor(() => expect(result.current.status?.kind).toBe('upToDate'));
+
+      act(() => old?.changed(op('mi')));
+      await act(() => old?.syncNow() ?? Promise.resolve());
+      expect(sent.map((e) => e.operation.args)).toEqual([{ unit: 'km' }]);
+      expect(fetched.mock.calls.filter(([url]) => url.startsWith(address))).toEqual([]);
+      expect(stored()).toMatchObject({ connection: next.connection, queue: [] });
+    });
+
+    it.each([
+      ['cancelled', { kind: 'cancelled' }],
+      ['failed', { kind: 'failed', problem: 'offline' }],
+    ] as const)('a %s connect keeps the change made meanwhile', async (_, ended) => {
+      const { fetched } = serve();
+      const { result, change, finish } = restored();
+      change(op('km'));
+      await finish(ended);
+      expect(result.current.status).toEqual({ kind: 'noKey' });
+      expect(stored().queue.map((e) => e.operation.args)).toEqual([{ unit: 'mi' }, { unit: 'km' }]);
+      expect(fetched).not.toHaveBeenCalled();
+    });
   });
 
   it('disconnect deletes the key and leaves no sync and no status', async () => {

@@ -36,6 +36,8 @@ export type SyncStatus =
   | { kind: 'broken'; reason: 'idReused' | 'invalid' }
   // An unexpected error on this phone, for this run of the app; Try again (syncNow) clears it
   | { kind: 'stopped' }
+  // This phone has no key; the connection and the waiting changes stay
+  | { kind: 'noKey' }
   | { kind: 'disconnected'; address: string }
   | { kind: 'choose'; phone: Summary; server: Summary };
 
@@ -79,6 +81,8 @@ export type Sync = {
   changed(op: Operation, seen?: TrainingDocument): void;
   // Catches up, then sends until the queue is empty, held, or stopped by an error
   syncNow(): Promise<void>;
+  // After the runner signed in to this account again: syncs as before the key was missing
+  resume(): Promise<void>;
   // before: the confirmed plan, the server's before the change once caught up; after: the
   // server's plan with the change
   recheck(): { entry: QueueEntry; before: TrainingDocument; after: TrainingDocument } | undefined;
@@ -314,6 +318,12 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     }
   }
 
+  function markNoKey(): void {
+    if (state === undefined) return;
+    setOffline(false);
+    commit({ ...state, noKey: true });
+  }
+
   // Pages are applied to `next` and kept whole: an answer that stops catch-up partway changes nothing,
   // so no run arrives without its track. false when sending has to stop; else the plan's fingerprint
   // at version `at`, when the log passed it. An older engine can have made another plan of the
@@ -363,6 +373,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
             return false;
           case 'unauthorized':
             await disconnected();
+            return false;
+          case 'noKey':
+            markNoKey();
             return false;
           case 'download':
             setOffline(false);
@@ -447,6 +460,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         case 'unauthorized':
           await disconnected();
           return false;
+        case 'noKey':
+          markNoKey();
+          return false;
         case 'updateApp':
           setOffline(false);
           holdUpdateApp(answer.status);
@@ -467,6 +483,10 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     if (choose || generation !== state.connection.generation) {
       const status = await client.status();
       if (state === undefined) return false;
+      if ('status' in status && status.status === 'noKey') {
+        markNoKey();
+        return false;
+      }
       const updatedAt = 'updatedAt' in status ? status.updatedAt : undefined;
       choosing = { phone: summaryOf(store.doc()), server: summaryOf(got.doc, updatedAt) };
       notify();
@@ -500,6 +520,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         return false;
       } else if (track.status === 'unauthorized') {
         await disconnected();
+        return false;
+      } else if (track.status === 'noKey') {
+        markNoKey();
         return false;
       } else if (track.status === 'updateApp') {
         holdUpdateApp(track.status);
@@ -568,6 +591,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       case 'disconnect':
         await disconnected();
         return false;
+      case 'noKey':
+        markNoKey();
+        return false;
       case 'download':
         return download();
       case 'choose':
@@ -594,6 +620,8 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   }
 
   async function pass(): Promise<void> {
+    // Not even to look for a key: the one stored by now may be another account's
+    if (state?.noKey) return;
     if (catchUpWanted) {
       catchUpWanted = false;
       release();
@@ -633,8 +661,14 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     return running;
   }
 
+  function syncNow(): Promise<void> {
+    stopped = false;
+    return run(true);
+  }
+
   function status(): SyncStatus {
     if (state === undefined) return { kind: 'disconnected', address };
+    if (state.noKey) return { kind: 'noKey' };
     if (choosing !== undefined) return { kind: 'choose', ...choosing };
     if (stopped) return { kind: 'stopped' };
     const { hold, queue } = state;
@@ -682,9 +716,13 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       // An error is reported through onError
       run(false).catch(() => undefined);
     },
-    syncNow() {
-      stopped = false;
-      return run(true);
+    syncNow,
+    resume() {
+      if (state !== undefined) {
+        const { noKey, ...rest } = state;
+        if (noKey) commit(rest);
+      }
+      return syncNow();
     },
     recheck() {
       const hold = state?.hold;

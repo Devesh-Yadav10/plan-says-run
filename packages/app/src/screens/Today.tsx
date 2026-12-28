@@ -22,12 +22,14 @@ import { MissedSuggestion } from '../components/MissedSuggestion';
 import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RecheckCard } from '../components/RecheckCard';
 import { RaceResultSheet } from '../components/RaceResultSheet';
+import { ServerStopped } from '../components/ServerStopped';
 import { SkipSuggestion } from '../components/SkipSuggestion';
 import { WeekStrip } from '../components/WeekStrip';
 import type { WeekHandle } from '../components/WeekStrip';
 import { Button, IconButton } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
 import { Notice } from '../components/ui/Notice';
+import { Panel } from '../components/ui/Panel';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { sessionsOn } from '../lib/dates';
 import { dayTitle, isOutside, mainSession, shownRange } from '../lib/dayState';
@@ -105,6 +107,7 @@ export const Today: FC<{
   onTurnOn: () => void;
   calendarStopped?: boolean; // the switch is on, but the calendar isn't updated
   garminStopped?: boolean; // connected, but the runs don't reach the watch
+  serverStopped?: boolean; // this phone has no key for the server
   importSettled: boolean;
   importFailedAt?: string;
   // The runs were imported; only the activities were not
@@ -137,6 +140,7 @@ export const Today: FC<{
   onTurnOn,
   calendarStopped = false,
   garminStopped = false,
+  serverStopped = false,
   importSettled,
   importFailedAt,
   importFailedActivitiesOnly,
@@ -224,9 +228,16 @@ export const Today: FC<{
       {goal && <GoalCard {...goal} />}
       {raceResult && <RaceResultCard {...raceResult} />}
       {isOutside(date, ctx) ? (
-        <Notice text={text.plan.today.outsidePlan(start, end)}>
-          <Button onClick={() => goTo(start)}>{text.plan.today.goToStart}</Button>
-        </Notice>
+        <>
+          <Notice text={text.plan.today.outsidePlan(start, end)}>
+            <Button onClick={() => goTo(start)}>{text.plan.today.goToStart}</Button>
+          </Notice>
+          {serverStopped && (
+            <Panel>
+              <ServerStopped date={date} />
+            </Panel>
+          )}
+        </>
       ) : (
         <>
           <div className="column">
@@ -261,6 +272,7 @@ export const Today: FC<{
               onTurnOn={onTurnOn}
               calendarStopped={calendarStopped}
               garminStopped={garminStopped}
+              serverStopped={serverStopped}
             />
           </div>
         </>

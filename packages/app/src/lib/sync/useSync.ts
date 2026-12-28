@@ -71,7 +71,8 @@ export function useSync(
   status: SyncStatus | undefined;
   // After the store applied the operation
   changed(op: Operation): void;
-  // The flow, keeping the changes made while it connects with no live sync
+  // The flow, keeping the changes made while it connects with no live sync. Signing in to the account
+  // whose key is missing goes on with its sync
   connecting(flow: ConnectFlow): ConnectFlow;
   connect(state: SyncState): void;
   disconnect(): Promise<void>;
@@ -83,10 +84,11 @@ export function useSync(
   const shownNow = store.doc;
   const changed = useCallback(
     (op: Operation) => {
-      // A retired sync keeps the change itself
+      // A retired sync keeps the change itself. One without its key queues it, in case the connect is
+      // cancelled, and pending has it for another account
       if (current !== undefined && current.status().kind !== 'disconnected') {
         current.sync.changed(op);
-        return;
+        if (current.status().kind !== 'noKey') return;
       }
       const p = pending.current;
       if (p === undefined) return;
@@ -103,12 +105,15 @@ export function useSync(
         pending.current ??= { list: [], shown: shownNow() };
         let result: ConnectResult;
         try {
-          result = await flow.connect(address);
+          const paused = current?.status().kind === 'noKey' ? current.sync.connection() : undefined;
+          result = await flow.connect(address, paused);
         } catch (e) {
           pending.current = undefined;
           throw e;
         }
-        if (result.kind === 'failed' || result.kind === 'cancelled') pending.current = undefined;
+        if (result.kind !== 'connected' && result.kind !== 'choose') pending.current = undefined;
+        // An error is reported through onError
+        if (result.kind === 'resumed') current?.sync.resume().catch(() => undefined);
         return result;
       },
       async abandonChoice() {
@@ -116,18 +121,20 @@ export function useSync(
         await flow.abandonChoice();
       },
     }),
-    [shownNow],
+    [current, shownNow],
   );
   const connect = useCallback(
     (state: SyncState) => {
-      // A sync whose key was removed, or retired for a choice, is replaced by the new one
+      // A sync whose key was removed or is missing, or retired for a choice, is replaced by the new one
       const retired = current?.sync.retired();
       if (
         current !== undefined &&
         retired === undefined &&
-        current.status().kind !== 'disconnected'
+        !['disconnected', 'noKey'].includes(current.status().kind)
       )
         throw new Error('A server is already connected');
+      // It saves nothing over the new state from here on
+      current?.sync.retire();
       const sync = createAppSync(state, store, waiting, language);
       const kept = retired ?? pending.current?.list ?? [];
       pending.current = undefined;

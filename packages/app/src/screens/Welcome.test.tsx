@@ -254,6 +254,14 @@ describe('Welcome, where your training lives', () => {
     expect(server.connect).toHaveBeenCalledWith(connectedState);
   });
 
+  it('a server this phone goes on syncing with ends the welcome', async () => {
+    const { flow, server, onDone } = show();
+    flow.connect.mockResolvedValue({ kind: 'resumed' });
+    await connectWith(flow);
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+    expect(server.connect).not.toHaveBeenCalled();
+  });
+
   it('a cancelled sign-in stays on the server page with the choice kept', async () => {
     const { flow, server, onDone } = show();
     flow.connect.mockResolvedValue({ kind: 'cancelled' });

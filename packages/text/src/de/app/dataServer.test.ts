@@ -17,6 +17,10 @@ it('says what a connected server does, and whose it is', () => {
     'Synchronisiert wird beim Öffnen von Plan Says Run und nach jeder Änderung. Design, Sprache, Textgröße und die Verbindung zur Uhr bleiben auf diesem Telefon.',
   );
   expect(server.signedInAs('Ana')).toBe('Angemeldet als „Ana“');
+  expect(server.account('Ana')).toBe('Konto: Ana');
+  expect(server.notSyncing).toBe(
+    'Keine Synchronisierung mit deinem Server. Tippe, um dich neu zu verbinden.',
+  );
 });
 
 describe('the sync status', () => {
@@ -83,6 +87,10 @@ describe('the sync status', () => {
       disconnected: {
         title: 'Getrennt',
         sub: 'Der Schlüssel dieses Telefons wurde auf dem Server entfernt. Dein Training bleibt hier.',
+      },
+      noKey: {
+        title: 'Keine Synchronisierung',
+        sub: 'Dieses Telefon hat keinen Schlüssel für deinen Server. Verbinde dich neu, damit weiter synchronisiert wird.',
       },
       choose: {
         title: 'Welches Training behalten?',

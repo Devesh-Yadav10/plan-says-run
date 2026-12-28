@@ -26,6 +26,8 @@ export function servedRow(status: SyncStatus, unsent: number, now: Date, text: T
     case 'broken':
     case 'stopped':
       return { ...words[status.kind], tone: 'warn', action: 'tryAgain' };
+    // A page of the server has no key, so it never misses one
+    case 'noKey':
     case 'disconnected':
       return { ...words.signedOut(unsent), tone: 'off', action: 'signIn' };
     case 'choose':
@@ -40,6 +42,7 @@ function needsNotice(status: SyncStatus, unsent: number): boolean {
       return false;
     case 'waiting':
       return status.offline && status.count > 0;
+    case 'noKey':
     case 'disconnected':
     case 'choose':
       return unsent > 0;

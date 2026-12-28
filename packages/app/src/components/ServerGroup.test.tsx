@@ -1,10 +1,11 @@
+import { textFor } from '@plansays/text';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectFlow } from '../lib/sync/appSync';
 import type { SyncStatus } from '../lib/sync/controller';
 import { readStorage } from '../lib/storage';
 import type { SyncState } from '../lib/sync/types';
-import { ServerGroup } from './ServerGroup';
+import { ServerGroup, statusRow } from './ServerGroup';
 import type { ServerSync } from './ServerGroup';
 import { planNamed } from '../test/plans';
 
@@ -224,6 +225,37 @@ describe('ServerGroup, connected', () => {
     );
     fireEvent.click(sheet().getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(props.connect).toHaveBeenCalledWith(connectedState));
+  });
+
+  it('no key on this phone: says so, warns and offers to connect', () => {
+    expect(statusRow({ kind: 'noKey' }, new Date(), textFor('en'))).toEqual({
+      title: 'Not syncing',
+      sub: 'This phone has no key for your server. Connect again to go on syncing.',
+      tone: 'warn',
+      action: 'connect',
+    });
+  });
+
+  it('no key on this phone: names the account without calling it signed in, and disconnects', async () => {
+    const { props } = show({ kind: 'noKey' });
+    expect(rowText('run.example.com')).toContain('Account: Ana');
+    expect(group().queryByText(/Signed in/)).toBeNull();
+    fireEvent.click(group().getByRole('button', { name: 'Disconnect' }));
+    fireEvent.click(sheet().getByRole('button', { name: 'Disconnect' }));
+    await waitFor(() => expect(props.disconnect).toHaveBeenCalledOnce());
+  });
+
+  it('no key on this phone: Connect starts from the address, and going on closes the sheet', async () => {
+    const { props, flow } = show({ kind: 'noKey' });
+    flow.connect.mockResolvedValue({ kind: 'resumed' });
+    fireEvent.click(group().getByRole('button', { name: 'Connect' }));
+    expect(sheet().getByLabelText<HTMLInputElement>('Server address').value).toBe(
+      'https://run.example.com',
+    );
+    fireEvent.click(sheet().getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(flow.connect).toHaveBeenCalledWith('https://run.example.com');
+    expect(props.connect).not.toHaveBeenCalled();
   });
 
   it('replaced on another device: the pick resumes the choice, then finishes it', async () => {

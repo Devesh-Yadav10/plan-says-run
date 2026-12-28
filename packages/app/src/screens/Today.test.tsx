@@ -106,6 +106,35 @@ describe('Today with a calendar that is not updated', () => {
   });
 });
 
+describe('Today with a server that misses its key', () => {
+  const NOT_SYNCING = /^Not syncing with your server\. Tap to connect again\./;
+
+  it.each([
+    ['a run day', RUN_DAY],
+    ['a day without a run', '2026-11-27'],
+  ])(
+    'says so on %s, after the calendar and the watch, and leads to the server’s page',
+    (_, date) => {
+      show(date, { calendarStopped: true, garminStopped: true, serverStopped: true });
+      const row = screen.getByRole('link', { name: NOT_SYNCING });
+      expect(row.getAttribute('href')).toBe(toHash({ name: 'settingsServer' }, date));
+      expect(isAfter(row, screen.getByRole('link', { name: /^The calendar/ }))).toBe(true);
+      expect(isAfter(row, screen.getByRole('link', { name: /^Your runs aren't/ }))).toBe(true);
+    },
+  );
+
+  it('says so outside the plan too, as after a restore once the plan has ended', () => {
+    show('2027-03-01', { serverStopped: true });
+    expect(screen.getByRole('button', { name: 'Go to plan start' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: NOT_SYNCING })).toBeTruthy();
+  });
+
+  it('says nothing otherwise', () => {
+    show(RUN_DAY);
+    expect(screen.queryByText(NOT_SYNCING)).toBeNull();
+  });
+});
+
 describe('Today header', () => {
   it('names the day, with the date under it', () => {
     show(RUN_DAY);

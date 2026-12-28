@@ -508,10 +508,15 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - Calendar, on a phone only and on every day, while its switch is on but access, an account (iPhone) or
     the calendar is missing or an update failed: "The calendar isn't being updated. Tap to see why." It
     opens the Calendar page.
-- **Outside the plan:** a notice with the plan's dates and "Go to plan start".
+  - Your server, on a phone only and on every day, while this phone has no key for it: "Not syncing with your
+    server. Tap to connect again." It stands last, with the arrows icon, and opens the Your server page. No
+    row when the key was removed on the server.
+- **Outside the plan:** a notice with the plan's dates and "Go to plan start", and the server's row when there
+  is one.
 - **Without a plan:** the header, a notice when the last import failed, then a panel, "No plan
   yet", "What's next?", one line on what a plan gives and **Start a plan**, which opens setup. Under
-  it, the calendar's row when there is one, and "Done today" lists the day's runs and activities.
+  it, the calendar's row and the server's when there is one, and "Done today" lists the day's runs and
+  activities.
 - **Not built yet:**
   - A readiness note, only when relevant: "HRV is below your usual. Want an easier version?" It opens
     a change preview.
@@ -866,7 +871,8 @@ light for the top level, T3 to T5 for the pages).
 - **Your server,** on a phone only, after the watch group: one row in a panel of its own, with no
   group label. Its value is the sync status in short: a green dot with "Up to date", an amber dot with
   the waiting or blocked wording, "Disconnected" (the key was removed on the server) or "Not
-  connected", both with no dot. It opens the Your server page.
+  connected", both with no dot. While this phone has no key, a line under the title says so instead, in
+  the row's full width. It opens the Your server page.
 - **Appearance:**
   - **Theme:** System, Light or Dark.
   - **Language:** opens a sheet with "Same as phone" ("Same as browser" on the web) and each language
@@ -1008,14 +1014,19 @@ title, then the server group. The connect, "Which training to keep?" and disconn
 here. Back goes to Settings.
 - Not connected: "Connect a server" ("Optional. Without one, your training is kept on this phone."), which
   opens a sheet for the server's address and then the server's own sign-in page. Connected: the host
-  with "Signed in as …", a status row, and "Disconnect". The group's note is under the panel.
+  with "Signed in as …", a status row, and "Disconnect". While this phone has no key the host has
+  "Account: …" instead. The group's note is under the panel.
 - **Status row:** a title and a sub line, a dot and sometimes a quiet button. The dot is green
   (`--good`) when up to date, amber (`--warn`) for every waiting or blocked state, and grey when
   disconnected. It repeats the words and is never the only signal, so it is hidden from VoiceOver.
   States: Up to date ("Synced 5 min ago", Sync now), "N changes waiting" (Sync now; offline "Can't
   reach the server", Try again), a change to check again on Today, "Update your Plan Says Run server",
-  "Update Plan Says Run", "Can't sync a change" (too large), "Can't sync", "Disconnected" (the key was
-  removed on the server, Connect) and "Which training to keep?" (Choose).
+  "Update Plan Says Run", "Can't sync a change" (too large), "Can't sync", "Not syncing" (this phone has
+  no key, as after a restore from a phone backup, Connect), "Disconnected" (the key was removed on the
+  server, Connect) and "Which training to keep?" (Choose).
+- **Connecting again while not syncing:** the sheet has the address filled in. Signing in to the same
+  account asks nothing: the sheet closes and the waiting changes are sent. Another account or server asks
+  as a first connect does.
 - **Which training to keep?** A sheet with "This phone's" and "The server's", each with its summary and
   what it replaces. The one you don't keep is saved as an export file first,
   through the share sheet on iPhone and where the runner chooses on Android. It opens after a

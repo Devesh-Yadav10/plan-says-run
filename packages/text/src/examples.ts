@@ -1268,6 +1268,7 @@ export const EXAMPLES: Examples<Shown> = {
     server: {
       note: [['iPhone'], ['android']],
       signedInAs: [['anna@example.com']],
+      account: [['anna@example.com']],
       status: {
         synced: [[0], [5], [60], [2880], [1], [600], [1440]],
         waiting: [[0], [1], [3]],

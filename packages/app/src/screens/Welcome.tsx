@@ -77,6 +77,7 @@ export const Welcome: FC<Props> = (props) => {
   };
   const signedIn = (result: Connected) => {
     if (result.kind === 'connected') connected(result.state);
+    else if (result.kind === 'resumed') onDone();
     else setOpen({ kind: 'choose', phone: result.phone, server: result.server });
   };
 

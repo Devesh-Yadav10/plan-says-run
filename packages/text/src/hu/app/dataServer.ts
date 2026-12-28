@@ -50,6 +50,8 @@ export function serverText(
         ? `${WHEN_SYNCED} A téma, a nyelv, a szövegméret és az óráddal való kapcsolat ezen a telefonon marad.`
         : `${WHEN_SYNCED} A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.`,
     signedInAs: (account) => `Bejelentkezve: ${account}`,
+    account: (account) => `Fiók: ${account}`,
+    notSyncing: 'Nincs szinkronizálás a szervereddel. Koppints az újbóli csatlakozáshoz.',
 
     // Settings shows a title beside the name of the row, so each is short
     status: {
@@ -87,6 +89,10 @@ export function serverText(
       disconnected: {
         title: 'Leválasztva',
         sub: 'Ennek a telefonnak a kulcsát törölték a szerveren. Az edzésadataid itt megmaradnak.',
+      },
+      noKey: {
+        title: 'Nincs szinkronizálás',
+        sub: 'Ezen a telefonon nincs kulcs a szerveredhez. Csatlakozz újra, hogy folytatódjon a szinkronizálás.',
       },
       choose: {
         title: 'Választanod kell',

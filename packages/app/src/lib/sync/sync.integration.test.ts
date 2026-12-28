@@ -115,11 +115,13 @@ type Phone = {
 };
 
 let server: TestServer;
+let admin: Browser;
 let runner: Browser;
 
 beforeEach(async () => {
   server = await startTestServer({ now: NOW });
-  runner = await signUpRunner(server, await setUpAdmin(server), RUNNER);
+  admin = await setUpAdmin(server);
+  runner = await signUpRunner(server, admin, RUNNER);
 });
 
 afterEach(async () => {
@@ -822,6 +824,89 @@ describe('sync against the real server', () => {
     const key = await connectDevice(server, { ...RUNNER, deviceName: 'Laptop' });
     await expectSame(phone, key);
   });
+
+  describe('a phone restored from a backup, which has no key', () => {
+    const logOf = async (key: string | undefined) => {
+      const client = clientOf({ offline: false }, () => key);
+      const log = await client.operations((await serverDoc(key)).generation, { version: 0 });
+      if ('status' in log) throw new Error(`The log answered ${log.status}`);
+      return log.operations.map((o) => o.id);
+    };
+
+    // The backup holds three waiting changes; the phone sent the first two of them after it
+    async function restored() {
+      const lost = await phoneWith(example, exampleTracks);
+      lost.offline = true;
+      await change(lost, goalTime(1500));
+      await change(lost, unit('km'));
+      await change(lost, recordRun('run-waiting'));
+      const recording = () => [...lost.entries.keys()].some((k) => k.includes('.waiting.'));
+      await vi.waitFor(() => expect(recording()).toBe(true));
+      const backup = new Map(lost.entries);
+      const { connection, queue } = JSON.parse(backup.get(SYNC_KEY) ?? '') as SyncState;
+      const client = clientOf({ offline: false }, () => lost.key);
+      for (const [i, entry] of queue.slice(0, 2).entries()) {
+        const seen = { version: i, ...(i > 0 && { last: queue[i - 1]?.id ?? '' }) };
+        expect((await client.send(entry, connection.generation, seen)).status).toBe('applied');
+      }
+
+      const phone = await newPhone();
+      for (const [key, value] of backup) phone.entries.set(key, value);
+      await launch(phone);
+      await phone.sync?.syncNow();
+      expect(phone.sync?.status()).toEqual({ kind: 'noKey' });
+      const again = () => connect(server.url, connectDeps(phone), connection);
+      return { phone: phone as Phone & { sync: Sync }, again, queue, lostKey: lost.key };
+    }
+
+    it('connects again and has everything once', async () => {
+      const { phone, again, queue } = await restored();
+      expect(await again()).toEqual({ kind: 'resumed' });
+      await phone.sync.resume();
+
+      expect(phone.sync.status()).toEqual({ kind: 'upToDate', at });
+      expect(await logOf(phone.key)).toEqual(queue.map((e) => e.id));
+      const doc = await expectSame(phone);
+      expect(doc.unit).toBe('km');
+      expect(doc.runs.filter((r) => r.id === 'run-waiting')).toHaveLength(1);
+      expect(phone.restarts).toBe(0);
+    });
+
+    it('sends nothing to another account, also after a restart halfway', async () => {
+      const { phone, again, queue, lostKey } = await restored();
+      runner = await signUpRunner(server, admin, { name: 'Other', password: RUNNER.password });
+      const other = await phoneWith(example, exampleTracks);
+      await change(other, unit('km'));
+      await other.sync.syncNow();
+      const otherLog = await logOf(other.key);
+      expect((await again()).kind).toBe('choose');
+      expect(phone.key).toBeDefined();
+
+      phone.requests.length = 0;
+      await launch(phone);
+      await change(phone, goalTime(1400));
+      await phone.sync.syncNow();
+      expect(phone.sync.status()).toEqual({ kind: 'noKey' });
+      expect(phone.sync.waiting()).toBe(4);
+      expect(phone.requests).toEqual([]);
+      expect(await logOf(other.key)).toEqual(otherLog);
+      expect(await logOf(lostKey)).toEqual(queue.slice(0, 2).map((e) => e.id));
+    });
+
+    it('asks which training to keep when the account was replaced meanwhile', async () => {
+      const { phone, again } = await restored();
+      const other = await newPhone(phoneDoc());
+      expect((await connect(server.url, connectDeps(other))).kind).toBe('choose');
+      await connected(other, finishChoice('phone', connectDeps(other)));
+
+      expect(await again()).toEqual({ kind: 'resumed' });
+      await phone.sync.resume();
+      expect(phone.sync.status().kind).toBe('choose');
+      expect(phone.sync.waiting()).toBe(3);
+      await expectSame(other);
+    });
+  });
+
   it('the device key stays out of storage and out of both exports', async () => {
     const phone = await phoneWith(example, exampleTracks);
     await change(phone, recordRun('run-key'));

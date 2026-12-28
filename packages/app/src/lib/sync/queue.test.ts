@@ -226,6 +226,14 @@ describe('queue rules', () => {
     },
   );
 
+  it('a missing key changes nothing and says so', () => {
+    const state = withQueue(runs);
+    expect(onAnswer(state, entryAt(state.queue, 0), { status: 'noKey' }, later)).toEqual({
+      state,
+      effect: 'noKey',
+    });
+  });
+
   it('unauthorized asks to disconnect; offline changes nothing', () => {
     const state = withQueue(runs);
     const entry = entryAt(state.queue, 0);

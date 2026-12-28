@@ -376,6 +376,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     useCallback(() => waitingRef.current, []),
   );
   const { sync, status: syncStatus } = server;
+  const serverStopped = syncStatus?.kind === 'noKey';
   const unsent = useUnsent(sync, syncStatus);
   const wide = useWide();
   const text = useText();
@@ -1134,6 +1135,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             calendarStopped={calendarStopped}
             garminStopped={garminStopped}
+            serverStopped={serverStopped}
             onStart={unreadable ? undefined : startPlan}
           />
         )}
@@ -1162,6 +1164,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onTurnOn={turnOn}
             calendarStopped={calendarStopped}
             garminStopped={garminStopped}
+            serverStopped={serverStopped}
             importSettled={importSettled && intervalsRuns.settled}
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}

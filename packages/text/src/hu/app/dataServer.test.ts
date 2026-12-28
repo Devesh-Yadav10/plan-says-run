@@ -17,6 +17,10 @@ it('says what a connected server does, and whose it is', () => {
     'A Plan Says Run megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az óráddal való kapcsolat ezen a telefonon marad.',
   );
   expect(server.signedInAs('Ana')).toBe('Bejelentkezve: Ana');
+  expect(server.account('Ana')).toBe('Fiók: Ana');
+  expect(server.notSyncing).toBe(
+    'Nincs szinkronizálás a szervereddel. Koppints az újbóli csatlakozáshoz.',
+  );
 });
 
 describe('the sync status', () => {
@@ -79,6 +83,10 @@ describe('the sync status', () => {
       disconnected: {
         title: 'Leválasztva',
         sub: 'Ennek a telefonnak a kulcsát törölték a szerveren. Az edzésadataid itt megmaradnak.',
+      },
+      noKey: {
+        title: 'Nincs szinkronizálás',
+        sub: 'Ezen a telefonon nincs kulcs a szerveredhez. Csatlakozz újra, hogy folytatódjon a szinkronizálás.',
       },
       choose: {
         title: 'Választanod kell',

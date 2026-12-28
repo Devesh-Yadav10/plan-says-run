@@ -5,6 +5,7 @@ import { CalendarStopped } from '../components/CalendarStopped';
 import { GarminStopped } from '../components/GarminStopped';
 import { ImportFailedNotice } from '../components/ImportFailedNotice';
 import { RunRow } from '../components/RunRow';
+import { ServerStopped } from '../components/ServerStopped';
 import { Button, IconButton } from '../components/ui/Button';
 import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
@@ -25,6 +26,7 @@ export const TodayNoPlan: FC<{
   importFailedActivitiesOnly?: boolean;
   calendarStopped?: boolean; // the switch is on, but the calendar isn't updated
   garminStopped?: boolean; // connected, but the runs don't reach the watch
+  serverStopped?: boolean; // this phone has no key for the server
   onStart: (() => void) | undefined; // none: whether there is a plan could not be read
 }> = ({
   date,
@@ -35,6 +37,7 @@ export const TodayNoPlan: FC<{
   importFailedActivitiesOnly,
   calendarStopped = false,
   garminStopped = false,
+  serverStopped = false,
   onStart,
 }) => {
   const {
@@ -79,10 +82,11 @@ export const TodayNoPlan: FC<{
           <Button onClick={onStart}>{none.start}</Button>
         </section>
       )}
-      {(calendarStopped || garminStopped) && (
+      {(calendarStopped || garminStopped || serverStopped) && (
         <Panel>
           {calendarStopped && <CalendarStopped date={date} />}
           {garminStopped && <GarminStopped date={date} />}
+          {serverStopped && <ServerStopped date={date} />}
         </Panel>
       )}
       {done.length > 0 && (

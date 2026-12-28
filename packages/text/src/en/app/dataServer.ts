@@ -77,6 +77,10 @@ export function serverText(
         ? `${WHEN_SYNCED} Theme, language, text size and the watch connection stay on this phone.`
         : `${WHEN_SYNCED} Theme, language, text size and Watch settings stay on this phone.`,
     signedInAs: (account: string) => `Signed in as ${account}`,
+    // While this phone has no key for it
+    account: (account: string) => `Account: ${account}`,
+    // On Today
+    notSyncing: 'Not syncing with your server. Tap to connect again.',
 
     status: {
       upToDate: 'Up to date',
@@ -118,6 +122,10 @@ export function serverText(
       disconnected: {
         title: 'Disconnected',
         sub: "This phone's key was removed on the server. Your training stays here.",
+      },
+      noKey: {
+        title: 'Not syncing',
+        sub: 'This phone has no key for your server. Connect again to go on syncing.',
       },
       choose: {
         title: WHICH_TO_KEEP,

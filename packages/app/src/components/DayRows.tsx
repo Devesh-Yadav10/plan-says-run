@@ -25,6 +25,7 @@ import { GarminStopped } from './GarminStopped';
 import { LinkSheet, runDetails, runLinkRows } from './LinkSheet';
 import type { OnLink } from './LinkSheet';
 import { LogSheet, logStart } from './LogSheet';
+import { ServerStopped } from './ServerStopped';
 import { WatchStatus } from './WatchStatus';
 import type { IconName } from './ui/Icon';
 import { Panel } from './ui/Panel';
@@ -81,7 +82,8 @@ function SessionRow({
 // before a follower takes over; indoor: the ids of the sessions run on a treadmill; runIds: the
 // stored run records; counted: those records without their copies; takenRunIds: the ones that can't be
 // linked; calendarStopped: the switch is on, but the calendar isn't updated; garminStopped: connected, but
-// the runs don't reach the watch until the runner does something
+// the runs don't reach the watch until the runner does something; serverStopped: this phone has no key
+// for the server
 export function DayRows({
   ctx,
   plan,
@@ -97,6 +99,7 @@ export function DayRows({
   onTurnOn,
   calendarStopped,
   garminStopped,
+  serverStopped,
 }: {
   ctx: DayContext;
   plan: Plan;
@@ -112,6 +115,7 @@ export function DayRows({
   onTurnOn: () => void;
   calendarStopped: boolean;
   garminStopped: boolean;
+  serverStopped: boolean;
 }) {
   const unit = useUnit();
   const text = useText();
@@ -156,6 +160,7 @@ export function DayRows({
         )}
         {calendarStopped && <CalendarStopped date={date} />}
         {garminStopped && <GarminStopped date={date} />}
+        {serverStopped && <ServerStopped date={date} />}
       </Panel>
       {run && open === 'log' && (
         <LogSheet

@@ -107,6 +107,15 @@ describe('ConnectSheet', () => {
     );
   });
 
+  it('reports that the same account goes on', async () => {
+    const fns = show({
+      address: 'https://run.example.com',
+      connect: vi.fn(() => Promise.resolve<ConnectResult>({ kind: 'resumed' })),
+    });
+    fireEvent.click(continueButton());
+    await waitFor(() => expect(fns.onResult).toHaveBeenCalledWith({ kind: 'resumed' }));
+  });
+
   it('a closed sign-in sheet leaves the sheet as it was, without an error', async () => {
     const fns = show({
       connect: vi.fn(() => Promise.resolve<ConnectResult>({ kind: 'cancelled' })),

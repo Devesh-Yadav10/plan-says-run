@@ -40,6 +40,8 @@ export type SyncState = {
   readonly queue: readonly QueueEntry[];
   readonly hold?: Hold;
   readonly syncedAt?: string; // ISO instant of the last answer that left nothing to send
+  // The key was missing: nothing is sent until the runner signs in to this account again
+  readonly noKey?: true;
 };
 
 // One side of the which-training-to-keep question

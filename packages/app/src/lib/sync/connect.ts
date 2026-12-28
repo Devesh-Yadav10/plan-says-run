@@ -15,13 +15,15 @@ import { checkAddress } from './client';
 import type { Client } from './client';
 import { hasTraining, summaryOf } from './controller';
 import type { ServerConnectPlugin } from './serverConnect';
-import { saveSyncState } from './state';
+import { SYNC_KEY, isSafeForNewKey, saveSyncState } from './state';
 import type { Confirmed, Connection, Summary, SyncState } from './types';
 
 export type FirstConnect = 'upload' | 'download' | 'choose' | 'nothing';
 
 export type ConnectResult =
   | { kind: 'connected'; state: SyncState }
+  // The connection whose key was missing goes on, with its waiting changes
+  | { kind: 'resumed' }
   | { kind: 'choose'; phone: Summary; server: Summary }
   | { kind: 'cancelled' }
   | { kind: 'failed'; problem: ConnectProblem };
@@ -54,7 +56,11 @@ const CALLBACK_SCHEME = 'run.plansays.app';
 // The plugin rejects with this code when the runner closes the sign-in sheet
 const CANCELLED = 'cancelled';
 
-const failed = (problem: ConnectProblem): ConnectResult => ({ kind: 'failed', problem });
+// The flow's own client always has its key, so noKey is not a problem of its own
+const failed = (problem: ConnectProblem | 'noKey'): ConnectResult => ({
+  kind: 'failed',
+  problem: problem === 'noKey' ? 'noSignIn' : problem,
+});
 
 export function firstConnectCase(
   phoneHasTraining: boolean,
@@ -144,7 +150,7 @@ async function phoneTracks(
 async function serverTracks(
   client: Client,
   doc: TrainingDocument,
-): Promise<Map<string, TrackPoint[]> | { status: ConnectProblem }> {
+): Promise<Map<string, TrackPoint[]> | { status: ConnectProblem | 'noKey' }> {
   const tracks = new Map<string, TrackPoint[]>();
   for (const run of doc.runs) {
     if (!run.hasTrack) continue;
@@ -262,8 +268,12 @@ async function alone(
   }
 }
 
-export const connect = (address: string, deps: ConnectDeps): Promise<ConnectResult> =>
-  alone(deps, () => connectOnce(address, deps));
+// paused: the connection whose key is missing
+export const connect = (
+  address: string,
+  deps: ConnectDeps,
+  paused?: Connection,
+): Promise<ConnectResult> => alone(deps, () => connectOnce(address, deps, paused));
 
 // A check that fails stops nobody: most servers need no permission, and the probe finds out the rest
 async function mayReach(origin: string, plugin: ServerConnectPlugin): Promise<boolean> {
@@ -275,7 +285,29 @@ async function mayReach(origin: string, plugin: ServerConnectPlugin): Promise<bo
   }
 }
 
-async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectResult> {
+// The key can be another account's, and a restart before the choice ends would sync with it what the
+// disk holds then
+async function mayStoreKey(storage: ConnectDeps['storage']): Promise<boolean> {
+  // Once more, as nothing else tries again after a failed write
+  const kept = storage.getItem(SYNC_KEY);
+  if (kept === null) storage.removeItem(SYNC_KEY);
+  else storage.setItem(SYNC_KEY, kept);
+  try {
+    await flushStorage([SYNC_KEY]);
+  } catch (e) {
+    console.error('Could not save the sync state before the key', nameOf(e));
+    return false;
+  }
+  if (isSafeForNewKey(storage)) return true;
+  console.error('The stored sync state could use a new key');
+  return false;
+}
+
+async function connectOnce(
+  address: string,
+  deps: ConnectDeps,
+  paused?: Connection,
+): Promise<ConnectResult> {
   pending = undefined;
   const origin = checkAddress(address);
   if (origin === undefined) return failed('badAddress');
@@ -287,6 +319,9 @@ async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectR
   if (found === 'tooOld') return failed('updateServer');
   if (found === 'offline' && android) return failed('offlineOrOld');
   if (found !== 'plansays') return failed('noServer');
+
+  // Before the sign-in, which adds a device on the server
+  if (!(await mayStoreKey(deps.storage))) return failed('keyNotSaved');
 
   const sent = deps.newId();
   const { verifier, challenge } = await pkce();
@@ -324,6 +359,7 @@ async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectR
   const status = await keyed.status();
   if ('status' in status) return failed(status.status);
   const { account, updatedAt } = status;
+  if (paused?.address === origin && paused.account === account) return { kind: 'resumed' };
   return first(
     { address: origin, account, key, client: keyed, ...(updatedAt !== undefined && { updatedAt }) },
     deps,

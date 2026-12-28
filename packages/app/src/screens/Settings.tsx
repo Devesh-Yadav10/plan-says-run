@@ -287,7 +287,8 @@ export function Settings({
   demo,
   served,
 }: SettingsProps) {
-  const { health: healthWords, language: spoken, settings: words, shared } = useText();
+  const text = useText();
+  const { health: healthWords, language: spoken, settings: words, shared } = text;
   const [healthOpen, setHealthOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
@@ -363,7 +364,10 @@ export function Settings({
           <Row
             title={shared.place.server}
             ownWords
-            value={<ServerValue server={server} />}
+            // The sentence needs the whole width, so the status isn't beside it
+            {...(server.status?.kind === 'noKey'
+              ? { sub: text.data.server.status.noKey.sub }
+              : { value: <ServerValue server={server} /> })}
             href={toHash({ name: 'settingsServer' }, date)}
           />
         </Group>

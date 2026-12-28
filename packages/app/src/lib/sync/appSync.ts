@@ -64,14 +64,15 @@ export function createConnectDeps(
 }
 
 export type ConnectFlow = {
-  connect(address: string): Promise<ConnectResult>;
+  // paused: the connection whose key is missing
+  connect(address: string, paused?: Connection): Promise<ConnectResult>;
   finishChoice(keep: 'phone' | 'server'): Promise<ConnectResult>;
   abandonChoice(): Promise<void>;
   resumeChoice(connection: Connection): Promise<void>;
 };
 
 export const flowOf = (deps: ConnectDeps): ConnectFlow => ({
-  connect: (address) => connect(address, deps),
+  connect: (address, paused) => connect(address, deps, paused),
   finishChoice: (keep) => finishChoice(keep, deps),
   abandonChoice: () => abandonChoice(deps),
   resumeChoice: (connection) => resumeChoice(connection, deps),

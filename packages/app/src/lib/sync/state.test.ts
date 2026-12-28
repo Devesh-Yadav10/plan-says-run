@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
-import { SYNC_KEY, clearSyncState, loadSyncState, saveSyncState } from './state';
+import { SYNC_KEY, clearSyncState, isSafeForNewKey, loadSyncState, saveSyncState } from './state';
 import type { Hold, SyncState } from './types';
 
 const today = '2026-12-16' as IsoDate;
@@ -61,6 +61,22 @@ describe('sync state', () => {
     expect(loadSyncState(storage, today)).toEqual({ ...state, confirmed: { version: 3, doc } });
   });
 
+  it('keeps the mark of a missing key', () => {
+    const storage = memoryStorage();
+    saveSyncState(storage, { ...state, noKey: true });
+    expect(loadSyncState(storage, today)).toEqual({ ...state, noKey: true });
+  });
+
+  it.each([false, 'yes'])(
+    'a mark of a missing key that is %j makes the state unreadable',
+    (noKey) => {
+      const storage = storedWith((raw) => {
+        raw.noKey = noKey;
+      });
+      expect(loadSyncState(storage, today)).toBe('unreadable');
+    },
+  );
+
   it('nothing stored loads undefined', () => {
     expect(loadSyncState(memoryStorage(), today)).toBeUndefined();
   });
@@ -106,7 +122,7 @@ describe('sync state', () => {
     expect(loadSyncState(storage, today)).toBe('unreadable');
   });
 
-  it('a state without a hold or a sync time loads without them', () => {
+  it('a state without a hold, a sync time or the mark of a missing key loads without them', () => {
     const storage = memoryStorage();
     const bare: SyncState = { connection: state.connection, confirmed: state.confirmed, queue: [] };
     saveSyncState(storage, bare);
@@ -167,5 +183,35 @@ describe('sync state', () => {
     const storage = memoryStorage();
     saveSyncState(storage, { ...state, hold });
     expect(loadSyncState(storage, today)).toEqual({ ...state, hold });
+  });
+});
+
+describe('isSafeForNewKey', () => {
+  it('without a stored state, or with one marked as missing its key', () => {
+    const storage = memoryStorage();
+    expect(isSafeForNewKey(storage)).toBe(true);
+    saveSyncState(storage, { ...state, noKey: true });
+    expect(isSafeForNewKey(storage)).toBe(true);
+  });
+
+  it('not with a state that would sync with it', () => {
+    const storage = memoryStorage();
+    saveSyncState(storage, state);
+    expect(isSafeForNewKey(storage)).toBe(false);
+  });
+
+  it('with a state that cannot be read, as nothing syncs from it', () => {
+    const storage = memoryStorage();
+    storage.data.set(SYNC_KEY, '{');
+    expect(isSafeForNewKey(storage)).toBe(true);
+  });
+
+  it('not with a state that can be read on a later day', () => {
+    const late = { ...operation, today: '2027-06-01' as IsoDate };
+    const storage = storedWith((raw) => {
+      raw.queue = [{ ...state.queue[0], operation: late }];
+    });
+    expect(loadSyncState(storage, today)).toBe('unreadable');
+    expect(isSafeForNewKey(storage)).toBe(false);
   });
 });

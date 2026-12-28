@@ -239,6 +239,17 @@ describe('runWipe on Android', () => {
     expect(logged()).toEqual([]);
   });
 
+  it('deletes without a key for the server, and still stops everything else', async () => {
+    const { runWipe, writeStorage } = await launch();
+    writeStorage.setItem('plansays.sync', JSON.stringify({ noKey: true }));
+    expect(await runWipe()).toBe('deleted');
+    expect(keychain.deleteKey).toHaveBeenCalledOnce();
+    expect(device.mark).toHaveBeenCalledOnce();
+    expect(runChecks.reset).toHaveBeenCalledOnce();
+    expect(runImport.reset).toHaveBeenCalledOnce();
+    expect(logged()).toEqual([]);
+  });
+
   it('still deletes when the check cannot be stopped, and logs only the error name', async () => {
     const { runWipe } = await launch();
     runChecks.reset.mockRejectedValue(new TypeError('private details'));

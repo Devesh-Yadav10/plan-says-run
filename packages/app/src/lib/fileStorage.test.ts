@@ -77,6 +77,19 @@ describe('file storage', () => {
     await vi.waitFor(() => expect(files.has('k.json')).toBe(false));
   });
 
+  it('tries a removal again that failed before', async () => {
+    const { files, backend } = fakeBackend({ 'k.json': 'v' });
+    vi.spyOn(backend, 'remove').mockRejectedValueOnce(new Error('busy'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = await createFileStorage(backend);
+    storage.removeItem('k');
+    await expect(storage.flush(['k'])).rejects.toThrow('Not saved to disk: k');
+    storage.removeItem('k');
+    await storage.flush(['k']);
+    expect(files.has('k.json')).toBe(false);
+    warn.mockRestore();
+  });
+
   it('lists the keys of the stored values, changes included', async () => {
     const { backend } = fakeBackend({
       'a.json': '1',

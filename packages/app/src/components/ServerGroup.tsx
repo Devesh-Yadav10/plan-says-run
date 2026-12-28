@@ -67,6 +67,8 @@ export function statusRow(status: SyncStatus, now: Date, { data }: Text): Status
     case 'broken':
     case 'stopped':
       return { ...words[status.kind], tone: 'warn', action: 'tryAgain' };
+    case 'noKey':
+      return { ...words.noKey, tone: 'warn', action: 'connect' };
     case 'disconnected':
       return { ...words.disconnected, tone: 'off', action: 'connect' };
     case 'choose':
@@ -94,6 +96,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
   };
   const signedIn = (result: Connected) => {
     if (result.kind === 'connected') connected(result.state);
+    else if (result.kind === 'resumed') close();
     else setOpen({ kind: 'choose', phone: result.phone, server: result.server, connected: false });
   };
 
@@ -175,7 +178,9 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
         <Group note={words.note(device())}>
           <Row
             title={hostOf(address)}
-            {...(account !== undefined && { sub: words.signedInAs(account) })}
+            {...(account !== undefined && {
+              sub: status?.kind === 'noKey' ? words.account(account) : words.signedInAs(account),
+            })}
           />
           <Row
             title={row.title}
