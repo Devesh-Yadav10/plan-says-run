@@ -11,7 +11,7 @@ import type {
   TrainingDocument,
 } from '@plansays/training';
 import { localToday } from '../dates';
-import { answerInTime } from '../health/answerInTime';
+import { isDisconnected, isHealthConnected } from '../health/connected';
 import { isTrainingReplaced } from '../health/forget';
 import { goToHash } from '../navigation';
 import { ACTIVITIES_KEY } from '../activityStore';
@@ -103,20 +103,6 @@ const logFailure = (what: string, e: unknown) =>
   phone().health === 'connect' ? console.error(`${what}: ${errorName(e)}`) : console.error(what, e);
 const warnOf = (message: string) =>
   phone().health === 'connect' ? warnLeftOut(message) : console.warn(message);
-
-// undefined without an answer: nothing is read then, and nothing waits for it
-async function isHealthConnected(): Promise<boolean | undefined> {
-  try {
-    return (await answerInTime(RunImport.status())).historyAsked;
-  } catch (e) {
-    console.warn(`Could not ask Health Connect for runs: ${errorName(e)}`);
-    return undefined;
-  }
-}
-
-// The runner can disconnect, or take the permissions away, while a pass reads
-const isDisconnected = async (): Promise<boolean> =>
-  phone().health === 'connect' && (await isHealthConnected()) === false;
 
 const listenerFailed = (e: unknown) => logFailure('Run import listener failed', e);
 

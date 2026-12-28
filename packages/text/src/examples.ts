@@ -1366,6 +1366,21 @@ export const EXAMPLES: Examples<Shown> = {
       ],
       unread: [[1], [2]],
       closed: [['iPhone'], ['android'], ['android', 'off'], ['android', 'on']],
+      notice: {
+        explain: {
+          body: [
+            [{ intervals: true, health: false }],
+            [{ intervals: false, health: true }],
+            [{ intervals: true, health: true }],
+          ],
+          next: [
+            [{ notifications: true, background: false }],
+            [{ notifications: false, background: true }],
+            [{ notifications: true, background: true }],
+            [{ notifications: false, background: false }],
+          ],
+        },
+      },
       past: {
         offer: [['2026-12-01']],
         progress: [[0], [1], [500, '2025-03-04']],
@@ -1377,6 +1392,14 @@ export const EXAMPLES: Examples<Shown> = {
     since: [['2026-12-28']],
     missing: [[['distance']], [['distance', 'heartRate', 'speed', 'elevation']]],
     waiting: [[1], [2]],
+    past: {
+      offer: [['2026-12-28']],
+      progress: [
+        [240, 1240],
+        [240, 1240, '2025-03-03'],
+      ],
+      done: [[0], [1], [240]],
+    },
   },
   // Last, like their sections in the review list
   server: {

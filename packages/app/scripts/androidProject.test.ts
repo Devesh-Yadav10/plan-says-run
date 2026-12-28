@@ -82,6 +82,10 @@ it("asks in the plugin's manifest only for the home network, the checks for a ru
     ['uses-permission', 'android.permission.health.READ_HEART_RATE'],
     ['uses-permission', 'android.permission.health.READ_SPEED'],
     ['uses-permission', 'android.permission.health.READ_ELEVATION_GAINED'],
+    // Past runs older than 30 days
+    ['uses-permission', 'android.permission.health.READ_HEALTH_DATA_HISTORY'],
+    // New runs while the app is closed
+    ['uses-permission', 'android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND'],
   ]);
 });
 
@@ -124,9 +128,10 @@ const privacyTexts = (folder: string) =>
   );
 
 it.each(OFFERED)('has the privacy text of the text package: %s', (language) => {
-  const { title, read, notRead, kept, never, link } = textFor(language).healthConnect.privacy;
+  const { title, read, optional, notRead, kept, never, link } =
+    textFor(language).healthConnect.privacy;
   const { address, ...texts } = privacyTexts(language === 'en' ? 'values' : `values-${language}`);
-  expect(texts).toEqual({ title, read, not_read: notRead, kept, never, link });
+  expect(texts).toEqual({ title, read, optional, not_read: notRead, kept, never, link });
   expect(address).toBe(language === 'en' ? 'https://plansays.run/privacy' : undefined);
 });
 

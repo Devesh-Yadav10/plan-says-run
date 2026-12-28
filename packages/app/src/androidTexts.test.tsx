@@ -12,6 +12,7 @@ import { LanguageProvider } from './components/LanguageProvider';
 import { prepareDemo } from './demo/launch';
 import exampleExport from './lib/export/example-export.json';
 import { HR_KEY } from './lib/hrSetting';
+import { BACKFILL_KEY } from './lib/import/backfill';
 import { PLAN_KEY } from './lib/planStore';
 import type { Route } from './lib/route';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
@@ -28,7 +29,15 @@ import { NewerData, OldData } from './screens/OldData';
 import { fixturePlans } from './test/plans';
 
 const health = vi.hoisted(() => ({
-  status: { phone: 'ready', connected: false, granted: [] as string[], waiting: 0 } as object,
+  status: {
+    phone: 'ready',
+    connected: false,
+    granted: [] as string[],
+    waiting: 0,
+    past: false,
+    offersHistory: true,
+    background: 'ask',
+  } as object,
 }));
 const notice = vi.hoisted(() => ({
   status: { notifications: 'on', offered: true, found: false, phoneAsks: true },
@@ -41,10 +50,12 @@ vi.mock('@plansays/capacitor-watch', () => ({
     status: async () => ({ available: true, asked: false, historyAsked: false }),
     addListener: async () => ({ remove: async () => undefined }),
     finished: async () => undefined,
+    historyCount: () => new Promise(() => undefined),
   },
   HealthConnect: {
     status: async () => health.status,
     connect: async () => health.status,
+    allowBackground: async () => health.status,
   },
   CalendarSync: {},
   RunChecks: {
@@ -280,11 +291,33 @@ const withNotice =
     runsAllowed();
     notice.status = { notifications, offered, found: false, phoneAsks: true };
   };
-const notConnected = { phone: 'ready', connected: false, granted: [], waiting: 0 };
+const notConnected = {
+  ...{ phone: 'ready', connected: false, granted: [], waiting: 0 },
+  ...{ past: false, offersHistory: true, background: 'ask' },
+};
 const healthIs = (over: object) => () => void (health.status = { ...notConnected, ...over });
 const healthOn = (granted: string[], waiting = 0) =>
   healthIs({ connected: true, granted: ['runs', ...granted], since: TODAY, waiting });
+const withHealthNotice =
+  (notifications: 'on' | 'ask', background: string, offered = true) =>
+  () => {
+    healthOn(ALL_PARTS)();
+    health.status = { ...health.status, background };
+    notice.status = { notifications, offered, found: false, phoneAsks: true };
+  };
 const ALL_PARTS = ['distance', 'heartRate', 'speed', 'elevation'];
+// The past runs asked for, and read as far as this
+const healthPast =
+  (progress?: { read: number; total: number }, granted: string[] = []) =>
+  () => {
+    healthOn(ALL_PARTS)();
+    health.status = { ...health.status, granted: [...ALL_PARTS, ...granted], past: true };
+    if (progress === undefined) return;
+    localStorage.setItem(
+      BACKFILL_KEY,
+      JSON.stringify({ before: '2026-07-01T00:00:00Z', excluding: [], ...progress, done: true }),
+    );
+  };
 // The newest entry of the list is all that Garmin leaves
 const garminClosed = () => {
   runsAllowed();
@@ -377,6 +410,44 @@ const PAGES: Record<Route['name'], Record<string, Stop>> = {
     },
     [at('/settings/health?on')]: { seed: healthOn(ALL_PARTS), shows: 'Runs since' },
     [at('/settings/health?waiting')]: { seed: healthOn(ALL_PARTS, 1), shows: 'is waiting for' },
+    [at('/settings/health?past')]: { seed: healthOn(ALL_PARTS), shows: 'Add your past runs' },
+    [at('/settings/health?reading')]: { seed: healthPast(), shows: 'Adding your past runs' },
+    [at('/settings/health?recent')]: {
+      seed: healthPast({ read: 2, total: 2 }),
+      shows: 'Access past data',
+    },
+    [at('/settings/health?month')]: {
+      seed: () => {
+        healthPast({ read: 2, total: 2 })();
+        health.status = { ...health.status, offersHistory: false };
+      },
+      shows: 'on this phone only gives',
+    },
+    [at('/settings/health?done')]: {
+      seed: healthPast({ read: 0, total: 0 }, ['history']),
+      shows: 'No new past runs found',
+    },
+    [at('/settings/health?closed')]: {
+      seed: withHealthNotice('ask', 'ask'),
+      shows: 'Get a notification after a run',
+    },
+    [at('/settings/health?looks')]: {
+      seed: withHealthNotice('on', 'on'),
+      shows: 'also looks in Health Connect',
+    },
+    [at('/settings/health?opened')]: {
+      seed: withHealthNotice('on', 'ask'),
+      shows: 'Tap to let Plan Says Run also look',
+    },
+    [at('/settings/health?kept')]: {
+      seed: withHealthNotice('on', 'ask'),
+      press: [/^Only looks when you open it/],
+      shows: 'Access data in the background',
+    },
+    [at('/settings/health?never')]: {
+      seed: withHealthNotice('on', 'unavailable'),
+      shows: "doesn't let Plan Says Run look",
+    },
     [at('/settings/health?missing')]: { seed: healthOn(['speed']), shows: 'Not allowed: distance' },
   },
   settingsServer: {
@@ -488,6 +559,18 @@ const SHEETS: Record<string, Record<string, Stop>> = {
   },
   RunNoticeSheet: {
     [at('/today')]: { seed: withNotice('ask', false), shows: 'Know when your run is in' },
+    [at('/today?health')]: {
+      seed: withHealthNotice('ask', 'ask', false),
+      shows: 'Android asks two things next',
+    },
+    [at('/settings/health')]: {
+      seed: () => {
+        withHealthNotice('ask', 'ask')();
+        notice.status = { ...notice.status, phoneAsks: false };
+      },
+      press: [/^Get a notification/],
+      shows: 'Android asks next whether',
+    },
   },
   ConnectSheet: {
     [at('/settings/server')]: { press: [/^Connect a server/], shows: 'Server address' },

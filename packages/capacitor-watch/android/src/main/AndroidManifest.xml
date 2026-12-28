@@ -16,6 +16,10 @@
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_SPEED" />
     <uses-permission android:name="android.permission.health.READ_ELEVATION_GAINED" />
+    <!-- For the past runs older than 30 days, asked for only when the runner adds them -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+    <!-- For new runs while the app is closed, asked for only when the runner wants to be told of them -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
     <!-- To see which browser the runner uses and whether it has a sign-in tab; Health Connect, which is an
          app up to Android 13; and the names of the apps that use it, for where a run came from -->

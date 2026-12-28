@@ -4,13 +4,16 @@ import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +24,7 @@ class RunCheckStoreTest {
     private val preferences = app.getSharedPreferences("plansays.runChecks", Context.MODE_PRIVATE)
     private val note = File(app.filesDir, "plansays/plansays.intervals.runs.json")
     private val today = LocalDate.parse("2026-12-28")
+    private val span = Span(Instant.parse("2026-12-28T10:00:00Z"), Instant.parse("2026-12-28T11:00:00Z"))
 
     @Before
     @After
@@ -41,9 +45,10 @@ class RunCheckStoreTest {
                 today,
                 listOf(CheckDay(today, 5000.5, null), CheckDay(today, null, 1800.0), CheckDay(today, null, null)),
                 Words("Läufe", "Dein Lauf ist da", "Wie war's?"),
+                held = listOf(span),
             ),
-            used = Slot(today, 1),
-            notified = Notified(today, setOf("i1", "i2")),
+            used = mapOf(CheckSource.INTERVALS to Slot(today, 1), CheckSource.HEALTH to Slot(today, 4)),
+            notified = Notified(today, listOf(Told("i1", CheckSource.INTERVALS, span), Told("a", CheckSource.HEALTH, span))),
             pausedUntil = 1_798_455_600_000,
             hasEnded = true,
             isOffered = true,
@@ -54,6 +59,22 @@ class RunCheckStoreTest {
             RunCheckStore(app).change { state }
             assertEquals(state, RunCheckStore(app).read())
         }
+    }
+
+    @Test
+    fun readsAStateSavedWhenThereWasOnlyIntervals() {
+        val saved = """{"plan":{"since":"2026-12-28","days":[{"date":"2026-12-28"}],$words},
+            "used":{"date":"2026-12-28","index":1},"notified":{"date":"2026-12-28","ids":["i1"]},
+            "pausedUntil":0,"ended":false,"offered":true,"asked":true}"""
+        preferences.edit().putString("state", saved).commit()
+        val state = RunCheckStore(app).read()
+        assertEquals(CheckPlan(today, listOf(CheckDay(today, null, null)), Words("C", "T", "B")), state.plan)
+        assertEquals(mapOf(CheckSource.INTERVALS to Slot(today, 1)), state.used)
+        assertTrue(state.isRunWaiting(today, mapOf(CheckSource.INTERVALS to emptySet())))
+        assertFalse(state.isRunWaiting(today, mapOf(CheckSource.INTERVALS to setOf("i1"))))
+        // Also once it was saved again
+        RunCheckStore(app).change { it }
+        assertEquals(state, RunCheckStore(app).read())
     }
 
     @Test
@@ -75,6 +96,12 @@ class RunCheckStoreTest {
     }
 
     @Test
+    fun readsTheRunsOfTheAppAndDaysWithoutIntervals() {
+        val sent = """{"days":[],"held":[{"start":"2026-12-28T10:00:00.000Z","end":"2026-12-28T11:00:00Z"}],$words}"""
+        assertEquals(CheckPlan(null, emptyList(), Words("C", "T", "B"), listOf(span)), checkPlanOf(JSONObject(sent)))
+    }
+
+    @Test
     fun refusesDaysThatMakeNoSense() {
         for (sent in listOf(
             "{}",
@@ -88,6 +115,10 @@ class RunCheckStoreTest {
             """{"since":"2026-12-28","days":[{"date":"2026-12-28","distanceM":"5000"}],$words}""",
             """{"since":"2026-12-28","days":[{"date":"2026-12-28","movingS":-1}],$words}""",
             """{"since":"2026-12-28","days":[],"words":{"channel":"C","title":1,"body":"B"}}""",
+            """{"days":[],"held":{},$words}""",
+            """{"days":[],"held":[{"start":"2026-12-28T10:00:00Z"}],$words}""",
+            """{"days":[],"held":[{"start":"soon","end":"2026-12-28T10:00:00Z"}],$words}""",
+            """{"days":[],"held":[{"start":"2026-12-28T10:00:00Z","end":"+99999999-12-31T00:00:00Z"}],$words}""",
         )) assertThrows(sent, JSONException::class.java) { checkPlanOf(JSONObject(sent)) }
     }
 

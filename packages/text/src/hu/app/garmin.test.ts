@@ -73,30 +73,42 @@ it('says how adding the past runs goes', () => {
   ]);
 });
 
+it('explains before it looks for runs where it looks, how often and what is asked', () => {
+  const { explain } = garmin.runs.notice;
+  expect(explain.title).toBe('Tudd meg, ha megérkezett a futásod');
+  expect(explain.body({ intervals: true, health: false })).toBe(
+    'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti az intervals.icu oldalon, amikor az app be van zárva, naponta legfeljebb kétszer. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
+  );
+  expect(explain.body({ intervals: false, health: true })).toBe(
+    'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti a Health Connectben, amikor az app be van zárva, naponta néhányszor. Ez a telefonodon történik, és közben semmit sem küld sehová. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
+  );
+  expect(explain.body({ intervals: true, health: true })).toBe(
+    'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti, amikor az app be van zárva: az intervals.icu oldalon naponta legfeljebb kétszer, a Health Connectben naponta néhányszor. A keresés a Health Connectben a telefonodon történik, és közben semmit sem küld sehová. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
+  );
+  expect(explain.next({ notifications: true, background: false })).toBe(
+    'A telefonod ezután engedélyt kér tőled. Enélkül a Plan Says Run csak akkor keresi, amikor megnyitod.',
+  );
+  expect(explain.next({ notifications: false, background: true })).toBe(
+    'Az Android ezután megkérdezi, hogy a Plan Says Run olvashatja-e a Health Connectet a háttérben. Enélkül ott csak akkor keresi, amikor megnyitod. Ha később le szeretnéd állítani a keresést, kapcsold ki az értesítéseket az Android beállításaiban.',
+  );
+  expect(explain.next({ notifications: true, background: true })).toBe(
+    'Az Android ezután két dolgot kérdez: kérsz-e értesítéseket, és olvashatja-e a Plan Says Run a Health Connectet a háttérben. Értesítések nélkül a Plan Says Run csak akkor keresi, amikor megnyitod. A második nélkül a Health Connectben csak akkor keresi, amikor megnyitod.',
+  );
+  expect(explain.next({ notifications: false, background: false })).toBe(
+    'A keresés akkor indul, amikor a „Tovább” gombra koppintasz. Ha le szeretnéd állítani, kapcsold ki az értesítéseket az Android beállításaiban.',
+  );
+});
+
 it('says that it can tell when a run is in, and how that stands', () => {
-  expect(garmin.runs.notice).toEqual({
-    explain: {
-      title: 'Tudd meg, ha megérkezett a futásod',
-      body: 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti az intervals.icu oldalon, amikor az app be van zárva, naponta legfeljebb kétszer. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
-      phoneAsks:
-        'A telefonod ezután engedélyt kér tőled. Enélkül a Plan Says Run csak akkor keresi, amikor megnyitod.',
-      startsNow:
-        'A keresés akkor indul, amikor a „Tovább” gombra koppintasz. Ha le szeretnéd állítani, kapcsold ki az értesítéseket az Android beállításaiban.',
-    },
-    arrived: 'Megérkezett a futásod',
-    row: {
-      on: {
-        title: 'Értesítés futás után',
-        sub: 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresi, amikor be van zárva, naponta legfeljebb kétszer.',
-      },
-      ask: {
-        title: 'Értesítés kérése futás után',
-        sub: 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresi, amikor be van zárva, naponta legfeljebb kétszer.',
-      },
-      off: {
-        title: 'Az értesítések ki vannak kapcsolva',
-        sub: 'A Plan Says Run csak akkor keres új futásokat, amikor megnyitod. Koppints ide, és engedélyezd az értesítéseket az Android beállításaiban.',
-      },
-    },
+  const { notice } = garmin.runs;
+  expect(notice.arrived).toBe('Megérkezett a futásod');
+  expect(notice.on).toBe('Értesítés futás után');
+  expect(notice.ask).toBe('Értesítés kérése futás után');
+  expect(notice.looks).toBe(
+    'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresi az intervals.icu oldalon, amikor be van zárva, naponta legfeljebb kétszer.',
+  );
+  expect(notice.off).toEqual({
+    title: 'Az értesítések ki vannak kapcsolva',
+    sub: 'A Plan Says Run csak akkor keres új futásokat, amikor megnyitod. Koppints ide, és engedélyezd az értesítéseket az Android beállításaiban.',
   });
 });

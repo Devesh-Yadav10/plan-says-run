@@ -3,6 +3,8 @@ import type { RunImportPlugin } from '@plansays/capacitor-watch';
 import { localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { recordOf } from '@plansays/training';
+import { warnLeftOut } from './leftOut';
+import { dated } from './runImport';
 
 export const BACKFILL_KEY = 'plansays.backfill';
 export const BACKFILL_PAGE = 10;
@@ -56,23 +58,24 @@ export function saveBackfill(storage: Pick<PlanStorage, 'setItem'>, state: Backf
 
 // One page of past runs, newest first. Every run read counts and moves the cursor, also one
 // that is stored already or dropped, so paging cannot stall. Never notifies or acknowledges.
+// ids: every run read
 export async function backfillPage(
   plugin: Pick<RunImportPlugin, 'historyCount' | 'historyRuns'>,
   state: BackfillState | undefined,
   storedIds: ReadonlySet<string>,
-): Promise<{ records: RunRecord[]; state: BackfillState }> {
+): Promise<{ records: RunRecord[]; ids: string[]; state: BackfillState }> {
   let current = state;
   if (current === undefined) {
     const { total, before } = await plugin.historyCount();
     current = { before, excluding: [], total, read: 0, done: total === 0 };
-    if (current.done) return { records: [], state: current };
+    if (current.done) return { records: [], ids: [], state: current };
   }
   const { runs } = await plugin.historyRuns({
     before: current.before,
     excluding: [...current.excluding],
     limit: BACKFILL_PAGE,
   });
-  if (runs.length === 0) return { records: [], state: { ...current, done: true } };
+  if (runs.length === 0) return { records: [], ids: [], state: { ...current, done: true } };
 
   const records: RunRecord[] = [];
   // Excluded so a run without a date is not read again while the cursor stays put
@@ -81,13 +84,13 @@ export async function backfillPage(
   for (const run of runs) {
     const ms = Date.parse(run.end);
     if (Number.isNaN(ms)) {
-      console.warn(`Dropping the past run ${run.workoutId}: its end is not a date`);
+      console.warn('A past run was left out: its end is not a date');
       undated.push(run.workoutId);
       continue;
     }
     if (oldest === undefined || ms < oldest.ms) oldest = { end: run.end, ms };
     if (storedIds.has(run.workoutId)) continue;
-    const record = recordOf(run, localToday(new Date(ms)), console.warn);
+    const record = recordOf(run, dated(run, localToday(new Date(ms))).date, warnLeftOut);
     if (record !== undefined) records.push(record);
   }
 
@@ -103,6 +106,7 @@ export async function backfillPage(
       : current.at;
   return {
     records,
+    ids: runs.map((run) => run.workoutId),
     state: {
       before,
       excluding: [...(moved ? [] : current.excluding), ...atBefore, ...undated],

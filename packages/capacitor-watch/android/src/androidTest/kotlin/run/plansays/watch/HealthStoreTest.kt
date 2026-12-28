@@ -35,6 +35,7 @@ class HealthStoreTest {
             failed = mapOf("f" to noon),
             open = mapOf("o" to OpenSession(noon, 3)),
             mustRevoke = true,
+            past = true,
         )
         HealthStore(context).change { state }
         assertEquals(state, HealthStore(context).read())
@@ -61,5 +62,12 @@ class HealthStoreTest {
             preferences.edit().putString("state", text).commit()
             assertEquals(HealthState(), HealthStore(context).read())
         }
+    }
+
+    @Test
+    fun readsAStateSavedBeforePastRunsWereThere() {
+        val text = """{"since":"2026-12-28","held":{},"recent":{},"handled":["a"],"open":{},"mustRevoke":false}"""
+        preferences.edit().putString("state", text).commit()
+        assertEquals(HealthState(since = LocalDate.parse("2026-12-28"), handled = setOf("a")), HealthStore(context).read())
     }
 }

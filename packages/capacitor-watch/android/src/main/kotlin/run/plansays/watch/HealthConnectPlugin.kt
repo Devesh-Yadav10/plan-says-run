@@ -17,34 +17,52 @@ import com.getcapacitor.annotation.CapacitorPlugin
 // The connection with Health Connect. Open for the tests, which run it without an activity
 @CapacitorPlugin(name = "HealthConnect")
 open class HealthConnectPlugin : Plugin() {
-    private lateinit var question: ActivityResultLauncher<Set<String>>
+    // answer: what follows it, whatever the runner allowed
+    private class Question(val call: PluginCall, val answer: HealthImport.() -> HealthStatus)
+
+    private lateinit var launcher: ActivityResultLauncher<Set<String>>
 
     // The one that Android asks for now. Used only on the main thread
-    private var asking: PluginCall? = null
+    private var asking: Question? = null
 
     // While the activity is created
     override fun load() {
-        question = activity.registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
-            // Without a call when Android ended the app meanwhile
-            val call = asking
+        launcher = activity.registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
+            // Without a call when Android ended the app meanwhile. Connecting changes nothing then, if
+            // it was another question
+            val question = asking
             asking = null
-            finishConnect(call)
+            val answer = question?.answer ?: HealthImport::connect
+            HealthWork.start(context, question?.call) { answer().startingChecks().toJson() }
         }
     }
 
     @PluginMethod
     fun status(call: PluginCall) = HealthWork.start(context, call) { status().toJson() }
 
-    // Its 30 s begin again once the runner has answered
     @PluginMethod
-    fun connect(call: PluginCall) = HealthWork.start(context, call) {
-        val missing = missing()
-        if (missing.isEmpty()) return@start connect().toJson()
-        ask(call, missing.map { it.permission }.toSet())
-        null
-    }
+    fun connect(call: PluginCall) = askFor(Question(call, HealthImport::connect)) { missing() }
 
-    private fun ask(call: PluginCall, permissions: Set<String>) {
+    @PluginMethod
+    fun addPastRuns(call: PluginCall) = askFor(Question(call, HealthImport::status)) { wantPast() }
+
+    @PluginMethod
+    fun allowBackground(call: PluginCall) = askFor(Question(call, HealthImport::status)) { missingForBackground() }
+
+    // Its 30 s begin again once the runner has answered
+    private fun askFor(question: Question, missingNow: HealthImport.() -> Set<HealthGrant>) =
+        HealthWork.start(context, question.call) {
+            val missing = missingNow()
+            if (missing.isEmpty()) return@start (question.answer)().startingChecks().toJson()
+            ask(question, missing)
+            null
+        }
+
+    // What the runner allowed can be what the checks for new runs waited for
+    private fun HealthStatus.startingChecks() = also { scheduleMissingChecks(context) }
+
+    private fun ask(question: Question, missing: Set<HealthGrant>) {
+        val call = question.call
         val screen = bridge?.activity ?: return notAsked(call)
         screen.runOnUiThread {
             // Android asks nothing for an app the runner has left
@@ -52,8 +70,8 @@ open class HealthConnectPlugin : Plugin() {
             // The question before goes on
             if (asking != null) return@runOnUiThread call.reject("Android asks already", "failed")
             try {
-                question.launch(permissions)
-                asking = call
+                launcher.launch(missing.map { it.permission }.toSet())
+                asking = question
             } catch (_: ActivityNotFoundException) {
                 notAsked(call)
             }
@@ -68,10 +86,9 @@ open class HealthConnectPlugin : Plugin() {
         }
     }
 
-    private fun finishConnect(call: PluginCall?) = HealthWork.start(context, call) { connect().toJson() }
-
     @PluginMethod
     fun disconnect(call: PluginCall) {
+        stopRunCheck(context, CheckSource.HEALTH)
         HealthWork.stopAll()
         HealthWork.start(context, call) { disconnect().toJson() }
     }
@@ -119,3 +136,6 @@ private fun HealthStatus.toJson() = JSObject()
     .put("granted", JSArray(granted.map { it.word }))
     .put("since", since?.toString())
     .put("waiting", waiting)
+    .put("past", past)
+    .put("offersHistory", offersHistory)
+    .put("background", background.word)

@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import { localToday } from '../lib/dates';
+import { phone } from '../lib/phone';
 import { useText } from '../lib/text';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
@@ -11,12 +12,18 @@ export const HealthHistoryCard: FC<
   | { kind: 'noneFound' }
   | { kind: 'failed' }
 > = (props) => {
-  const words = useText().health.history;
+  const { health, healthConnect } = useText();
+  const words = health.history;
+  // What names the place the runs come from
+  const own =
+    phone().health === 'connect'
+      ? healthConnect.history
+      : { ...words, ask: words.ask.body, reading: words.reading.status };
   switch (props.kind) {
     case 'ask':
       return (
         <Panel title={words.ask.title} label={words.ask.title}>
-          <p className="activity-text">{words.ask.body}</p>
+          <p className="activity-text">{own.ask}</p>
           <Button onClick={props.onAsk}>{words.ask.action}</Button>
         </Panel>
       );
@@ -30,7 +37,7 @@ export const HealthHistoryCard: FC<
         <Panel label={words.reading.label}>
           <div className="reading-head">
             <span role="status" className="reading-title">
-              {words.reading.status}
+              {own.reading}
             </span>
             {read !== undefined && total !== undefined && (
               <span className="reading-count">{words.reading.count(read, total)}</span>
@@ -46,8 +53,8 @@ export const HealthHistoryCard: FC<
       );
     }
     case 'noneFound':
-      return <Notice role="status" text={words.noneFound} />;
+      return <Notice role="status" text={own.noneFound} />;
     case 'failed':
-      return <Notice role="status" text={words.failed} />;
+      return <Notice role="status" text={own.failed} />;
   }
 };

@@ -1,16 +1,19 @@
 import { useEffect } from 'react';
+import type { PhoneQuestions, RunCheckPlaces } from '@plansays/text';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { useText } from '../lib/text';
 
-// Before the checks start, and from Android 13 on before Android asks about notifications
+// Before the checks start, and before Android asks about notifications and Health Connect in the background
 export function RunNoticeSheet({
-  phoneAsks,
+  looksAt,
+  asks,
   onShown,
   onContinue,
   onNotNow,
 }: {
-  phoneAsks: boolean;
+  looksAt: RunCheckPlaces;
+  asks: PhoneQuestions;
   onShown: () => void;
   onContinue: () => void;
   onNotNow: () => void;
@@ -31,8 +34,8 @@ export function RunNoticeSheet({
         </>
       }
     >
-      <p className="body">{explain.body}</p>
-      <p className="body">{phoneAsks ? explain.phoneAsks : explain.startsNow}</p>
+      <p className="body">{explain.body(looksAt)}</p>
+      <p className="body">{explain.next(asks)}</p>
     </SheetForm>
   );
 }

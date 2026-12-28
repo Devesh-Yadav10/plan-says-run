@@ -78,7 +78,9 @@ export interface NativeActivity {
   ascentM?: number;
   source: NativeRunSource;
 }
-export type NativeHistoryRun = Omit<NativeFoundRun, 'planId' | 'steps'>;
+// steps: only on Android
+export type NativeHistoryRun = Omit<NativeFoundRun, 'planId' | 'steps'> &
+  Partial<Pick<NativeFoundRun, 'steps'>>;
 export interface RunImportStatus {
   available: boolean;
   asked: boolean;
@@ -113,7 +115,8 @@ export interface RunImportPlugin {
   // Workouts that are not runs, from the import window; acknowledged with markHandled
   foundActivities(): Promise<{ activities: NativeActivity[] }>;
   // Running workouts that ended before the import window; before is the window's start (ISO, whole
-  // seconds), and a run ending in its second counts
+  // seconds), and a run ending in its second counts. On Android without those already acknowledged,
+  // and rejects with code 'failed' when Health Connect isn't connected
   historyCount(): Promise<{ total: number; before: string }>;
   // Newest end first, ending before or in the second of `before`, leaving out the ids in
   // excluding; rejects with code 'locked' like foundRuns
@@ -157,6 +160,13 @@ export interface HealthConnectStatus {
   since?: string;
   // Runs held back for up to an hour, until their distance is there
   waiting: number;
+  // The runner asked for the runs from before that day
+  past: boolean;
+  // This Health Connect has a permission for the runs from more than 30 days before it
+  offersHistory: boolean;
+  // Whether new runs may be looked for while the app is closed; unavailable: this Health Connect has no
+  // permission for it
+  background: 'on' | 'ask' | 'unavailable';
 }
 // Android only; what it finds comes through RunImport. Each call but openStore and openSettings also
 // rejects with code 'failed' when Health Connect gives no answer
@@ -165,6 +175,13 @@ export interface HealthConnectPlugin {
   // Asks for what is missing of runs, distance, heart rate, speed and elevation. Rejects with
   // 'failed' when Android can't ask, or is still taking the permissions away after a disconnect
   connect(): Promise<HealthConnectStatus>;
+  // Turns on the runs from before the first day, which come through historyRuns and are acknowledged
+  // with markHandled. Asks for the history where Android has that permission; without it only the last
+  // 30 days come. Rejects with 'failed' when it isn't connected or Android can't ask
+  addPastRuns(): Promise<HealthConnectStatus>;
+  // Asks for reading while the app is closed, where Android has that permission. RunChecks then looks for
+  // new runs. Rejects with 'failed' when it isn't connected or Android can't ask
+  allowBackground(): Promise<HealthConnectStatus>;
   // Gives the permissions back, from Android 14 on once the runner leaves the app; granted has them
   // until then. It is off also when that fails and this rejects
   disconnect(): Promise<HealthConnectStatus>;
@@ -252,9 +269,9 @@ export interface RunCheckStatus {
   notifications: 'on' | 'ask' | 'off';
   // The app has explained it once
   offered: boolean;
-  // A notification told about a run today that the app hasn't handled yet
+  // A notification told about a run of intervals.icu today that the app hasn't handled yet
   found: boolean;
-  // Android itself asks next, from version 13 on
+  // Android itself asks next: from version 13 on, unless notifications are allowed already
   phoneAsks: boolean;
 }
 // Android only
@@ -263,10 +280,14 @@ export interface RunChecksPlugin {
   setOffered(): Promise<void>;
   requestNotifications(): Promise<RunCheckStatus>;
   openNotificationSettings(): Promise<void>;
-  // Takes the place of the days before. No days: no checks, and the notification goes too
+  // Takes the place of the days before. No days: no checks, and the notification goes too. since: the
+  // first day for intervals.icu, which isn't looked at without it; Health Connect is looked at when it is
+  // connected and may be read in the background. held: the runs of the last two days in the app (ISO
+  // instants), whose copies are not told about
   setDays(options: {
-    since: string;
+    since?: string;
     days: readonly { date: string; distanceM?: number; movingS?: number }[];
+    held: readonly { start: string; end: string }[];
     words: RunCheckWords;
   }): Promise<void>;
   // Epoch milliseconds; 0: no pause

@@ -31,6 +31,10 @@
 
             <TextView
                 style="@style/HealthPrivacy.Text"
+                android:text="@string/health_privacy_optional" />
+
+            <TextView
+                style="@style/HealthPrivacy.Text"
                 android:text="@string/health_privacy_not_read" />
 
             <TextView

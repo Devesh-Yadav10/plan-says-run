@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.getcapacitor.JSObject
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -33,11 +34,10 @@ class RunChecksPluginTest {
             taps += "$eventName $data $retainUntilConsumed"
         }
     }
-    private val phoneAsks = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     private val tomorrow = LocalDate.now().plusDays(1)
     private val words = """{"channel":"C","title":"T","body":"B"}"""
-    private val days = """{"since":"$tomorrow","days":[{"date":"$tomorrow","distanceM":5000}],"words":$words}"""
-    private val noDays = """{"since":"$tomorrow","days":[],"words":$words}"""
+    private val days = """{"since":"$tomorrow","days":[{"date":"$tomorrow","distanceM":5000}],"held":[],"words":$words}"""
+    private val noDays = """{"since":"$tomorrow","days":[],"held":[],"words":$words}"""
 
     private fun call(options: String = "{}", method: RunChecksPlugin.(TestCall) -> Unit) =
         TestCall(JSObject(options)).also { plugin.method(it) }
@@ -66,16 +66,40 @@ class RunChecksPluginTest {
     @Test
     fun saysWhetherItMayNotifyAndWhetherTheAppExplainedIt() {
         fun status() = call { status(it) }.answer.toString()
-        assertEquals("""{"notifications":"ask","offered":false,"found":false,"phoneAsks":$phoneAsks}""", status())
+        assertEquals("""{"notifications":"ask","offered":false,"found":false,"phoneAsks":false}""", status())
         assertEquals("resolved", call { setOffered(it) }.outcome())
         agree()
-        assertEquals("""{"notifications":"on","offered":true,"found":false,"phoneAsks":$phoneAsks}""", status())
+        assertEquals("""{"notifications":"on","offered":true,"found":false,"phoneAsks":false}""", status())
+    }
+
+    private fun told(id: String, source: CheckSource) = Told(id, source, Span(Instant.now(), Instant.now()))
+
+    @Test
+    fun aRunOfHealthConnectIsNoneToAskIntervalsFor() {
+        store.change { it.copy(notified = Notified(LocalDate.now(), listOf(told("a", CheckSource.HEALTH)))) }
+        assertEquals(false, call { status(it) }.answer?.getBoolean("found"))
+    }
+
+    @Test
+    fun withoutAFirstDayOnlyHealthConnectIsLookedAt() {
+        agree()
+        HealthStore(phone.app).change { it.copy(since = LocalDate.now()) }
+        call(days) { setDays(it) }
+        assertNotNull(phone.job)
+        assertNotNull(phone.job(CheckSource.HEALTH))
+        val held = """[{"start":"2026-12-28T10:00:00Z","end":"2026-12-28T11:00:00.500Z"}]"""
+        call("""{"days":[{"date":"$tomorrow"}],"held":$held,"words":$words}""") { setDays(it) }
+        assertNull(phone.job)
+        assertNotNull(phone.job(CheckSource.HEALTH))
+        assertEquals(1, store.read().plan?.held?.size)
+        assertEquals("resolved", call { reset(it) }.outcome())
+        assertNull(phone.job(CheckSource.HEALTH))
     }
 
     @Test
     fun saysWhetherARunItToldAboutTodayWaitsForTheApp() {
         fun isFound() = call { status(it) }.answer!!.getBoolean("found")
-        store.change { it.copy(notified = Notified(LocalDate.now(), setOf("i1"))) }
+        store.change { it.copy(notified = Notified(LocalDate.now(), listOf(told("i1", CheckSource.INTERVALS)))) }
         assertTrue(isFound())
         note.parentFile!!.mkdirs()
         note.writeText("""{"handled":["i1"]}""")
@@ -123,12 +147,12 @@ class RunChecksPluginTest {
     @Test
     fun withoutDaysTheJobAndTheNotificationGo() {
         call(days) { setDays(it) }
-        store.change { it.copy(used = Slot(tomorrow, 0)) }
+        store.change { it.copy(used = mapOf(CheckSource.INTERVALS to Slot(tomorrow, 0))) }
         showNotice()
         assertEquals("resolved", call(noDays) { setDays(it) }.outcome())
         assertNull(phone.job)
         waitUntilNoticeIsGone()
-        assertEquals(CheckState(used = Slot(tomorrow, 0)), store.read())
+        assertEquals(CheckState(used = mapOf(CheckSource.INTERVALS to Slot(tomorrow, 0))), store.read())
     }
 
     @Test
@@ -142,7 +166,7 @@ class RunChecksPluginTest {
     fun aResetForgetsEverything() {
         call(days) { setDays(it) }
         call { setOffered(it) }
-        store.change { it.copy(used = Slot(tomorrow, 0)) }
+        store.change { it.copy(used = mapOf(CheckSource.INTERVALS to Slot(tomorrow, 0))) }
         showNotice()
         assertEquals("resolved", call { reset(it) }.outcome())
         assertNull(phone.job)
@@ -174,7 +198,7 @@ class RunChecksPluginTest {
     fun plansAMissingCheckWhenTheAppComesToTheScreen() {
         agree()
         call(days) { setDays(it) }
-        scheduleRunCheck(phone.app, Outcome.None)
+        scheduleRunCheck(phone.app, CheckSource.INTERVALS, Outcome.None)
         assertNull(phone.job)
         plugin.start()
         assertNotNull(phone.job)

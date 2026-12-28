@@ -9,6 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Base64
 import kotlin.concurrent.thread
 import org.json.JSONArray
@@ -35,6 +36,8 @@ internal fun accessOf(kind: String?, value: String?): Access? =
 // The runner's activities at intervals.icu, for one request
 internal class IntervalsList(
     private val access: Access,
+    override val since: LocalDate,
+    private val zone: ZoneId,
     private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
     private val read: (String) -> List<ListedActivity> = ::readActivities,
     private val now: () -> Instant = Instant::now,
@@ -42,7 +45,7 @@ internal class IntervalsList(
     private var isStopped = false
     private var connection: HttpURLConnection? = null
 
-    override fun ask(oldest: LocalDate, newest: LocalDate): Answer {
+    override fun ask(oldest: LocalDate, newest: LocalDate, newOnes: (List<TimedRun>) -> Set<String>): Answer {
         val request = synchronized(this) {
             if (isStopped) return Answer.Failed
             open(URL("$ACTIVITIES?oldest=$oldest&newest=$newest&fields=$FIELDS")).also { connection = it }
@@ -73,7 +76,7 @@ internal class IntervalsList(
     }
 
     private fun answerOf(request: HttpURLConnection): Answer = when (request.responseCode) {
-        200 -> Answer.Runs(read(request.inputStream.use(::textOf)))
+        200 -> Answer.Runs(read(request.inputStream.use(::textOf)).mapNotNull { finishedRun(it, zone) })
         401, 403 -> Answer.Refused
         429 -> Answer.Busy(retryAt(request.getHeaderField("Retry-After"), now()))
         else -> Answer.Failed

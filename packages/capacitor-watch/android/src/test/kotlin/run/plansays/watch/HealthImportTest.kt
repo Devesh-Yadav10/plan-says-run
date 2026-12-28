@@ -34,7 +34,7 @@ private class FakeStates : HealthStates {
     }
 }
 
-private class FakeSource : HealthSource {
+internal class FakeSource : HealthSource {
     override var phone = PhoneHealth.READY
     var allowed = NEEDED
     val saved = mutableListOf<HealthSession>()
@@ -45,9 +45,12 @@ private class FakeSource : HealthSource {
     val read = mutableListOf<String>()
     var pages = mutableMapOf<String, DeletionPage>()
     var tokens = 0
+    var lists = 0
     var failure: Exception? = null
     var isRevoked = false
     override var revokesAtOnce = true
+    override var offersHistory = true
+    override var offersBackground = true
 
     private fun answer() = failure?.let { throw it } ?: Unit
 
@@ -58,6 +61,7 @@ private class FakeSource : HealthSource {
 
     override fun sessions(from: Instant): List<HealthSession> {
         answer()
+        lists++
         return saved.filter { it.span.start >= from }
     }
 
@@ -136,14 +140,14 @@ class HealthImportTest {
         connect()
         assertEquals(TODAY, states.state.since)
         assertEquals("new1", states.state.token)
-        assertEquals(HealthStatus(PhoneHealth.READY, NEEDED, TODAY, 0), import.status())
+        assertEquals(HealthStatus(PhoneHealth.READY, NEEDED, TODAY, 0, offersHistory = true, background = BackgroundReading.ASK), import.status())
     }
 
     @Test
     fun `without the runs it is not connected`() {
         source.allowed = NEEDED - HealthGrant.RUNS
         connect()
-        assertEquals(HealthStatus(PhoneHealth.READY, NEEDED - HealthGrant.RUNS), import.status())
+        assertEquals(HealthStatus(PhoneHealth.READY, NEEDED - HealthGrant.RUNS, offersHistory = true, background = BackgroundReading.ASK), import.status())
         assertNull(states.state.since)
     }
 
@@ -948,5 +952,291 @@ class HealthImportTest {
         import.disconnect()
         assertThrows(UnknownAnchor::class.java) { import.confirmDeleted("p2") }
         assertNull(states.state.token)
+    }
+
+    // Past runs
+
+    private val midnight = TODAY.atStartOfDay(BERLIN).toInstant()
+
+    private fun page(before: Instant, excluding: Set<String> = emptySet(), limit: Int = 10) =
+        import.pastRuns(before, excluding, limit).map { it.session.id }
+
+    // As the app: every page acknowledged before the next
+    private fun takeInPast(): List<String> {
+        var before = import.pastCount().before
+        val taken = mutableListOf<String>()
+        while (true) {
+            val runs = import.pastRuns(before, emptySet(), 2)
+            if (runs.isEmpty()) return taken
+            before = runs.last().session.span.end
+            taken += runs.map { it.session.id }
+            import.markHandled(runs.map { it.session.id })
+        }
+    }
+
+    @Test
+    fun `asks for the history once, and notes the wish whatever the answer`() {
+        connect()
+        assertFalse(import.status().past)
+        assertEquals(setOf(HealthGrant.HISTORY), import.wantPast())
+        assertTrue(import.status().past)
+        source.allowed = NEEDED + HealthGrant.HISTORY
+        assertEquals(emptySet<HealthGrant>(), import.wantPast())
+    }
+
+    @Test
+    fun `says whether Health Connect has the permission for the history, once it is there`() {
+        assertTrue(import.status().offersHistory)
+        connect()
+        assertTrue(import.status().offersHistory)
+        source.offersHistory = false
+        assertFalse(import.status().offersHistory)
+        source.offersHistory = true
+        source.phone = PhoneHealth.UPDATE
+        assertFalse(import.status().offersHistory)
+    }
+
+    @Test
+    fun `asks nothing where Android has no such permission`() {
+        connect()
+        source.offersHistory = false
+        assertEquals(emptySet<HealthGrant>(), import.wantPast())
+        assertTrue(import.status().past)
+    }
+
+    @Test
+    fun `past runs need a connection, and a new one starts without the wish`() {
+        assertThrows(NotConnected::class.java) { import.wantPast() }
+        assertThrows(NotConnected::class.java) { import.pastCount() }
+        assertThrows(NotConnected::class.java) { import.pastRuns(NOON, emptySet(), 10) }
+        connect()
+        import.wantPast()
+        import.disconnect()
+        assertFalse(import.status().past)
+        connect()
+        assertFalse(import.status().past)
+    }
+
+    @Test
+    fun `a run is a new or a past one by whether it ended before the first day`() {
+        source.allowed = NEEDED + HealthGrant.HISTORY
+        connect()
+        save(session("over midnight", end = midnight + Duration.ofMinutes(1)))
+        save(session("at midnight", end = midnight))
+        save(session("just before", end = midnight - Duration.ofMillis(1)))
+        save(session("day before", end = midnight - HOUR))
+        assertEquals(PastCount(2, midnight - Duration.ofSeconds(1)), import.pastCount())
+        assertEquals(listOf("just before", "day before"), takeInPast())
+        assertEquals(listOf("at midnight", "over midnight"), takeIn())
+        assertEquals(0, import.pastCount().total)
+        assertEquals(emptyList<String>(), found())
+    }
+
+    @Test
+    fun `without the history only the last 30 days come, with it all of them`() {
+        connect()
+        save(session("30 days", end = midnight - Duration.ofDays(30)))
+        save(session("31 days", end = midnight - Duration.ofDays(31)))
+        save(session("10 years", end = midnight - Duration.ofDays(3650)))
+        assertEquals(1, import.pastCount().total)
+        assertEquals(listOf("30 days"), takeInPast())
+        source.allowed = NEEDED + HealthGrant.HISTORY
+        assertEquals(listOf("31 days", "10 years"), takeInPast())
+    }
+
+    @Test
+    fun `only running counts as a past run, and only a session that makes sense`() {
+        connect()
+        val end = midnight - HOUR
+        save(session("ride", end = end, type = ExerciseSessionRecord.EXERCISE_TYPE_BIKING))
+        save(session("no time", end = end, length = Duration.ZERO))
+        save(session("8 days", end = end, length = Duration.ofDays(8)))
+        assertEquals(0, import.pastCount().total)
+        assertEquals(emptyList<String>(), page(end))
+    }
+
+    @Test
+    fun `a page has the newest first, from the second of the last one on, without the excluded`() {
+        connect()
+        val end = midnight - HOUR
+        for (i in 0L..4L) save(session("$i", end = end - Duration.ofMinutes(40 * i)))
+        save(session("same second", end = end + Duration.ofMillis(300)))
+        assertEquals(listOf("same second", "0", "1"), page(end, limit = 3))
+        assertEquals(listOf("2", "3", "4"), page(end - Duration.ofMinutes(40), setOf("1"), limit = 3))
+    }
+
+    @Test
+    fun `the pages read the list once, and a new count reads it again`() {
+        connect()
+        for (i in 1L..5L) save(session("$i", end = midnight - Duration.ofHours(i)))
+        source.lists = 0
+        assertEquals(listOf("1", "2", "3", "4", "5"), takeInPast())
+        assertEquals(1, source.lists)
+        save(session("late", end = midnight - Duration.ofHours(9)))
+        assertEquals(1, import.pastCount().total)
+        assertEquals(2, source.lists)
+    }
+
+    @Test
+    fun `goes on from the middle after the app was ended`() {
+        connect()
+        for (i in 1L..3L) save(session("$i", end = midnight - Duration.ofHours(i)))
+        val before = import.pastCount().before
+        assertEquals(listOf("1"), page(before, limit = 1))
+        import.markHandled(listOf("1"))
+        val restarted = HealthImport(source, states, HealthPass(), now, BERLIN)
+        val rest = restarted.pastRuns(midnight - HOUR, setOf("1"), 10)
+        assertEquals(listOf("2", "3"), rest.map { it.session.id })
+    }
+
+    @Test
+    fun `an acknowledged past run never comes back, also after connecting again`() {
+        connect()
+        save(session("a", end = midnight - HOUR))
+        assertEquals(listOf("a"), takeInPast())
+        assertEquals(0, import.pastCount().total)
+        import.disconnect()
+        now += DAY
+        connect()
+        assertEquals(0, import.pastCount().total)
+    }
+
+    @Test
+    fun `a past run saved while the runner disconnects is acknowledged all the same, but not after a reset`() {
+        connect()
+        save(session("a", end = midnight - HOUR))
+        page(midnight)
+        import.disconnect()
+        import.markHandled(listOf("a"))
+        assertEquals(setOf("a"), states.state.handled)
+        connect()
+        save(session("b", end = midnight - HOUR))
+        page(midnight)
+        import.reset()
+        import.markHandled(listOf("b"))
+        assertEquals(emptySet<String>(), states.state.handled)
+    }
+
+    @Test
+    fun `acknowledging past runs moves nothing of the pass for new runs`() {
+        connect()
+        save(session("past", end = midnight - HOUR))
+        for (i in 0L..50L) save(session("new$i", end = NOON - Duration.ofMinutes(i)))
+        import.foundRuns()
+        import.foundActivities()
+        page(midnight)
+        assertFalse(import.markHandled(listOf("past")))
+        assertNull(states.state.lastPass)
+        assertEquals(emptyMap<String, OpenSession>(), states.state.open)
+        assertEquals(emptyMap<String, GivenRun>(), states.state.recent)
+    }
+
+    @Test
+    fun `a past run without its data comes without, but an error about all ends the page`() {
+        connect()
+        save(session("no distance", end = midnight - HOUR), metres = null)
+        save(session("broken", end = midnight - HOUR - HOUR))
+        source.broken["broken"] = IOException("no")
+        assertEquals(listOf(0.0, 0.0), import.pastRuns(midnight, emptySet(), 10).map { it.distanceM })
+        source.broken["broken"] = SecurityException()
+        assertThrows(SecurityException::class.java) { page(midnight) }
+    }
+
+    @Test
+    fun `without time left a page is shorter, but never empty while runs remain`() {
+        connect()
+        for (i in 1L..3L) save(session("$i", end = midnight - Duration.ofHours(i)))
+        hasTime = false
+        assertEquals(listOf("1"), page(midnight))
+    }
+
+    @Test
+    fun `a page of very long past runs has fewer`() {
+        connect()
+        // Of 18,000 points each
+        for (i in 1..8) {
+            val type = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL
+            save(session("$i", midnight - Duration.ofDays(2L * i), Duration.ofHours(25), type))
+            source.beats["$i"] = 130
+        }
+        val taken = mutableListOf<String>()
+        while (true) {
+            val runs = import.pastRuns(midnight, taken.toSet(), 10).ifEmpty { break }
+            assertTrue(runs.sumOf { it.track.size } <= 100_000)
+            taken += runs.map { it.session.id }
+        }
+        assertEquals((1..8).map { "$it" }, taken)
+    }
+
+    @Test
+    fun `when Android gives no more, the page ends before that past run, which comes without data a day later`() {
+        connect()
+        save(session("a", end = midnight - HOUR))
+        save(session("b", end = midnight - HOUR - HOUR))
+        save(session("c", end = midnight - DAY))
+        for (error in ranOut) {
+            source.broken["b"] = error
+            assertEquals(listOf("a"), import.pastRuns(midnight, emptySet(), 10).map { it.session.id })
+            fun rest() = import.pastRuns(midnight, setOf("a"), 10)
+            assertEquals(error, assertThrows(Exception::class.java) { rest() })
+            now += DAY.minusSeconds(1)
+            assertThrows(Exception::class.java) { rest() }
+            now += Duration.ofSeconds(1)
+            assertEquals(listOf("b", "c"), rest().map { it.session.id })
+            import.markHandled(listOf("b"))
+            assertEquals(emptyMap<String, Instant>(), states.state.failed)
+            import.forget(listOf("b"))
+        }
+    }
+
+    @Test
+    fun `a past run deleted between the pages doesn't come in`() {
+        connect()
+        save(session("a", end = midnight - HOUR))
+        import.pastCount()
+        source.pages["new1"] = DeletionPage(listOf("a"), "next", false)
+        import.deletedRuns()
+        assertEquals(emptyList<String>(), page(midnight))
+    }
+
+    // The answer of Android may never come, when it ended the screen meanwhile
+    @Test
+    fun `disconnecting and a reset end the question, so that the permissions are given back`() {
+        source.revokesAtOnce = false
+        for (end in listOf<HealthImport.() -> Unit>({ disconnect() }, { reset() })) {
+            source.isRevoked = false
+            pass.isRevoking = false
+            connect()
+            import.missing()
+            import.end()
+            import.leave()
+            assertTrue(source.isRevoked)
+        }
+    }
+
+    // Reading while the app is closed
+
+    @Test
+    fun `asks for the background only when connected and where Android has it`() {
+        assertThrows(NotConnected::class.java) { import.missingForBackground() }
+        connect()
+        assertEquals(setOf(HealthGrant.BACKGROUND), import.missingForBackground())
+        source.allowed = NEEDED + HealthGrant.BACKGROUND
+        assertEquals(emptySet<HealthGrant>(), import.missingForBackground())
+        source.allowed = NEEDED
+        source.offersBackground = false
+        assertEquals(emptySet<HealthGrant>(), import.missingForBackground())
+    }
+
+    @Test
+    fun `says whether it may read while the app is closed`() {
+        assertEquals(BackgroundReading.ASK, import.status().background)
+        connect()
+        source.allowed = NEEDED + HealthGrant.BACKGROUND
+        assertEquals(BackgroundReading.ON, import.status().background)
+        source.offersBackground = false
+        assertEquals(BackgroundReading.UNAVAILABLE, import.status().background)
+        source.phone = PhoneHealth.INSTALL
+        assertEquals(BackgroundReading.UNAVAILABLE, import.status().background)
     }
 }

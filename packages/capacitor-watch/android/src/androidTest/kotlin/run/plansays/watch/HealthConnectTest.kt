@@ -19,6 +19,7 @@ import com.getcapacitor.JSObject
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import org.json.JSONArray
 import org.json.JSONObject
@@ -77,11 +78,12 @@ class HealthConnectTest {
 
     private fun writeSession(
         type: Int = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+        daysAgo: Long = 0,
         laps: List<ExerciseLap> = emptyList(),
         pauses: List<ExerciseSegment> = emptyList(),
     ): String = write(
         ExerciseSessionRecord(
-            at(0), UTC, at(600), UTC, Metadata.manualEntry(), type,
+            at(-daysAgo * 86_400), UTC, at(600 - daysAgo * 86_400), UTC, Metadata.manualEntry(), type,
             title = null, notes = null, segments = pauses, laps = laps,
         ),
     ).single()
@@ -109,13 +111,16 @@ class HealthConnectTest {
         for (kind in kinds) for (way in listOf("READ", "WRITE")) {
             instrumentation.uiAutomation.grantRuntimePermission(app.packageName, "$HEALTH${way}_$kind")
         }
+        // Without it Android would have to ask, which it can't without a screen
+        instrumentation.uiAutomation.grantRuntimePermission(app.packageName, "${HEALTH}READ_HEALTH_DATA_HISTORY")
+        instrumentation.uiAutomation.grantRuntimePermission(app.packageName, "${HEALTH}READ_HEALTH_DATA_IN_BACKGROUND")
     }
 
     @After
     fun empty() {
         app.getSharedPreferences("plansays.health", Context.MODE_PRIVATE).edit().clear().commit()
         if (!hasHealthConnect) return
-        val times = TimeRangeFilter.after(start.minusSeconds(86_400))
+        val times = TimeRangeFilter.after(start.minusSeconds(500 * 86_400L))
         ask {
             deleteRecords(ExerciseSessionRecord::class, times)
             deleteRecords(DistanceRecord::class, times)
@@ -134,7 +139,7 @@ class HealthConnectTest {
     fun asksToInstallHealthConnectOnAnOlderPhoneWithoutIt() {
         assumeTrue(!hasHealthConnect)
         val status = health { status(it) }.json()
-        assertEquals("""{"phone":"install","connected":false,"granted":[],"waiting":0}""", status.toString())
+        assertEquals("""{"phone":"install","connected":false,"granted":[],"waiting":0,"past":false,"offersHistory":false,"background":"unavailable"}""", status.toString())
         assertEquals(status.toString(), health { connect(it) }.json().toString())
         assertEquals(
             """{"available":false,"asked":false,"historyAsked":false}""",
@@ -150,8 +155,8 @@ class HealthConnectTest {
         assumeTrue(hasHealthConnect)
         val status = health { connect(it) }.json()
         assertEquals(
-            """{"phone":"ready","connected":true,"granted":["runs","distance","heartRate","speed","elevation"],""" +
-                """"since":"${LocalDate.now()}","waiting":0}""",
+            """{"phone":"ready","connected":true,"granted":["runs","distance","heartRate","speed","elevation","background","history"],""" +
+                """"since":"${LocalDate.now()}","waiting":0,"past":false,"offersHistory":true,"background":"on"}""",
             status.toString(),
         )
         assertEquals(
@@ -274,6 +279,73 @@ class HealthConnectTest {
     }
 
     @Test
+    fun givesPastRunsPageByPageUntilTheyAreAcknowledged() {
+        assumeTrue(hasHealthConnect)
+        val ids = listOf(400L, 40L, 3L).map { writeSession(daysAgo = it) }.reversed()
+        for (day in listOf(100L, 20L)) EmptyRecords.session(app, at(-day * 86_400))
+        assertEquals("failed", run { historyCount(it) }.outcome())
+        connectForRun()
+        assertTrue(health { addPastRuns(it) }.json().getBoolean("past"))
+        val count = run { historyCount(it) }.json()
+        assertEquals(3, count.getInt("total"))
+        fun page(before: String, limit: Int, excluding: String = "[]") =
+            run("""{"before":"$before","excluding":$excluding,"limit":$limit}""") { historyRuns(it) }.json().runs()
+        val first = page(count.getString("before")!!, 2)
+        assertEquals(ids.take(2), first.map { it.getString("workoutId") })
+        assertEquals(600.0, first[0].getDouble("movingS"), 0.0)
+        run(JSONObject().put("workoutIds", JSONArray(ids.take(2))).toString()) { markHandled(it) }.json()
+        assertEquals(1, run { historyCount(it) }.json().getInt("total"))
+        val end = first[1].getString("end")
+        assertEquals(ids.drop(2), page(end, 10).map { it.getString("workoutId") })
+        assertEquals(0, page(end, 10, """["${ids[2]}"]""").size)
+        assertEquals(0, run { foundRuns(it) }.json().runs().size)
+    }
+
+    @Test
+    fun allowsTheBackgroundOnlyWithAConnection() {
+        assertEquals("failed", health { allowBackground(it) }.outcome())
+        assumeTrue(hasHealthConnect)
+        connectForRun()
+        assertEquals("on", health { allowBackground(it) }.json().getString("background"))
+    }
+
+    @Test
+    fun findsNewRunsForTheBackgroundCheck() {
+        assumeTrue(hasHealthConnect)
+        connectForRun()
+        val id = writeSession()
+        EmptyRecords.session(app, at(300))
+        val now = ZonedDateTime.now()
+        val before = HealthStore(app).read()
+        fun ask() = healthRunList(HealthReader(app, Turn()), before, Turn(), now)!!
+            .ask(now.toLocalDate().minusDays(1), now.toLocalDate()) { runs -> runs.map { it.id }.toSet() }
+        // It waits for its distance
+        assertEquals(Answer.Runs(emptyList()), ask())
+        writeData()
+        val run = (ask() as Answer.Runs).runs.single()
+        assertEquals(id, run.id)
+        assertEquals(Span(at(0), at(600)), run.span)
+        assertEquals(2000.0, run.distanceM, 0.0)
+        assertEquals(before, HealthStore(app).read())
+    }
+
+    @Test
+    fun addsNoPastRunsWithoutAConnection() {
+        assertEquals("failed", health { addPastRuns(it) }.outcome())
+        assertFalse(health { status(it) }.json().getBoolean("past"))
+    }
+
+    @Test
+    fun refusesAPageThatMakesNoSense() {
+        for (options in listOf(
+            "{}",
+            """{"before":"never","excluding":[],"limit":10}""",
+            """{"before":"2026-12-28T00:00:00Z","excluding":[],"limit":0}""",
+            """{"before":"2026-12-28T00:00:00Z","excluding":[1],"limit":10}""",
+        )) assertEquals("failed", run(options) { historyRuns(it) }.outcome())
+    }
+
+    @Test
     fun disconnectingAndAResetEndIt() {
         assumeTrue(hasHealthConnect)
         connectForRun()
@@ -289,8 +361,6 @@ class HealthConnectTest {
     fun answersWhatOnlyAnIPhoneHas() {
         assertEquals("""{"efforts":[]}""", run("""{"workoutIds":["a"]}""") { efforts(it) }.json().toString())
         assertEquals("{}", run { birthDate(it) }.json().toString())
-        assertEquals("""{"runs":[]}""", run { historyRuns(it) }.json().toString())
-        assertEquals(0, run { historyCount(it) }.json().getInt("total"))
         for (method in listOf(RunImportPlugin::setEnabled, RunImportPlugin::notify, RunImportPlugin::finished)) {
             assertEquals("resolved", run { method(this, it) }.outcome())
         }

@@ -11,8 +11,14 @@ export type HealthConnectSync = {
   // refused: the runner didn't allow runs. failed: the last call got no answer
   problem?: 'refused' | 'failed';
   busy: boolean; // connects or disconnects
+  // Not allowed while the app is closed, after Android was asked: it may ask no more
+  backgroundRefused: boolean;
   connect(): Promise<void>;
   disconnect(): Promise<void>;
+  // Asks for the runs from before the first day; resolves with whether they can come in now
+  addPastRuns(): Promise<boolean>;
+  // Asks to look for new runs while the app is closed
+  allowBackground(): Promise<void>;
   openStore(): void;
   openSettings(): void;
 };
@@ -26,6 +32,7 @@ export function useHealthConnect(): HealthConnectSync {
   const [status, setStatus] = useState<HealthConnectStatus>();
   const [problem, setProblem] = useState<HealthConnectSync['problem']>();
   const [busy, setBusy] = useState(false);
+  const [backgroundRefused, setBackgroundRefused] = useState(false);
   const isBusy = useRef(false);
   // The newest read counts, and none that began before a connect or disconnect
   const reads = useRef(0);
@@ -74,23 +81,39 @@ export function useHealthConnect(): HealthConnectSync {
     }
   };
 
+  const ask = (
+    what: string,
+    question: () => Promise<HealthConnectStatus>,
+    onAnswer?: (next: HealthConnectStatus) => void,
+  ) =>
+    change(async () => {
+      try {
+        const next = await question();
+        setStatus(next);
+        setProblem(undefined);
+        onAnswer?.(next);
+      } catch (e) {
+        logFailure(what, e);
+        setProblem('failed');
+      }
+    });
+
   return {
     status,
     ...(problem !== undefined && { problem }),
     busy,
+    backgroundRefused,
     connect: () =>
-      change(async () => {
-        try {
-          const next = await HealthConnect.connect();
-          setStatus(next);
-          setProblem(!next.connected && next.phone === 'ready' ? 'refused' : undefined);
-        } catch (e) {
-          logFailure('connect Health Connect', e);
-          setProblem('failed');
-        }
-      }),
+      ask(
+        'connect Health Connect',
+        () => HealthConnect.connect(),
+        (next) => {
+          if (!next.connected && next.phone === 'ready') setProblem('refused');
+        },
+      ),
     disconnect: () =>
       change(async () => {
+        setBackgroundRefused(false);
         try {
           setStatus(await HealthConnect.disconnect());
           setProblem(undefined);
@@ -100,11 +123,29 @@ export function useHealthConnect(): HealthConnectSync {
           // It is off all the same
           setStatus((prev) => {
             if (prev === undefined) return prev;
-            const { phone, granted } = prev;
-            return { phone, granted, connected: false, waiting: 0 };
+            const { phone, granted, offersHistory, background } = prev;
+            const off = { connected: false, waiting: 0, past: false };
+            return { phone, granted, offersHistory, background, ...off };
           });
         }
       }),
+    async addPastRuns() {
+      let isAsked = false;
+      await ask(
+        'ask Health Connect for past runs',
+        () => HealthConnect.addPastRuns(),
+        (next) => {
+          isAsked = next.past;
+        },
+      );
+      return isAsked;
+    },
+    allowBackground: () =>
+      ask(
+        'ask Health Connect to look while the app is closed',
+        () => HealthConnect.allowBackground(),
+        (next) => setBackgroundRefused(next.background === 'ask'),
+      ),
     openStore() {
       if (!available) return;
       HealthConnect.openStore().catch((e: unknown) => logFailure('open the store', e));

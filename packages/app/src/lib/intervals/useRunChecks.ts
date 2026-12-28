@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RunChecks } from '@plansays/capacitor-watch';
 import type { RunCheckStatus } from '@plansays/capacitor-watch';
-import { checkDays } from '@plansays/training';
+import type { RunSummary } from '@plansays/engine';
+import type { PhoneQuestions, RunCheckPlaces } from '@plansays/text';
+import { checkDays, heldRuns } from '@plansays/training';
 import type { ChainState } from '@plansays/training';
 import { isValidIsoDate } from '../dates';
+import type { HealthConnectSync } from '../health/useHealthConnect';
 import { goToHash } from '../navigation';
 import { phone } from '../phone';
 import { toHash } from '../route';
@@ -16,16 +19,17 @@ import type { Connection } from './sync';
 import type { RunsState, RunsSync } from './useIntervalsRuns';
 
 export type RunChecksState = {
-  // undefined: not on this device, not known yet, or no runs come through the connection (any more)
+  // undefined: not on this device, not known yet, or there is nowhere to look (any more)
   notifications: RunCheckStatus['notifications'] | undefined;
+  looksAt: RunCheckPlaces; // while the app is closed, once the runner allows it
   asking: boolean; // the sheet that explains it is wanted
-  phoneAsks: boolean; // the phone itself asks after the sheet
+  asks: PhoneQuestions; // what the phone itself asks after the sheet
   shown(): void; // the sheet is on screen
   explain(): void;
   allow(): Promise<void>;
   notNow(): void;
   openSettings(): void;
-  // At once, before the app renders without the connection
+  // No more looks at intervals.icu, at once: before the app renders without the connection
   stop(): void;
 };
 
@@ -36,6 +40,8 @@ type Options = {
   enabled: boolean; // not during the welcome
   unread: boolean; // part of the training can't be read
   runs: RunsState;
+  health: Pick<HealthConnectSync, 'status' | 'problem' | 'allowBackground'>;
+  stored: readonly RunSummary[]; // every run in the app
 } & Pick<RunsSync, 'isChecking' | 'check'>;
 
 const failed = (what: string) => (e: unknown) => console.warn(`Could not ${what}: ${errorName(e)}`);
@@ -64,8 +70,9 @@ function overOf(runs: RunsState, before: boolean | undefined): boolean | undefin
   }
 }
 
-// Tells Android on which days to look for a finished run at intervals.icu while the app is closed,
-// asks for the notification it then posts, and fetches the run when the runner opens the app after it
+// Tells Android on which days to look for a finished run while the app is closed, at intervals.icu and in
+// Health Connect, and asks for the notification it then posts. When the runner opens the app after one,
+// it fetches the run from intervals.icu; the import brings those of Health Connect
 export function useRunChecks({
   connection,
   chain,
@@ -73,6 +80,8 @@ export function useRunChecks({
   enabled,
   unread,
   runs,
+  health,
+  stored,
   isChecking,
   check,
 }: Options): RunChecksState {
@@ -84,9 +93,18 @@ export function useRunChecks({
   const before = found?.of === connection ? found?.isOver : undefined;
   const isOver = since === undefined || overOf(runs, before);
   if (isOver !== undefined && isOver !== before) setFound({ of: connection, isOver });
-  const isWanted = available && enabled && !unread && isOver === false;
+  const { status: healthNow } = health;
+  const isAtIntervals = isOver === false;
+  const isAtHealth = healthNow?.connected === true && healthNow.background !== 'unavailable';
+  const isSomewhere = isAtIntervals || isAtHealth;
+  // Android looks there only when it is connected, so without an answer it can have the days
+  const mayBeAtHealth = isAtHealth || healthNow === undefined;
+  // One that fails must not keep the looks at intervals.icu going
+  const isHealthKnown = healthNow !== undefined || health.problem === 'failed';
   // Until then Android keeps the days it has
-  const isDecided = !enabled || unread || isOver !== undefined;
+  const isKnown = isOver !== undefined && (isAtIntervals || isHealthKnown);
+  const isDecided = !enabled || unread || isKnown;
+  const isWanted = available && enabled && !unread && isKnown && (isAtIntervals || mayBeAtHealth);
   const days = useMemo(
     () =>
       isWanted && chain !== undefined
@@ -94,16 +112,29 @@ export function useRunChecks({
         : [],
     [isWanted, chain, today, waiting],
   );
+  const held = useMemo(() => (isWanted ? heldRuns(stored, today) : []), [isWanted, stored, today]);
+  const asksBackground = isAtHealth && healthNow.background === 'ask';
   const handover = {
-    since: since ?? today,
+    // Without it Android doesn't look at intervals.icu
+    ...(isAtIntervals && since !== undefined && { since }),
     days,
+    held,
     words: {
       channel: garmin.runs.label,
       title: garmin.runs.notice.arrived,
       body: plan.session.howDidItFeel,
     },
   };
-  const newest = { handover, isDecided, isFine: isOver === false, isChecking, check };
+  const newest = {
+    handover,
+    isDecided,
+    isAtIntervals,
+    mayBeAtHealth,
+    asksBackground,
+    allowBackground: health.allowBackground,
+    isChecking,
+    check,
+  };
   const latest = useRef(newest);
   latest.current = newest;
 
@@ -132,9 +163,9 @@ export function useRunChecks({
       .then((read) => {
         if (mine !== reads.current) return;
         setStatus(read);
-        const { isFine, isChecking, check } = latest.current;
+        const { isAtIntervals, isChecking, check } = latest.current;
         // The last check can be too new for another one to be due
-        if (read.found && isFine && !wasChecking && !isChecking()) check();
+        if (read.found && isAtIntervals && !wasChecking && !isChecking()) check();
       })
       .catch(failed('read whether notifications are allowed'));
   }, [available]);
@@ -165,14 +196,15 @@ export function useRunChecks({
   // auto: opens by itself, once per install
   const [sheet, setSheet] = useState<'auto' | 'open' | 'closed'>('auto');
   // Else it would come back by itself
-  if (sheet === 'open' && isOver !== false) setSheet('closed');
-  const notifications = isOver === false ? status?.notifications : undefined;
+  if (sheet === 'open' && !isSomewhere) setSheet('closed');
+  const notifications = isSomewhere ? status?.notifications : undefined;
   const opensItself = sheet === 'auto' && status?.offered === false && days.length > 0;
 
   return {
     notifications,
+    looksAt: { intervals: isAtIntervals, health: isAtHealth },
     asking: notifications === 'ask' && (sheet === 'open' || opensItself),
-    phoneAsks: status?.phoneAsks === true,
+    asks: { notifications: status?.phoneAsks === true, background: asksBackground },
     shown: useCallback(() => {
       if (!available || storageHeld()) return;
       setSheet('open');
@@ -188,6 +220,9 @@ export function useRunChecks({
         reads.current++;
         setStatus(answer);
         handOverLatest();
+        // Of no use without a notification
+        const { asksBackground, allowBackground } = latest.current;
+        if (answer.notifications === 'on' && asksBackground) await allowBackground();
       } catch (e) {
         failed('ask for notifications')(e);
       }
@@ -197,6 +232,10 @@ export function useRunChecks({
       if (!available) return;
       RunChecks.openNotificationSettings().catch(failed('open the settings for notifications'));
     },
-    stop: () => handOver({ ...latest.current.handover, days: [] }),
+    stop() {
+      const { handover, mayBeAtHealth } = latest.current;
+      const { days, held, words } = handover;
+      handOver(mayBeAtHealth ? { days, held, words } : { days: [], held: [], words });
+    },
   };
 }

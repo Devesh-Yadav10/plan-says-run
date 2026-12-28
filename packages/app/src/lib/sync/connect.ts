@@ -3,6 +3,7 @@ import type { TrackPoint } from '@plansays/engine';
 import type { ConnectProblem } from '@plansays/text';
 import type { TrainingDocument } from '@plansays/training';
 import { forgetReplacedHealth } from '../health/forget';
+import { BACKFILL_KEY } from '../import/backfill';
 import { PAST_KEY, forgetReplacedPast } from '../intervals/past';
 import { RUNS_KEY, forgetReplaced } from '../intervals/runs';
 import type { PlanStorage } from '../planStore';
@@ -208,10 +209,10 @@ async function download(s: Session, deps: ConnectDeps, got: Download): Promise<C
   forgetReplacedPast(deps.storage, replaced);
   const keptActivities = new Set(got.doc.activities.map((a) => a.id));
   const activities = phone.activities.map((a) => a.id).filter((id) => !keptActivities.has(id));
-  const health = forgetReplacedHealth(new Set([...replaced, ...activities]));
+  const health = forgetReplacedHealth(deps.storage, new Set([...replaced, ...activities]));
   try {
     await health.forgotten;
-    await flushStorage([RUNS_KEY, PAST_KEY]);
+    await flushStorage([RUNS_KEY, PAST_KEY, BACKFILL_KEY]);
     await deps.replaceAll(got.doc, tracks, () => state);
   } catch (e) {
     goOnNoting();

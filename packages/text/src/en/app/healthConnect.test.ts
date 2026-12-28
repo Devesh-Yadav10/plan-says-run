@@ -4,6 +4,8 @@ it('says what the app does with the data of Health Connect', () => {
   expect(textFor('en').healthConnect.privacy).toEqual({
     title: 'Your data from Health Connect',
     read: 'Plan Says Run reads your runs and other workouts from Health Connect, with their distance, speed, heart rate and climb. It uses them to mark your planned runs as done and to show your training.',
+    optional:
+      'Only if you choose it, the app also reads your past runs, and looks for new ones while it is closed.',
     notRead: 'It never reads the route of a run, and writes nothing to Health Connect.',
     kept: 'What it reads stays on this phone and in its encrypted backup. Only if you connect your own server does it go there too.',
     never: 'It is never used for advertising and never sold.',
@@ -42,4 +44,24 @@ it('names the button of the welcome in full for a screen reader, beginning with 
   const { connect, connectSpoken } = healthConnect.welcome;
   expect(connectSpoken).toBe('Connect Health Connect');
   expect(connectSpoken.startsWith(connect)).toBe(true);
+});
+
+it('says whether it also looks there while it is closed', () => {
+  const title = 'Only looks when you open it';
+  expect(textFor('en').healthConnect.notice).toEqual({
+    looks:
+      "On days with a hard run, Plan Says Run also looks in Health Connect while it's closed, a few times a day. That happens on your phone and sends nothing anywhere.",
+    allow: {
+      title,
+      sub: "Tap to let Plan Says Run also look in Health Connect while it's closed, a few times a day on days with a hard run. Then it can tell you when your run is in.",
+    },
+    refused: {
+      title,
+      sub: 'For a notification after a run, tap to open Health Connect and allow "Access data in the background" for Plan Says Run.',
+    },
+    unavailable: {
+      title,
+      sub: "Health Connect on this phone doesn't let Plan Says Run look while it's closed.",
+    },
+  });
 });

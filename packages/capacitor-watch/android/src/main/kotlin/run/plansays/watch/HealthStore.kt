@@ -33,7 +33,8 @@ internal data class OpenSession(val end: Instant, val passes: Int)
 // was first seen. failed: the sessions that can't be read, and when that was first so. recent: the handled
 // runs that can still be filled in. handled: every run and activity the app is done with, kept for good.
 // open: what the last pass that worked left, which is looked for however old it is. mustRevoke: the
-// permissions are to be given back when the runner leaves the app
+// permissions are to be given back when the runner leaves the app. past: the runner asked for the runs
+// from before that day
 internal data class HealthState(
     val since: LocalDate? = null,
     val token: String? = null,
@@ -44,6 +45,7 @@ internal data class HealthState(
     val handled: Set<String> = emptySet(),
     val open: Map<String, OpenSession> = emptyMap(),
     val mustRevoke: Boolean = false,
+    val past: Boolean = false,
 ) {
     fun connected(today: LocalDate, token: String?) =
         disconnected().copy(since = today, token = token, mustRevoke = false)
@@ -55,6 +57,7 @@ internal data class HealthState(
         held = emptyMap(),
         failed = emptyMap(),
         open = emptyMap(),
+        past = false,
     )
 }
 
@@ -101,6 +104,7 @@ private fun HealthState.toJson() = JSONObject()
     .put("handled", JSONArray(handled))
     .put("open", JSONObject(open.mapValues { it.value.toJson() }))
     .put("mustRevoke", mustRevoke)
+    .put("past", past)
 
 private fun Map<String, Instant>.toJson() = JSONObject(mapValues { it.value.toEpochMilli() })
 
@@ -126,6 +130,8 @@ private fun stateOf(json: JSONObject) = HealthState(
         }
     },
     mustRevoke = json.getBoolean("mustRevoke"),
+    // Missing in a state saved before it was there
+    past = json.optBoolean("past"),
 )
 
 private fun givenRunOf(json: JSONObject): GivenRun {

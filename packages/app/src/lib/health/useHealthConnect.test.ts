@@ -8,6 +8,8 @@ const plugin = vi.hoisted(() => ({
   status: vi.fn(),
   connect: vi.fn(),
   disconnect: vi.fn(),
+  addPastRuns: vi.fn(),
+  allowBackground: vi.fn(),
   openStore: vi.fn(),
   openSettings: vi.fn(),
 }));
@@ -15,13 +17,24 @@ vi.mock('@plansays/capacitor-watch', () => ({ HealthConnect: plugin }));
 const platform = vi.hoisted(() => ({ name: 'android' }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => platform.name } }));
 
-const off: HealthConnectStatus = { phone: 'ready', connected: false, granted: [], waiting: 0 };
+const off: HealthConnectStatus = {
+  phone: 'ready',
+  connected: false,
+  granted: [],
+  waiting: 0,
+  past: false,
+  offersHistory: true,
+  background: 'ask',
+};
 const on: HealthConnectStatus = {
   phone: 'ready',
   connected: true,
   granted: ['runs', 'distance'],
   since: '2026-12-28',
   waiting: 1,
+  past: false,
+  offersHistory: true,
+  background: 'ask',
 };
 const failure = () => Object.assign(new Error('private details'), { code: 'failed' });
 const comeBack = () => act(async () => void document.dispatchEvent(new Event('visibilitychange')));
@@ -51,6 +64,8 @@ describe('useHealthConnect', () => {
     await act(async () => {
       await result.current.connect();
       await result.current.disconnect();
+      await result.current.addPastRuns();
+      await result.current.allowBackground();
       result.current.openStore();
       result.current.openSettings();
     });
@@ -132,6 +147,62 @@ describe('useHealthConnect', () => {
     await act(() => result.current.disconnect());
     expect(result.current.status).toEqual({ ...off, granted: on.granted });
     expect(result.current.problem).toBe('failed');
+  });
+
+  it('asks for past runs, whatever is allowed', async () => {
+    plugin.status.mockResolvedValue(on);
+    const result = await opened();
+    plugin.addPastRuns.mockResolvedValue({ ...on, past: true });
+    await act(async () => expect(await result.current.addPastRuns()).toBe(true));
+    expect(result.current).toMatchObject({ status: { past: true }, busy: false });
+    expect(result.current.problem).toBeUndefined();
+  });
+
+  it('says that asking for past runs failed, and names no detail in the log', async () => {
+    plugin.status.mockResolvedValue(on);
+    const result = await opened();
+    plugin.addPastRuns.mockRejectedValue(failure());
+    await act(async () => expect(await result.current.addPastRuns()).toBe(false));
+    expect(result.current).toMatchObject({ status: on, problem: 'failed', busy: false });
+    expect(warn.mock.calls).toEqual([['Could not ask Health Connect for past runs: Error']]);
+  });
+
+  it('asks to look while the app is closed, and knows when that was refused', async () => {
+    plugin.status.mockResolvedValue(on);
+    const result = await opened();
+    expect(result.current.backgroundRefused).toBe(false);
+    plugin.allowBackground.mockResolvedValue(on);
+    await act(() => result.current.allowBackground());
+    expect(result.current).toMatchObject({ status: on, backgroundRefused: true, busy: false });
+    await comeBack();
+    expect(result.current.backgroundRefused).toBe(true);
+    plugin.allowBackground.mockResolvedValue({ ...on, background: 'on' });
+    await act(() => result.current.allowBackground());
+    expect(result.current).toMatchObject({
+      status: { background: 'on' },
+      backgroundRefused: false,
+    });
+  });
+
+  it('forgets that refusal with a disconnect', async () => {
+    plugin.status.mockResolvedValue(on);
+    const result = await opened();
+    plugin.allowBackground.mockResolvedValue(on);
+    await act(() => result.current.allowBackground());
+    plugin.disconnect.mockResolvedValue(off);
+    await act(() => result.current.disconnect());
+    expect(result.current.backgroundRefused).toBe(false);
+  });
+
+  it('says that asking for it failed, which is no refusal', async () => {
+    plugin.status.mockResolvedValue(on);
+    const result = await opened();
+    plugin.allowBackground.mockRejectedValue(failure());
+    await act(() => result.current.allowBackground());
+    expect(result.current).toMatchObject({ problem: 'failed', backgroundRefused: false });
+    expect(warn.mock.calls).toEqual([
+      ['Could not ask Health Connect to look while the app is closed: Error'],
+    ]);
   });
 
   it('keeps what it knew when a later read fails, and gets over it', async () => {

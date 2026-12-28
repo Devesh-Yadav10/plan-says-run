@@ -1,6 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { HealthHistoryCard } from './HealthHistoryCard';
+
+const platform = vi.hoisted(() => ({ name: 'ios' }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => platform.name } }));
+afterEach(() => void (platform.name = 'ios'));
 
 describe('HealthHistoryCard', () => {
   it('asks to read past runs from Health', () => {
@@ -70,5 +74,19 @@ describe('HealthHistoryCard', () => {
         "Some past runs couldn't be read. Plan Says Run tries again next time you open it.",
       ),
     ).toBeTruthy();
+  });
+
+  it('names Health Connect on Android', () => {
+    platform.name = 'android';
+    const { rerender } = render(<HealthHistoryCard kind="ask" onAsk={vi.fn()} />);
+    screen.getByText(/^Plan Says Run reads the runs from before you connected Health Connect/);
+    rerender(<HealthHistoryCard kind="reading" />);
+    expect(screen.getByRole('status').textContent).toBe('Reading your runs from Health Connect');
+    rerender(<HealthHistoryCard kind="noneFound" />);
+    screen.getByText(/^No past runs were found in Health Connect\./);
+    rerender(<HealthHistoryCard kind="failed" />);
+    screen.getByText(
+      "Some past runs couldn't be read. Plan Says Run tries again by itself when you open it later.",
+    );
   });
 });

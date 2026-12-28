@@ -6,6 +6,7 @@ import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
 import { isTrainingReplaced } from '../health/forget';
+import { BACKFILL_KEY } from '../import/backfill';
 import { PAST_KEY } from '../intervals/past';
 import { createPause } from '../intervals/pause';
 import { RUNS_KEY, createRunsCheck } from '../intervals/runs';
@@ -39,8 +40,15 @@ vi.mock('@plansays/capacitor-watch', async (importOriginal) => ({
   HealthConnect: { forget },
 }));
 
+const flushStorage = vi.hoisted(() => vi.fn());
+vi.mock('../storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../storage')>()),
+  flushStorage,
+}));
+
 beforeEach(() => {
   device.platform = 'ios';
+  flushStorage.mockReset().mockResolvedValue(undefined);
   forget.mockReset().mockResolvedValue(undefined);
 });
 
@@ -631,6 +639,38 @@ describe('first connect', () => {
       expect((await finishChoice('server', deps)).kind).toBe('failed');
       expect(before).toEqual([[[{ workoutIds: ['phone-run', 'walk-phone'] }]], true]);
       expect(isTrainingReplaced()).toBe(false);
+    });
+
+    const cursor = JSON.stringify({ before: at, excluding: [], total: 1, read: 1, done: true });
+
+    it('reads the past runs from the start again, once those are replaced', async () => {
+      device.platform = 'android';
+      const { storage, replaceAll, deps } = setup({ phone, server: both });
+      storage.setItem(BACKFILL_KEY, cursor);
+      await connect(address, deps);
+      expect(storage.getItem(BACKFILL_KEY)).toBe(cursor);
+      const seen: unknown[] = [];
+      replaceAll.mockImplementationOnce(() => {
+        seen.push(storage.getItem(BACKFILL_KEY), flushStorage.mock.lastCall?.[0]);
+        return Promise.reject(new Error('full'));
+      });
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      expect((await finishChoice('server', deps)).kind).toBe('failed');
+      expect(seen).toEqual([null, expect.arrayContaining([BACKFILL_KEY])]);
+      expect(storage.getItem(BACKFILL_KEY)).toBe(cursor);
+    });
+
+    it.each([
+      ['on the iPhone', 'ios', phone],
+      ['when nothing is replaced', 'android', withRun(phoneDoc, 'both')],
+    ] as const)('keeps how far the past runs were read %s', async (_, platform, held) => {
+      device.platform = platform;
+      const doc = platform === 'ios' ? both.doc : held;
+      const { storage, deps } = setup({ phone: held, server: { ...both, doc } });
+      storage.setItem(BACKFILL_KEY, cursor);
+      await connect(address, deps);
+      expect((await finishChoice('server', deps)).kind).toBe('connected');
+      expect(storage.getItem(BACKFILL_KEY)).toBe(cursor);
     });
 
     it('replaces nothing when it cannot forget them', async () => {

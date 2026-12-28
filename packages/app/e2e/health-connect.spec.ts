@@ -10,7 +10,10 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+01:00'));
 });
 
-const OFF = { phone: 'ready', connected: false, granted: [], waiting: 0 };
+const OFF = {
+  ...{ phone: 'ready', connected: false, granted: [], waiting: 0 },
+  ...{ past: false, offersHistory: true, background: 'ask' },
+};
 const PARTS = ['distance', 'heartRate', 'speed', 'elevation'];
 const ON = { ...OFF, connected: true, granted: ['runs', ...PARTS], since: '2026-12-15' };
 
@@ -85,6 +88,89 @@ for (const language of ['en', 'hu', 'de'] as const) {
     await open(page, '/settings');
     await expect(page.getByText(words.row.missing)).toBeVisible();
     await fits(page, 'settings');
+  });
+
+  test(`the notification after a run fits: ${language}`, async ({ page }) => {
+    const { healthConnect: words, garmin, shared } = textFor(language);
+    const { notice } = garmin.runs;
+    await asPhone(page, 'android', language, DATA, undefined, {
+      ...ON,
+      checks: { notifications: 'ask' },
+    });
+    await page.addInitScript(() => (window.plansaysSkipWelcome = true));
+    await open(page, '/settings/health');
+    await page.getByRole('button', { name: notice.ask }).click();
+    const sheet = page.getByRole('dialog', { name: notice.explain.title });
+    await expect(sheet).toContainText(notice.explain.body({ intervals: false, health: true }));
+    await expect(sheet).toContainText(
+      notice.explain.next({ notifications: true, background: true }),
+    );
+    await fits(page, 'notice-sheet');
+    await sheet.getByRole('button', { name: shared.notNow }).click();
+
+    await says(page, { checks: { notifications: 'on' } });
+    await comeBack(page);
+    const row = page.getByRole('button', { name: words.notice.allow.title });
+    await expect(row).toContainText(words.notice.allow.sub);
+    await fits(page, 'notice-allow');
+    await row.click();
+    await expect(row).toContainText(words.notice.refused.sub);
+    await fits(page, 'notice-refused');
+    await says(page, { background: 'on' });
+    await comeBack(page);
+    await expect(page.getByText(words.notice.looks)).toBeVisible();
+    await fits(page, 'notice-on');
+    await says(page, { background: 'unavailable' });
+    await comeBack(page);
+    await expect(page.getByText(words.notice.unavailable.sub)).toBeVisible();
+    await fits(page, 'notice-unavailable');
+  });
+
+  test(`past runs of Health Connect fit: ${language}`, async ({ page }) => {
+    const { healthConnect: words, health } = textFor(language);
+    const visit = async (path: string, status: object, backfill?: object) => {
+      await asPhone(
+        page,
+        'android',
+        language,
+        { ...DATA, ...(backfill && { 'plansays.backfill': backfill }) },
+        undefined,
+        {
+          ...ON,
+          ...status,
+        },
+      );
+      await page.addInitScript(() => (window.plansaysSkipWelcome = true));
+      await open(page, path);
+    };
+    const read = { before: '2025-03-03T12:00:00Z', at: '2025-03-03T12:00:00Z', excluding: [] };
+    const past = { past: true };
+    await visit('/settings/health', {});
+    await expect(page.getByText(words.past.offer(ON.since).title)).toBeVisible();
+    await fits(page, 'past-ask');
+    await visit('/activity', {});
+    await expect(page.getByText(words.history.ask)).toBeVisible();
+    await expect(page.getByRole('button', { name: health.history.ask.action })).toBeVisible();
+    await fits(page, 'activity-ask');
+
+    const reading = { ...read, total: 1240, read: 240, done: false };
+    await visit('/settings/health', past, reading);
+    await expect(page.getByText(words.past.progress(240, 1240, '2025-03-03'))).toBeVisible();
+    await fits(page, 'past-reading');
+    await visit('/activity', past, reading);
+    await expect(page.getByText(words.history.reading)).toBeVisible();
+    await fits(page, 'activity-reading');
+
+    const done = { ...read, total: 1240, read: 1240, done: true };
+    await visit('/settings/health', past, done);
+    await expect(page.getByText(words.past.onlyRecent)).toBeVisible();
+    await fits(page, 'past-recent');
+    await visit('/settings/health', { ...past, offersHistory: false }, done);
+    await expect(page.getByText(words.past.onlyMonth)).toBeVisible();
+    await fits(page, 'past-month');
+    await visit('/settings/health', { ...past, granted: [...ON.granted, 'history'] }, done);
+    await expect(page.getByText(words.past.lookAgain)).toBeVisible();
+    await fits(page, 'past-done');
   });
 
   test(`the page says when stored training is unreadable, and fits: ${language}`, async ({

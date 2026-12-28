@@ -23,14 +23,14 @@ internal data class HealthLap(val span: Span, val metres: Double?)
 
 // endOffset: of the place it ended, when the app that wrote it knew
 internal data class HealthSession(
-    val id: String,
-    val span: Span,
+    override val id: String,
+    override val span: Span,
     val endOffset: ZoneOffset?,
     val type: Int,
     val packageName: String,
     val pauses: List<Span>,
     val laps: List<HealthLap>,
-)
+) : TimedRun
 
 // climbs: the metres climbed
 internal data class SessionData(

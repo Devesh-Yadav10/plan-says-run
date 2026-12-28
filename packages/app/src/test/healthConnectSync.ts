@@ -7,6 +7,9 @@ export const healthStatus = (over: Partial<HealthConnectStatus> = {}): HealthCon
   connected: false,
   granted: [],
   waiting: 0,
+  past: false,
+  offersHistory: true,
+  background: 'ask',
   ...over,
 });
 export const healthConnected = (over: Partial<HealthConnectStatus> = {}): HealthConnectStatus =>
@@ -20,8 +23,11 @@ export const healthConnected = (over: Partial<HealthConnectStatus> = {}): Health
 export const healthConnectSync = (over: Partial<HealthConnectSync> = {}): HealthConnectSync => ({
   status: healthStatus(),
   busy: false,
+  backgroundRefused: false,
   connect: vi.fn(async () => undefined),
   disconnect: vi.fn(async () => undefined),
+  addPastRuns: vi.fn(async () => true),
+  allowBackground: vi.fn(async () => undefined),
   openStore: vi.fn(),
   openSettings: vi.fn(),
   ...over,

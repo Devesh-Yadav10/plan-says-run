@@ -1,8 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { textFor } from '@plansays/text';
 import { checkDays, newChainState } from '@plansays/training';
-import type { RunCheckStatus } from '@plansays/capacitor-watch';
+import type { HealthConnectStatus, RunCheckStatus } from '@plansays/capacitor-watch';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { healthConnected, healthStatus } from '../../test/healthConnectSync';
 import { fixturePlans } from '../../test/plans';
 import { holdStorage } from '../storage';
 import type { Connection } from './sync';
@@ -39,6 +40,12 @@ const NONE: readonly string[] = [];
 const WORDS = { channel: 'Finished runs', title: 'Your run is here', body: 'How did it feel?' };
 
 type Props = Parameters<typeof useRunChecks>[0];
+const healthIs = (status: HealthConnectStatus | undefined, allowBackground = vi.fn()) => ({
+  status,
+  allowBackground,
+});
+const NO_HEALTH = healthIs(healthStatus());
+const NO_RUNS: Props['stored'] = [];
 const open = (over: Partial<Props> = {}) => {
   const initialProps: Props = {
     connection: allowed(),
@@ -47,6 +54,8 @@ const open = (over: Partial<Props> = {}) => {
     enabled: true,
     unread: false,
     runs: RUNS,
+    health: NO_HEALTH,
+    stored: NO_RUNS,
     isChecking: () => false,
     check: vi.fn(),
     ...over,
@@ -63,7 +72,7 @@ const comeBack = async () => {
   act(() => void document.dispatchEvent(new Event('visibilitychange')));
   await settle();
 };
-type Sent = { since: string; days: { date: string }[]; words: typeof WORDS };
+type Sent = { since?: string; days: { date: string }[]; held: object[]; words: typeof WORDS };
 const sent = () => plugin.setDays.mock.calls.map(([options]) => options as Sent);
 const last = () => sent().at(-1);
 const status = (notifications: RunCheckStatus['notifications'], offered = false, found = false) =>
@@ -84,6 +93,213 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('Health Connect', () => {
+  const NOT_CONNECTED = { connection: undefined, runs: { kind: 'off' } } as const;
+  const READING = healthIs(healthConnected({ background: 'on' }));
+  const ASKS = healthIs(healthConnected());
+  const both = { intervals: true, health: true };
+  const onlyHealth = { intervals: false, health: true };
+
+  it('gets the days without intervals.icu, and no first day for it', async () => {
+    const t = open({ ...NOT_CONNECTED, health: READING });
+    await settle();
+    expect(sent()).toHaveLength(1);
+    expect(last()?.days.length).toBeGreaterThan(0);
+    expect(last()).not.toHaveProperty('since');
+    expect(t.now()).toMatchObject({ notifications: 'on', looksAt: onlyHealth });
+  });
+
+  it('gets them beside intervals.icu', async () => {
+    const t = open({ health: ASKS });
+    await settle();
+    expect(last()).toMatchObject({ since: '2026-12-01', held: [] });
+    expect(t.now().looksAt).toEqual(both);
+  });
+
+  it.each<[string, RunsState]>([
+    ['closed', { ...RUNS, closed: true }],
+    ['ended', { kind: 'ended' }],
+    ['notAllowed', { kind: 'notAllowed' }],
+  ])('keeps the days when intervals.icu gives no more runs: %s', async (_, runs) => {
+    status('ask', true);
+    const t = open({ runs, health: ASKS });
+    await settle();
+    expect(last()?.days.length).toBeGreaterThan(0);
+    expect(last()).not.toHaveProperty('since');
+    expect(t.now()).toMatchObject({ notifications: 'ask', looksAt: onlyHealth });
+  });
+
+  it('keeps them when intervals.icu is disconnected, which stops at once', async () => {
+    const t = open({ health: READING });
+    await settle();
+    act(() => t.now().stop());
+    expect(sent()).toHaveLength(2);
+    expect(last()?.days.length).toBeGreaterThan(0);
+    expect(last()).not.toHaveProperty('since');
+  });
+
+  it.each<[string, Partial<Props>]>([
+    ['the welcome', { enabled: false }],
+    ['unread training', { unread: true }],
+    [
+      'a phone that never lets it look',
+      { health: healthIs(healthConnected({ background: 'unavailable' })) },
+    ],
+  ])('gets no days: %s', async (_, props) => {
+    status('ask');
+    const t = open({ ...NOT_CONNECTED, health: ASKS, ...props });
+    await settle();
+    expect(last()?.days).toEqual([]);
+    expect(t.now().asking).toBe(false);
+  });
+
+  it('waits until it is known, unless intervals.icu is enough', async () => {
+    const unknown = healthIs(undefined);
+    const t = open({ ...NOT_CONNECTED, health: unknown });
+    await settle();
+    expect(sent()).toEqual([]);
+    t.set({ ...NOT_CONNECTED, health: READING });
+    await settle();
+    expect(last()?.days.length).toBeGreaterThan(0);
+    t.unmount();
+    plugin.setDays.mockClear();
+    open({ health: unknown });
+    await settle();
+    expect(last()?.since).toBe('2026-12-01');
+  });
+
+  it.each<[string, Partial<Props>]>([
+    ['is closed', { runs: { ...RUNS, closed: true } }],
+    ['has ended', { runs: { kind: 'ended' } }],
+    ['is not connected', NOT_CONNECTED],
+  ])('leaves it to Android when it gives no answer and intervals.icu %s', async (_, props) => {
+    status('ask');
+    const t = open({ ...props, health: { ...healthIs(undefined), problem: 'failed' } });
+    await settle();
+    expect(sent()).toHaveLength(1);
+    expect(last()?.days.length).toBeGreaterThan(0);
+    expect(last()).not.toHaveProperty('since');
+    expect(t.now()).toMatchObject({ asking: false, notifications: undefined });
+    // The answer after all: not connected
+    t.set({ ...props, health: NO_HEALTH });
+    await settle();
+    expect(last()?.days).toEqual([]);
+  });
+
+  it('keeps the days when intervals.icu is disconnected before it is known', async () => {
+    const t = open({ health: healthIs(undefined) });
+    await settle();
+    act(() => t.now().stop());
+    expect(last()?.days.length).toBeGreaterThan(0);
+    expect(last()).not.toHaveProperty('since');
+  });
+
+  it('says which runs the app has, again after each import', async () => {
+    const run = (date: string, hour: string) =>
+      ({
+        date,
+        start: `${date}T${hour}:00:00Z`,
+        end: `${date}T${hour}:30:00Z`,
+      }) as Props['stored'][number];
+    const old = run('2026-11-01', '07');
+    const t = open({ health: READING, stored: [old] });
+    await settle();
+    expect(last()?.held).toEqual([]);
+    t.set({ health: READING, stored: [run(TODAY, '06'), old] });
+    await settle();
+    expect(sent()).toHaveLength(2);
+    expect(last()?.held).toEqual([
+      { start: `${TODAY}T06:00:00.000Z`, end: `${TODAY}T06:30:00.000Z` },
+    ]);
+  });
+
+  it('explains it by itself once, and names only what is on', async () => {
+    status('ask');
+    const t = open({ ...NOT_CONNECTED, health: ASKS });
+    await settle();
+    expect(t.now()).toMatchObject({
+      asking: true,
+      looksAt: onlyHealth,
+      asks: { notifications: true, background: true },
+    });
+  });
+
+  it('does not explain again when Health Connect is connected later', async () => {
+    status('on', true);
+    const t = open();
+    await settle();
+    t.set({ health: ASKS });
+    await comeBack();
+    expect(t.now()).toMatchObject({ asking: false, notifications: 'on', looksAt: both });
+  });
+
+  it('stays open while one of the two is on, and closes with the last', async () => {
+    status('ask');
+    const t = open({ health: ASKS });
+    await settle();
+    act(() => t.now().shown());
+    t.set({ ...NOT_CONNECTED, health: ASKS });
+    expect(t.now()).toMatchObject({ asking: true, looksAt: onlyHealth });
+    t.set({ ...NOT_CONNECTED, health: NO_HEALTH });
+    expect(t.now()).toMatchObject({ asking: false, notifications: undefined });
+  });
+
+  const answers = (notifications: 'on' | 'off') =>
+    plugin.requestNotifications.mockResolvedValue({
+      notifications,
+      offered: true,
+      found: false,
+      phoneAsks: false,
+    });
+
+  it('asks for reading in the background after the notifications', async () => {
+    status('ask');
+    answers('on');
+    const allowBackground = vi.fn(async () => {
+      expect(plugin.requestNotifications).toHaveBeenCalledOnce();
+    });
+    const t = open({ ...NOT_CONNECTED, health: healthIs(healthConnected(), allowBackground) });
+    await settle();
+    await act(() => t.now().allow());
+    expect(allowBackground).toHaveBeenCalledOnce();
+    expect(t.now().asking).toBe(false);
+  });
+
+  it.each<[string, 'on' | 'off', HealthConnectStatus]>([
+    ['the notifications were refused', 'off', healthConnected()],
+    ['it may already', 'on', healthConnected({ background: 'on' })],
+    ['this phone has no such permission', 'on', healthConnected({ background: 'unavailable' })],
+    ['it is not connected', 'on', healthStatus()],
+  ])('does not ask for it when %s', async (_, answer, healthNow) => {
+    status('ask');
+    answers(answer);
+    const allowBackground = vi.fn();
+    const t = open({ health: healthIs(healthNow, allowBackground) });
+    await settle();
+    await act(() => t.now().allow());
+    expect(plugin.requestNotifications).toHaveBeenCalledOnce();
+    expect(allowBackground).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for it when asking for notifications failed', async () => {
+    status('ask');
+    plugin.requestNotifications.mockRejectedValue(new TypeError('private'));
+    const allowBackground = vi.fn();
+    const t = open({ health: healthIs(healthConnected(), allowBackground) });
+    await settle();
+    await act(() => t.now().allow());
+    expect(allowBackground).not.toHaveBeenCalled();
+  });
+
+  it('leaves its runs to the import, also when a notification told about one', async () => {
+    status('on', true, true);
+    const check = vi.fn();
+    open({ ...NOT_CONNECTED, health: READING, check });
+    await settle();
+    expect(check).not.toHaveBeenCalled();
+  });
+});
+
 describe('the question the phone asks', () => {
   it.each([true, false])('says whether the phone itself asks next: %s', async (phoneAsks) => {
     plugin.status.mockResolvedValue({
@@ -94,7 +310,7 @@ describe('the question the phone asks', () => {
     });
     const t = open();
     await settle();
-    expect(t.now().phoneAsks).toBe(phoneAsks);
+    expect(t.now().asks).toEqual({ notifications: phoneAsks, background: false });
   });
 });
 
@@ -104,7 +320,7 @@ describe('handing over the days', () => {
     await settle();
     const days = checkDays(chain, TODAY, NONE).map(({ date, least }) => ({ date, ...least }));
     expect(days.length).toBeGreaterThan(0);
-    expect(sent()).toEqual([{ since: '2026-12-01', days, words: WORDS }]);
+    expect(sent()).toEqual([{ since: '2026-12-01', days, held: [], words: WORDS }]);
   });
 
   it('hands over again on each return, and not for the same days alone', async () => {

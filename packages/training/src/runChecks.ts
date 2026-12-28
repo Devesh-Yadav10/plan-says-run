@@ -1,5 +1,12 @@
-import { chainEnd, countsForPaceCheck, daysBetween, leastToMatch, logFor } from '@plansays/engine';
-import type { IsoDate, LeastRun, Plan, RunSession } from '@plansays/engine';
+import {
+  chainEnd,
+  countsForPaceCheck,
+  daysBetween,
+  isInstant,
+  leastToMatch,
+  logFor,
+} from '@plansays/engine';
+import type { IsoDate, LeastRun, Plan, RunSession, RunSummary } from '@plansays/engine';
 import type { ChainState } from './plan.js';
 
 const DAYS_AHEAD = 14;
@@ -30,3 +37,19 @@ export function checkDays(
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((s) => ({ date: s.date, least: leastToMatch(s) }));
 }
+
+export type HeldRun = { readonly start: string; readonly end: string };
+
+// The runs the app has from yesterday on, so that no check tells about a copy of one. In UTC, as an older
+// Android reads no other time
+export const heldRuns = (
+  runs: readonly Pick<RunSummary, 'date' | 'start' | 'end'>[],
+  today: IsoDate,
+): HeldRun[] =>
+  runs
+    .filter((r) => Math.abs(daysBetween(r.date, today)) <= 1)
+    .filter((r) => isInstant(r.start) && isInstant(r.end))
+    .map((r) => ({
+      start: new Date(r.start).toISOString(),
+      end: new Date(r.end).toISOString(),
+    }));

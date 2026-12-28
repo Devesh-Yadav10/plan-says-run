@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.RemoteException
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.changes.DeletionChange
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
@@ -55,6 +56,12 @@ internal data class DeletionPage(val ids: List<String>, val next: String, val ha
 
 internal interface HealthSource {
     val phone: PhoneHealth
+
+    // Whether Android can be asked for HISTORY, which older versions of Health Connect don't have
+    val offersHistory: Boolean
+
+    // The same for BACKGROUND
+    val offersBackground: Boolean
 
     fun granted(): Set<HealthGrant>
 
@@ -118,6 +125,13 @@ internal class HealthReader(
     } catch (_: NameNotFoundException) {
         false
     }
+
+    override val offersHistory get() = offers(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY)
+
+    override val offersBackground get() = offers(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND)
+
+    private fun offers(feature: Int) =
+        client.features.getFeatureStatus(feature) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
 
     override fun granted(): Set<HealthGrant> {
         val granted = turn.wait { client.permissionController.getGrantedPermissions() }

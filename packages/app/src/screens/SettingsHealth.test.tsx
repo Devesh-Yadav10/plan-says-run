@@ -1,17 +1,31 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HealthConnectSync } from '../lib/health/useHealthConnect';
 import { healthConnected, healthConnectSync, healthStatus } from '../test/healthConnectSync';
+import { runChecks } from '../test/runChecks';
+import type { RunChecksState } from '../lib/intervals/useRunChecks';
 import { SettingsHealth } from './SettingsHealth';
+import type { HealthPast } from './SettingsHealth';
 
-const show = (first: Partial<HealthConnectSync> = {}, unread = false) => {
+const show = (
+  first: Partial<HealthConnectSync> = {},
+  unread = false,
+  notifications?: RunChecksState['notifications'],
+) => {
   const health = healthConnectSync(first);
+  const checks = runChecks({ notifications });
   const page = (over: Partial<HealthConnectSync> = {}) => (
-    <SettingsHealth date="2026-12-28" health={{ ...health, ...over }} unread={unread} />
+    <SettingsHealth
+      date="2026-12-28"
+      health={{ ...health, ...over }}
+      unread={unread}
+      checks={checks}
+    />
   );
   const { container, rerender } = render(page());
   return {
     health,
+    checks,
     container,
     becomes: (over: Partial<HealthConnectSync>) => rerender(page(over)),
   };
@@ -188,6 +202,77 @@ describe('while connected', () => {
   });
 });
 
+describe('past runs', () => {
+  const page = (past: Partial<HealthPast>, over: Parameters<typeof healthConnected>[0] = {}) => {
+    const onTap = vi.fn();
+    const at = (next: Partial<HealthPast>) => (
+      <SettingsHealth
+        unread={false}
+        date="2026-12-28"
+        health={healthConnectSync({ status: healthConnected(over) })}
+        checks={runChecks()}
+        past={{ kind: 'ask', onTap, ...next }}
+      />
+    );
+    const { rerender } = render(at(past));
+    return { onTap, becomes: (next: Partial<HealthPast>) => rerender(at(next)) };
+  };
+  const ALL = { granted: [...healthConnected().granted, 'history' as const] };
+
+  it('offers those from before the first day, and a tap asks for them', () => {
+    const { onTap } = page({});
+    fireEvent.click(button(/^Add your past runs Runs from before 28 Dec 2026\./));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('says how far it came, without a tap', () => {
+    const { becomes } = page({ kind: 'reading' });
+    screen.getByText('Looking for runs…');
+    becomes({ kind: 'reading', read: 20, total: 240, at: '2025-03-03T12:00:00Z' });
+    screen.getByText('20 of 240 read, back to 3 Mar 2025.');
+    expect(screen.queryByRole('button', { name: /past runs/ })).toBeNull();
+  });
+
+  it('a tap tries again after a failure', () => {
+    const { onTap } = page({ kind: 'failed', read: 20, total: 240 });
+    fireEvent.click(button(/^Couldn't add all your past runs 20 of 240 read\. Tap to try again\./));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('says how many were read, and a tap looks again', () => {
+    const { onTap, becomes } = page({ kind: 'done', read: 1, total: 1 }, ALL);
+    fireEvent.click(button('1 past run read Tap to look again.'));
+    expect(onTap).toHaveBeenCalledOnce();
+    becomes({ kind: 'done', read: 0, total: 0 });
+    button('No new past runs found Tap to look again.');
+  });
+
+  it('says that older runs are not allowed, and a tap asks again', () => {
+    const { onTap } = page({ kind: 'done', read: 12, total: 12 });
+    fireEvent.click(button(/^12 past runs read Runs from more than 30 days .*"Access past data"/));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('says that this phone only gives the last 30 days, where there is nothing to allow', () => {
+    const { onTap } = page({ kind: 'done', read: 12, total: 12 }, { offersHistory: false });
+    expect(screen.queryByText(/Access past data/)).toBeNull();
+    fireEvent.click(button(/^12 past runs read .* on this phone only gives .* 30 days/));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('keep the focus in the panel when reading starts and ends', () => {
+    const { becomes } = page({});
+    button(/^Add your past runs/).focus();
+    becomes({ kind: 'reading' });
+    expect(document.activeElement).toBe(button('Disconnect'));
+  });
+
+  it('are left out while it is not connected', () => {
+    page({}, { connected: false });
+    expect(screen.queryByText('Add your past runs')).toBeNull();
+  });
+});
+
 it('keeps the focus in the panel when connecting changes its rows', () => {
   const { becomes } = show();
   const offer = button(OFFER);
@@ -197,4 +282,76 @@ it('keeps the focus in the panel when connecting changes its rows', () => {
   becomes({ busy: true });
   becomes({ status: healthConnected() });
   expect(document.activeElement).toBe(button('Disconnect'));
+});
+
+describe('the notification after a run', () => {
+  const ROW = /otification/;
+  const ONLY = /^Only looks when you open it/;
+  const LOOKS = /also looks in Health Connect while it's closed, a few times a day/;
+  const CONNECTED = { status: healthConnected() };
+  const READING = { status: healthConnected({ background: 'on' }) };
+
+  it('says that it is on, with nothing to tap', () => {
+    show(READING, false, 'on');
+    screen.getByText('Notification after a run');
+    screen.getByText(LOOKS);
+    expect(screen.queryByRole('button', { name: ROW })).toBeNull();
+  });
+
+  it('explains it before Android asks', () => {
+    const { checks, health } = show(CONNECTED, false, 'ask');
+    fireEvent.click(button(/^Get a notification after a run/));
+    expect(checks.explain).toHaveBeenCalledOnce();
+    expect(checks.allow).not.toHaveBeenCalled();
+    expect(health.allowBackground).not.toHaveBeenCalled();
+  });
+
+  it("opens Android's settings once notifications are off", () => {
+    const { checks } = show(CONNECTED, false, 'off');
+    fireEvent.click(button(/^Notifications are off/));
+    expect(checks.openSettings).toHaveBeenCalledOnce();
+  });
+
+  it('asks to look while it is closed when only the notifications are allowed', () => {
+    const { health, checks } = show(CONNECTED, false, 'on');
+    fireEvent.click(button(ONLY));
+    expect(health.allowBackground).toHaveBeenCalledOnce();
+    expect(health.openSettings).not.toHaveBeenCalled();
+    expect(checks.explain).not.toHaveBeenCalled();
+  });
+
+  it('opens Health Connect once Android was asked and it was refused', () => {
+    const { health } = show({ ...CONNECTED, backgroundRefused: true }, false, 'on');
+    expect(button(ONLY).textContent).toContain('"Access data in the background"');
+    fireEvent.click(button(ONLY));
+    expect(health.openSettings).toHaveBeenCalledOnce();
+    expect(health.allowBackground).not.toHaveBeenCalled();
+  });
+
+  it.each(['on', 'ask', 'off', undefined] as const)(
+    'says that this phone does not let it look, whatever the notifications: %s',
+    (notifications) => {
+      show({ status: healthConnected({ background: 'unavailable' }) }, false, notifications);
+      screen.getByText(/on this phone doesn't let Plan Says Run look while it's closed/);
+      expect(screen.queryByRole('button', { name: ONLY })).toBeNull();
+      expect(screen.queryByText(ROW)).toBeNull();
+    },
+  );
+
+  it.each<[string, Partial<HealthConnectSync>, boolean, RunChecksState['notifications']]>([
+    ['not connected', {}, false, 'on'],
+    ['not known yet', CONNECTED, false, undefined],
+    ['training that cannot be read', CONNECTED, true, 'on'],
+  ])('is left out: %s', (_, health, unread, notifications) => {
+    show(health, unread, notifications);
+    expect(screen.queryByText(ROW)).toBeNull();
+    expect(screen.queryByText(ONLY)).toBeNull();
+  });
+
+  it('keeps the focus on the row when it is allowed', () => {
+    const { becomes } = show(CONNECTED, false, 'on');
+    button(ONLY).focus();
+    becomes(READING);
+    expect(document.activeElement?.textContent).toMatch(/^Notification after a run/);
+  });
 });

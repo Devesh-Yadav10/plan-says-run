@@ -97,8 +97,9 @@ finished runs, which haven't been tried with a real account yet.
   when it covers at least half of it, and the laps fill in your rep paces when they fit the session. Runs
   since the day you allowed it come in by themselves, also when you haven't opened the app for a while.
   Runs from Strava don't come in. If you connected before, choose "Get your finished runs" on the same page.
-- **A notification when your run is in (Android).** If you choose it, the app looks for your run while
-  it's closed, on days with a hard run and at most twice a day. When it's there, it asks how the run felt.
+- **A notification when your run is in (Android).** If you choose it, the app looks for your run at
+  intervals.icu while it's closed, on days with a hard run and at most twice a day. When it's there, it asks
+  how the run felt.
 - **Add your past runs.** One tap on that page also brings in the runs from before that day. You can stop
   and go on later. They count in your totals and don't change your plan. Their laps and heart rate curve
   come when you open a run on your phone, and until then a run only counts for a record with its whole
@@ -115,6 +116,15 @@ experimental: it hasn't been tried with a real watch yet.
 - **Finished runs come in.** Connect it under Settings, Health Connect, or in the welcome. Android then asks
   what the app may read. New runs come in when you open the app. A run on the day of a planned one marks it
   as done when it covers at least half of it.
+- **A notification when your run is in.** If you choose it, the app also looks in Health Connect while it's
+  closed, a few times a day on days with a hard run. That happens on your phone and sends nothing anywhere.
+  When your run is there, it asks how the run felt. Android asks you about notifications and about reading in
+  the background. If you refuse one, your runs still come in when you open the app. On some phones Health
+  Connect doesn't allow reading in the background. With intervals.icu connected too, you get one notification
+  per run.
+- **Add your past runs.** One tap on that page or on Activity also brings in the runs from before that day. For
+  those from more than 30 days before it, Android asks you once more, when its Health Connect can share them. They count in your totals and records and
+  don't change your plan. One you delete stays away, also when you look again.
 - **You choose which apps share.** Your running app or the app of your watch has to save its runs in Health
   Connect, which you turn on in that app. What comes with a run depends on that app.
 - **You choose what is read.** Your runs need "Exercise", and "Distance" to mark a planned run as done. You

@@ -2,6 +2,7 @@
 <resources>
     <string name="health_privacy_title">Deine Daten aus Health Connect</string>
     <string name="health_privacy_read">Plan Says Run liest deine Läufe und anderen Trainings aus Health Connect, mit Distanz, Geschwindigkeit, Herzfrequenz und Anstieg. Damit hakt die App deine geplanten Läufe ab und zeigt dir dein Training.</string>
+    <string name="health_privacy_optional">Nur wenn du es möchtest, liest sie auch deine früheren Läufe und sucht nach neuen, während sie geschlossen ist.</string>
     <string name="health_privacy_not_read">Die Route eines Laufs liest sie nie, und sie schreibt nichts in Health Connect.</string>
     <string name="health_privacy_kept">Was sie liest, bleibt auf diesem Telefon und in seinem verschlüsselten Backup. Nur wenn du deinen eigenen Server verbindest, kommt es auch dorthin.</string>
     <string name="health_privacy_never">Es wird nie für Werbung benutzt und nie verkauft.</string>

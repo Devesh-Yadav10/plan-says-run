@@ -86,7 +86,8 @@ it('reads Health history runs before the import window, with their source app', 
   expectTypeOf<RunImportPlugin['historyRuns']>().returns.resolves.toEqualTypeOf<{
     runs: NativeHistoryRun[];
   }>();
-  expectTypeOf<NativeHistoryRun>().not.toHaveProperty('steps');
+  // Only Android gives them
+  expectTypeOf<NativeHistoryRun['steps']>().toEqualTypeOf<NativeFoundRun['steps'] | undefined>();
   expectTypeOf<NativeHistoryRun>().not.toHaveProperty('planId');
   expectTypeOf<RunImportStatus>().toHaveProperty('historyAsked').toEqualTypeOf<boolean>();
 });
@@ -131,6 +132,12 @@ it('takes the days a run is expected on, and hands over a tapped notice', () => 
   expectTypeOf<Parameters<RunChecksPlugin['setDays']>[0]['days']>().toEqualTypeOf<
     readonly { date: string; distanceM?: number; movingS?: number }[]
   >();
+  expectTypeOf<Parameters<RunChecksPlugin['setDays']>[0]>()
+    .toHaveProperty('since')
+    .toEqualTypeOf<string | undefined>();
+  expectTypeOf<Parameters<RunChecksPlugin['setDays']>[0]['held']>().toEqualTypeOf<
+    readonly { start: string; end: string }[]
+  >();
   expectTypeOf<RunCheckStatus['notifications']>().toEqualTypeOf<'on' | 'ask' | 'off'>();
   expectTypeOf<RunCheckStatus['found']>().toEqualTypeOf<boolean>();
   expectTypeOf<RunCheckStatus['phoneAsks']>().toEqualTypeOf<boolean>();
@@ -157,10 +164,19 @@ it('says how the phone, the permissions and the held runs of Health Connect stan
     granted: ['runs', 'distance', 'heartRate'],
     since: '2026-12-28',
     waiting: 1,
+    past: false,
+    offersHistory: true,
+    background: 'ask',
   };
   expect(status.connected).toBe(true);
   expectTypeOf<
     HealthConnectPlugin['connect']
+  >().returns.resolves.toEqualTypeOf<HealthConnectStatus>();
+  expectTypeOf<
+    HealthConnectPlugin['addPastRuns']
+  >().returns.resolves.toEqualTypeOf<HealthConnectStatus>();
+  expectTypeOf<
+    HealthConnectPlugin['allowBackground']
   >().returns.resolves.toEqualTypeOf<HealthConnectStatus>();
   expectTypeOf<HealthConnectPlugin['forget']>().parameters.toEqualTypeOf<
     [{ workoutIds: string[] }]

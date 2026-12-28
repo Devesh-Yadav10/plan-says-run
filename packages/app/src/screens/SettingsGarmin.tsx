@@ -4,6 +4,7 @@ import type { IsoDate } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
 import { GarminConnectSteps, INTERVALS_CONNECTIONS } from '../components/GarminConnectSteps';
+import { NoticeRow } from '../components/NoticeRow';
 import { SheetForm } from '../components/SheetForm';
 import { Button } from '../components/ui/Button';
 import { Group } from '../components/ui/Group';
@@ -197,27 +198,6 @@ function PastRuns({ past }: { past: PastSync }) {
   );
 }
 
-// Whether a notification says that a run is in
-function NoticeRow({ checks }: { checks: RunChecksState }) {
-  const { row } = useText().garmin.runs.notice;
-  const { notifications, explain, openSettings } = checks;
-  const keepsFocus = useKeptFocus(notifications);
-  if (notifications === undefined) return null;
-  return (
-    <div {...keepsFocus} className="rows">
-      {notifications === 'on' ? (
-        <Row {...row.on} ownWords />
-      ) : (
-        <Row
-          {...row[notifications]}
-          ownWords
-          onClick={notifications === 'ask' ? explain : openSettings}
-        />
-      )}
-    </div>
-  );
-}
-
 // problem: of the sign-in that the offer started
 function FinishedRuns({
   garmin,
@@ -256,7 +236,7 @@ function FinishedRuns({
   return (
     <Group label={runs.label} note={isOver ? undefined : runs.note}>
       <Row title={title} ownWords sub={sub} end={<StatusDot tone={tone} />} />
-      <NoticeRow checks={checks} />
+      {checks.looksAt.intervals && <NoticeRow checks={checks} looks={runs.notice.looks} />}
       {state.kind !== 'ended' && <PastRuns past={past} />}
     </Group>
   );

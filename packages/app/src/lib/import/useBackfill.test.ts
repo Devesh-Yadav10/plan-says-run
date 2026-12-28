@@ -13,9 +13,18 @@ import type { BackfillState } from './backfill';
 import { useBackfill } from './useBackfill';
 
 const plugin = vi.hoisted(() => ({
+  status: vi.fn(),
   historyCount: vi.fn(),
   historyRuns: vi.fn(),
+  markHandled: vi.fn(),
 }));
+const platform = vi.hoisted(() => ({ name: 'ios' }));
+vi.mock('@capacitor/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@capacitor/core')>();
+  return { ...core, Capacitor: { ...core.Capacitor, getPlatform: () => platform.name } };
+});
+const replaced = vi.hoisted(() => ({ is: false }));
+vi.mock('../health/forget', () => ({ isTrainingReplaced: () => replaced.is }));
 vi.mock('@plansays/capacitor-watch', () => ({ RunImport: plugin }));
 const flushStorage = vi.hoisted(() => vi.fn());
 vi.mock('../storage', async (importOriginal) => ({
@@ -81,6 +90,8 @@ describe('useBackfill', () => {
     expect(result.current.progress).toEqual({ read: 2, total: 2, at: page2[0]?.end });
     expect(result.current.failed).toBe(false);
     expect(stored()).toMatchObject({ done: true, read: 2 });
+    // The iPhone's plugin keeps no list of past runs
+    expect(plugin.markHandled).not.toHaveBeenCalled();
   });
 
   it('saves and flushes the records before the cursor', async () => {
@@ -244,7 +255,7 @@ describe('useBackfill', () => {
     await act(() => Promise.resolve());
     expect(plugin.historyCount).not.toHaveBeenCalled();
     expect(plugin.historyRuns).not.toHaveBeenCalled();
-    expect(result.current).toEqual({ progress: undefined, done: false, failed: false });
+    expect(result.current).toMatchObject({ progress: undefined, done: false, failed: false });
   });
 
   it('counts again on resume when Health had no runs', async () => {
@@ -288,5 +299,238 @@ describe('useBackfill', () => {
     renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns, runsUnwritten }));
     await act(() => Promise.resolve());
     expect(plugin.historyRuns).not.toHaveBeenCalled();
+  });
+});
+
+describe('useBackfill on Android', () => {
+  const ids = () => saveRuns.mock.calls.map(([r]) => r.map((x) => x.id));
+  const acked = () =>
+    plugin.markHandled.mock.calls.map(([o]) => (o as { workoutIds: string[] }).workoutIds);
+  const opened = (active = true, storedIds: string[] = []) =>
+    renderHook(
+      (props: { active: boolean }) =>
+        useBackfill({ ...props, storedIds, dispatchRuns, runsUnwritten }),
+      {
+        initialProps: { active },
+      },
+    );
+  const later = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60_000);
+  let error: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    platform.name = 'android';
+    replaced.is = false;
+    plugin.markHandled.mockResolvedValue(undefined);
+    plugin.status.mockResolvedValue({ historyAsked: true });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    platform.name = 'ios';
+    vi.useRealTimers();
+    plugin.markHandled.mockReset();
+    plugin.status.mockReset();
+  });
+
+  it('acknowledges the runs of a page once they are on disk, and before the cursor moves', async () => {
+    const order: string[] = [];
+    flushStorage.mockImplementation(async (keys: string[]) => void order.push(keys.join()));
+    plugin.markHandled.mockImplementation(async () => void order.push('acknowledged'));
+    const { result } = opened();
+    await waitFor(() => expect(result.current.done).toBe(true));
+    expect(order.slice(0, 3)).toEqual([RUN_SUMMARIES_KEY, 'acknowledged', BACKFILL_KEY]);
+    expect(acked()).toEqual([['b'], ['a']]);
+  });
+
+  it('acknowledges also a run it holds already or leaves out', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns
+      .mockResolvedValueOnce({ runs: [...page1, { ...page2[0], distanceM: -1 }] })
+      .mockResolvedValue({ runs: [] });
+    const { result } = opened(true, ['b']);
+    await waitFor(() => expect(result.current.done).toBe(true));
+    expect(ids()).toEqual([]);
+    expect(acked()).toEqual([['b', 'a']]);
+  });
+
+  it('acknowledges nothing that was not saved, and goes on from there after a return', async () => {
+    saveRuns.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const { result } = opened();
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(acked()).toEqual([['b']]);
+    expect(stored()).toMatchObject({ before: page1[0]?.end, read: 1 });
+    expect(error.mock.calls).toEqual([['Reading past runs failed: Error']]);
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns.mockResolvedValueOnce({ runs: page2 }).mockResolvedValue({ runs: [] });
+    later(15);
+    await visible();
+    await waitFor(() => expect(result.current.done).toBe(true));
+    expect(acked()).toEqual([['b'], ['a']]);
+    expect(plugin.historyCount).toHaveBeenCalledOnce();
+    expect(result.current.progress).toMatchObject({ read: 2, total: 2 });
+  });
+
+  it('acknowledges nothing while other training takes the place of this one', async () => {
+    replaced.is = true;
+    opened();
+    await waitFor(() => expect(saveRuns).toHaveBeenCalledOnce());
+    await act(() => Promise.resolve());
+    expect(plugin.markHandled).not.toHaveBeenCalled();
+    expect(stored()).toBeNull();
+  });
+
+  it('moves no cursor from then on, also past a page without runs', async () => {
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns.mockResolvedValueOnce({ runs: page1 }).mockImplementationOnce(async () => {
+      replaced.is = true;
+      localStorage.removeItem(BACKFILL_KEY);
+      return { runs: [] };
+    });
+    const { result } = opened();
+    await waitFor(() => expect(plugin.historyRuns).toHaveBeenCalledTimes(2));
+    await act(() => Promise.resolve());
+    expect(stored()).toBeNull();
+    expect(result.current.done).toBe(false);
+  });
+
+  it("remembers that there were none, and doesn't count again by itself", async () => {
+    plugin.historyCount.mockResolvedValue({ total: 0, before: WINDOW });
+    const first = opened();
+    await waitFor(() => expect(first.result.current.done).toBe(true));
+    await visible();
+    first.unmount();
+    expect(opened().result.current).toMatchObject({ done: true, progress: { read: 0, total: 0 } });
+    await act(() => Promise.resolve());
+    expect(plugin.historyCount).toHaveBeenCalledOnce();
+  });
+
+  it('looks again from the start when asked, and only then', async () => {
+    const { result } = opened();
+    await waitFor(() => expect(result.current.done).toBe(true));
+    plugin.historyCount.mockResolvedValue({ total: 0, before: WINDOW });
+    await visible();
+    expect(plugin.historyCount).toHaveBeenCalledOnce();
+    act(() => result.current.restart());
+    await waitFor(() => expect(result.current.progress).toEqual({ read: 0, total: 0 }));
+    expect(plugin.historyCount).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual([['b'], ['a']]);
+  });
+
+  it('a page under way when it starts again saves its runs but moves no cursor', async () => {
+    let answer: () => void = () => undefined;
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns
+      .mockReturnValueOnce(new Promise((r) => (answer = () => r({ runs: page1 }))))
+      .mockResolvedValueOnce({ runs: page2 })
+      .mockResolvedValue({ runs: [] });
+    const { result } = opened();
+    await waitFor(() => expect(plugin.historyRuns).toHaveBeenCalledOnce());
+    plugin.historyCount.mockResolvedValue({ total: 1, before: WINDOW });
+    act(() => result.current.restart());
+    answer();
+    await waitFor(() => expect(result.current.done).toBe(true));
+    expect(plugin.historyCount).toHaveBeenCalledTimes(2);
+    expect(plugin.historyRuns.mock.calls[1]?.[0]).toMatchObject({ before: WINDOW });
+    expect(acked()).toEqual([['b'], ['a']]);
+    expect(result.current.progress).toMatchObject({ read: 1, total: 1 });
+  });
+
+  it('forgets how far it came once the connection is gone, also with a page under way', async () => {
+    let fail: () => void = () => undefined;
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns
+      .mockResolvedValueOnce({ runs: page1 })
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = () => reject(new Error('private')))));
+    const { result, rerender } = opened();
+    await waitFor(() => expect(plugin.historyRuns).toHaveBeenCalledTimes(2));
+    expect(stored()).toMatchObject({ read: 1 });
+    rerender({ active: false });
+    act(() => result.current.forget());
+    await act(async () => fail());
+    expect(stored()).toBeNull();
+    expect(result.current).toMatchObject({ progress: undefined, done: false, failed: false });
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('goes on at once when asked after a failure', async () => {
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns
+      .mockResolvedValueOnce({ runs: page1 })
+      .mockRejectedValueOnce(new Error('private'));
+    const { result } = opened();
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    plugin.historyRuns.mockResolvedValueOnce({ runs: page2 }).mockResolvedValue({ runs: [] });
+    act(() => result.current.goOn());
+    expect(result.current.failed).toBe(false);
+    await waitFor(() => expect(result.current.done).toBe(true));
+    expect(plugin.historyCount).toHaveBeenCalledOnce();
+  });
+
+  // Health Connect limits how much an app may ask
+  it('goes on by itself only 15 minutes after a failure', async () => {
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns.mockRejectedValue(new Error('private'));
+    const { result, rerender } = opened();
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    later(14);
+    await visible();
+    rerender({ active: false });
+    rerender({ active: true });
+    await act(() => Promise.resolve());
+    expect(plugin.historyRuns).toHaveBeenCalledOnce();
+    expect(result.current.failed).toBe(true);
+    later(1);
+    plugin.historyRuns.mockResolvedValueOnce({ runs: page1 }).mockResolvedValue({ runs: [] });
+    await visible();
+    await waitFor(() => expect(result.current.done).toBe(true));
+  });
+
+  it('does not go on at once after a failure when the runner came back meanwhile', async () => {
+    let fail: () => void = () => undefined;
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = () => reject(new Error('private')))))
+      .mockResolvedValue({ runs: [] });
+    const { result } = opened();
+    await waitFor(() => expect(plugin.historyRuns).toHaveBeenCalledOnce());
+    await visible();
+    await act(async () => fail());
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(plugin.historyRuns).toHaveBeenCalledOnce();
+  });
+
+  it('a disconnect while a page is read is no failure', async () => {
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns.mockImplementationOnce(async () => {
+      plugin.status.mockResolvedValue({ historyAsked: false });
+      throw new Error('private');
+    });
+    const { result } = opened();
+    await waitFor(() => expect(plugin.status).toHaveBeenCalledOnce());
+    await act(() => Promise.resolve());
+    expect(result.current.failed).toBe(false);
+    expect(error).not.toHaveBeenCalled();
+    expect(plugin.historyRuns).toHaveBeenCalledOnce();
+  });
+
+  // Android lets an app read only while it is on the screen
+  it('waits while the app is off the screen, which is no failure', async () => {
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns.mockResolvedValueOnce({ runs: page1 }).mockImplementationOnce(async () => {
+      state.mockReturnValue('hidden');
+      throw new Error('private');
+    });
+    const { result } = opened();
+    await waitFor(() => expect(plugin.historyRuns).toHaveBeenCalledTimes(2));
+    await act(() => Promise.resolve());
+    expect(result.current.failed).toBe(false);
+    plugin.historyRuns.mockResolvedValueOnce({ runs: page2 }).mockResolvedValue({ runs: [] });
+    await visible();
+    expect(plugin.historyRuns).toHaveBeenCalledTimes(2);
+    state.mockReturnValue('visible');
+    await visible();
+    await waitFor(() => expect(result.current.done).toBe(true));
   });
 });

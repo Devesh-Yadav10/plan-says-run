@@ -6,8 +6,11 @@ import android.content.Intent
 import android.os.Parcel
 import androidx.activity.result.ActivityResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -73,29 +76,33 @@ class RunNoticeTest {
         val now = ZonedDateTime.parse("2026-12-28T13:00:00+01:00[Europe/Budapest]")
         val store = RunCheckStore(phone.app)
         store.change { it.withPlan(CheckPlan(today, listOf(CheckDay(today, 5000.0, null)), words)).copy(wasAsked = true) }
-        val run = ListedActivity(
-            id = "i1", source = "COROS", type = "Run", start = "2026-12-28T10:00:00Z",
-            startLocal = "2026-12-28T11:00:00", elapsedS = 1900.0, movingS = 1800.0, distanceM = 6000.0,
-            analyzed = "2026-12-28T11:00:00Z",
-        )
-        var requests = 0
+        val times = Span(Instant.parse("2026-12-28T10:00:00Z"), Instant.parse("2026-12-28T10:31:40Z"))
+        val run = FinishedRun("i1", today, times, movingS = 1800.0, distanceM = 6000.0, isAnalyzed = true)
+        val requests = AtomicInteger()
         val list = object : RunList {
-            override fun ask(oldest: LocalDate, newest: LocalDate): Answer {
-                requests++
+            override val since = today
+            override fun ask(oldest: LocalDate, newest: LocalDate, newOnes: (List<TimedRun>) -> Set<String>): Answer {
+                requests.incrementAndGet()
                 return Answer.Runs(listOf(run))
             }
             override fun stop() = Unit
         }
-        fun check(at: ZonedDateTime) = RunCheck(RunCheckStore(phone.app), notice, { list }, { emptySet() }).run(at)
+        fun check(at: ZonedDateTime, source: CheckSource = CheckSource.INTERVALS) =
+            RunCheck(source, RunCheckStore(phone.app), notice, { _, _ -> list }, { emptySet() }).run(at)
 
-        check(now)
+        // Both jobs at the same time
+        val checks = CheckSource.entries.map { thread { check(now, it) } }
+        checks.forEach(Thread::join)
         phone.waitUntil("the run is shown") { phone.shown.size == 1 }
         notice.remove()
         phone.waitUntil("it is gone") { phone.shown.isEmpty() }
-        check(now.plusMinutes(1))
-        check(now.withHour(21))
+        val before = requests.get()
+        for (source in CheckSource.entries) {
+            check(now.plusMinutes(1), source)
+            check(now.withHour(21), source)
+        }
         Thread.sleep(500)
-        assertEquals(1, requests)
+        assertEquals(before, requests.get())
         assertEquals(emptyList<Any>(), phone.shown)
     }
 }

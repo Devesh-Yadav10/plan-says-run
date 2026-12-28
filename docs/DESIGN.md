@@ -667,7 +667,8 @@ From top to bottom: header, Health history, volume, records, fitness, all time, 
 - **Header:** "Activity", with the distance of this month under it ("42.3 km in December") once there is
   a run this month. The round button opens Settings.
 - **Notices:** saved runs that couldn't be read, and how many, as panels at the top.
-- **Health history:** a panel that asks to read the runs ("Read my runs"), a progress bar while it reads
+- **Health history,** from Apple Health, or from Health Connect once it is connected: a panel that asks to read
+  the runs ("Read my runs"), a progress bar while it reads
   ("Now at March 2019"; runs fill in as they come), or a notice that none were found or some failed.
 - **Volume:** a Week / Month / Year / All switch (Month on first open) and, except for All, a ‹ period ›
   stepper; the distance, time and run count of the period; an `ink` bar chart. The bars are days, the
@@ -919,8 +920,9 @@ with a note under it, and once connected a second one, "Finished runs". Back goe
     when the access ended or Garmin stopped sharing. Connect again stays in the first group only.
   - **Notification** (Android), a row under the status, left out when finished runs aren't allowed, their
     access ended or Garmin stopped sharing. "Notification after a run" says when the app looks while it's
-    closed. Before Android was asked it is "Get a notification after a run", which opens the sheet below.
-    When refused it is "Notifications are off", which opens Android's settings.
+    closed and how often, here only at intervals.icu. Before Android was asked it is "Get a notification after
+    a run", which opens the sheet below. When refused it is "Notifications are off", which opens Android's
+    settings.
   - **Past runs,** a row under the status, left out when finished runs aren't allowed or their access ended. It
     has no dot. A tap on the row starts it, goes on or tries again:
 
@@ -933,11 +935,17 @@ with a note under it, and once connected a second one, "Finished runs". Back goe
     | Failed | Couldn't add all your past runs | The same. When the start itself could not be saved, only "Tap to try again." |
     | Access ended | Access ended | "Connect again to go on adding your past runs."; no tap |
     | Done | 612 past runs added, or No past runs found | "Tap to look again.", after a sentence on Garmin activities that were left out, if any |
-- **"Know when your run is in"** (Android), a sheet before the app looks while closed: what it looks for
-  and how often. The second paragraph says, from Android 13 on, that the phone asks next and that without
-  the permission the app only looks when opened; on older versions, that the looking starts with Continue and
-  stops with notifications turned off in Android's settings. "Not now" asks and starts nothing. It comes once
-  by itself, on Today or this page, when a hard run is planned within 14 days.
+- **"Know when your run is in"** (Android), a sheet before the app looks while closed, one for intervals.icu
+  and Health Connect. The first paragraph says where it looks and how often, and names only the ones that are
+  connected. For Health Connect it adds that this happens on the phone and sends nothing anywhere. The second
+  says what Android asks next, and what the app does without it:
+  - about notifications (from Android 13 on), about reading Health Connect in the background, or about both,
+    one after the other. When notifications are refused, the second question doesn't come;
+  - when Android asks nothing, that the looking starts with Continue and stops with notifications turned off in
+    Android's settings.
+
+  "Not now" asks and starts nothing. It comes once by itself, on Today or the page of either, when a hard run
+  is planned within 14 days. It doesn't come again when the other one is connected later.
 - **The notification** says "Your run is here" and "How did it feel?", never a distance or a name. It has a
   channel of its own, "Finished runs", and opens Today of that day.
 - Today has a row that leads here when runs don't reach the watch, never for a lost connection or for
@@ -955,12 +963,33 @@ it. Back goes to Settings. Nothing but the title shows until the state is known.
 | Not on this phone | "Not available on this phone", without a note |
 | Not installed, or too old | "Install Health Connect" or "Update Health Connect", which opens the Play Store |
 | Not connected | "Get your finished runs", which opens the sheet below. After a refusal also "Open Health Connect" |
-| Connected | A status row, and "Disconnect" with a sheet that says what stays |
+| Connected | A status row, a row for the notification, a row for past runs, and "Disconnect" with a sheet that says what stays |
 
 - **Status row,** the most pressing first: "Isn't being updated" with what to do when stored training can't be
   read (amber, and no note then), "Health Connect didn't answer" (amber), "On" with "Not allowed:
   distance, heart rate" (amber, a tap opens Health Connect), "On" with "1 run is waiting for its distance"
   (green), and "On" with "Runs since 28 Dec 2026" (green). What isn't allowed has the names Android uses.
+- **Notification,** a row without a dot, left out while stored training can't be read. As on the Garmin, COROS and
+  Suunto page, but about looking in Health Connect, and with one more state:
+
+  | State | Title | Under it |
+  | --- | --- | --- |
+  | Android wasn't asked | Get a notification after a run | When it looks; a tap opens the sheet "Know when your run is in" |
+  | Notifications refused | Notifications are off | A tap opens Android's settings |
+  | Only notifications allowed | Only looks when you open it | What it would do; a tap asks Android. Once that was refused: how to allow it, and a tap opens Health Connect |
+  | Not possible on this phone | Only looks when you open it | That Health Connect doesn't let it; no tap |
+  | Both allowed | Notification after a run | When it looks, and that this sends nothing anywhere; no tap |
+
+- **Past runs,** a row without a dot, left out while stored training can't be read. A tap asks, tries again or
+  looks again. The Health history panel of Activity offers and shows the same, and names Health Connect.
+
+  | State | Title | Under it |
+  | --- | --- | --- |
+  | Not asked yet | Add your past runs | From before which day, and that Android may ask about those older than 30 days |
+  | Reading | Adding your past runs… | "Looking for runs…", then "240 of 1240 read, back to 3 Mar 2025."; no tap |
+  | Failed | Couldn't add all your past runs | How far it came, "Tap to try again.", and that it also goes on by itself when the app is opened later |
+  | Done | 612 past runs read, or No new past runs found | "Tap to look again.", or that runs from more than 30 days before aren't allowed, and how to allow them. Where Health Connect has no such permission, that this phone only gives the last 30 days before the connection |
+
 - **The note** says that new runs come in when the app is opened, that the running app or the app of the watch
   has to share them, that a run from intervals.icu too counts once, and that this is experimental. A refusal is
   said before it, and so is a connection that failed: to try again in a moment, and if it keeps failing to close the

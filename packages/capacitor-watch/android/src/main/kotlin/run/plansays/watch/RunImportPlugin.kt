@@ -7,7 +7,7 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import java.time.Instant
-import java.time.temporal.ChronoUnit
+import java.time.format.DateTimeParseException
 
 // Finished runs from Health Connect, for the same calls as on the iPhone. What only Apple has, such as an
 // effort, a date of birth or a workout of the plan, is never there. Open for the tests, which run it
@@ -29,6 +29,7 @@ open class RunImportPlugin : Plugin() {
 
     @PluginMethod
     fun reset(call: PluginCall) {
+        stopRunCheck(context, CheckSource.HEALTH)
         HealthWork.stopAll()
         HealthWork.start(context, call) {
             reset()
@@ -53,11 +54,23 @@ open class RunImportPlugin : Plugin() {
     }
 
     @PluginMethod
-    fun historyCount(call: PluginCall) =
-        call.resolve(JSObject().put("total", 0).put("before", Instant.now().truncatedTo(ChronoUnit.SECONDS).toString()))
+    fun historyCount(call: PluginCall) = HealthWork.start(context, call) {
+        val count = pastCount()
+        JSObject().put("total", count.total).put("before", count.before.toString())
+    }
 
     @PluginMethod
-    fun historyRuns(call: PluginCall) = call.resolve(JSObject().put("runs", JSArray()))
+    fun historyRuns(call: PluginCall) {
+        val before = call.getString("before")?.let(::instantOf)
+            ?: return call.reject("before must be a time", "failed")
+        val limit = call.getInt("limit")?.takeIf { it > 0 }
+            ?: return call.reject("limit must be a number above 0", "failed")
+        val excluding = idsOf(call, "excluding") ?: return
+        HealthWork.start(context, call) {
+            val runs = pastRuns(before, excluding.toSet(), limit)
+            JSObject().put("runs", JSArray(runs.map { it.toJson(nameOf(it.session.packageName)) }))
+        }
+    }
 
     @PluginMethod
     fun markHandled(call: PluginCall) {
@@ -99,12 +112,18 @@ open class RunImportPlugin : Plugin() {
 }
 
 // Rejects the call when they are no texts
-internal fun idsOf(call: PluginCall): List<String>? {
-    val list = call.data.optJSONArray("workoutIds")
+internal fun idsOf(call: PluginCall, name: String = "workoutIds"): List<String>? {
+    val list = call.data.optJSONArray(name)
     val ids = list?.let { List(it.length(), it::opt).filterIsInstance<String>() }
     if (ids != null && ids.size == list.length()) return ids
-    call.reject("workoutIds must be an array of workout ids", "failed")
+    call.reject("$name must be an array of workout ids", "failed")
     return null
+}
+
+private fun instantOf(text: String): Instant? = try {
+    Instant.parse(text)
+} catch (_: DateTimeParseException) {
+    null
 }
 
 private fun HealthStatus.toImportJson() = JSObject()

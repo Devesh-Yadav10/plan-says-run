@@ -8,7 +8,8 @@ export const asPhone = (
   language: string,
   data: Record<string, unknown>,
   key?: string,
-  health?: object,
+  // checks: what RunChecks says beside it
+  health?: { checks?: object; [part: string]: unknown },
 ) =>
   page.addInitScript(
     ({ platform, spoken, stored, key, health }) => {
@@ -44,13 +45,20 @@ export const asPhone = (
         getKey: () => (keychain.key === undefined ? {} : { key: keychain.key }),
         setKey: ({ key }) => void (keychain.key = key),
         deleteKey: () => void (keychain.key = undefined),
+        historyCount: () => new Promise(() => undefined),
+        historyRuns: () => new Promise(() => undefined),
       };
-      const healthConnect = { ...health };
+      const healthConnect: { checks?: object } = { ...health };
       const plugins = {
         AppSettings: ['region', 'setLanguage', 'setStatusBar'],
         Filesystem: ['readFile', 'readdir', 'writeFile', 'rename', 'deleteFile'],
         ServerConnect: ['getKey', 'setKey', 'deleteKey', 'signIn'],
-        ...(health && { HealthConnect: ['status', 'connect', 'disconnect'] }),
+        ...(health && {
+          HealthConnect: ['status', 'connect', 'disconnect', 'addPastRuns', 'allowBackground'],
+          RunChecks: ['status', 'setOffered', 'setDays'],
+          // It never answers, so past runs stay as the stored state has them
+          RunImport: ['historyCount', 'historyRuns'],
+        }),
       };
       Object.assign(window, {
         keychain,
@@ -61,7 +69,11 @@ export const asPhone = (
         CapacitorCustomPlatform: { name: platform, plugins: {} },
         Capacitor: {
           nativePromise: async (plugin: string, method: string, options: Options) =>
-            plugin === 'HealthConnect' ? { ...healthConnect } : (does[method]?.(options) ?? {}),
+            plugin === 'HealthConnect'
+              ? { ...healthConnect }
+              : plugin === 'RunChecks'
+                ? { offered: true, found: false, phoneAsks: true, ...healthConnect.checks }
+                : (does[method]?.(options) ?? {}),
           PluginHeaders: Object.entries(plugins).map(([name, methods]) => ({
             name,
             methods: methods.map((method) => ({ name: method, rtype: 'promise' })),

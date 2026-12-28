@@ -82,6 +82,7 @@ import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { useBackfill } from './lib/import/useBackfill';
 import { useHealthConnect } from './lib/health/useHealthConnect';
 import { useHealthHistory } from './lib/import/useHealthHistory';
+import type { HistoryAccess } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
 import { goBack, leaveSetup, replaceHash } from './lib/navigation';
 import { device, phone } from './lib/phone';
@@ -135,6 +136,7 @@ import { SettingsData } from './screens/SettingsData';
 import { SettingsCalendar } from './screens/SettingsCalendar';
 import { SettingsGarmin } from './screens/SettingsGarmin';
 import { SettingsHealth } from './screens/SettingsHealth';
+import type { HealthPast } from './screens/SettingsHealth';
 import { SettingsServer } from './screens/SettingsServer';
 import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
@@ -541,6 +543,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     enabled: !welcoming,
     unread: recordsUnread,
     runs: intervalsRuns.state,
+    health: healthConnect,
+    stored: runs,
     isChecking: intervalsRuns.isChecking,
     check: intervalsRuns.check,
   });
@@ -557,15 +561,43 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const { check: checkPastRuns } = pastRuns;
   runsAllowedRef.current = garmin.connection?.runsSince !== undefined;
   isCheckingRef.current = intervalsRuns.isChecking;
+  // On Android the past runs are of the present connection, and wait while part of the training is unread
+  const pastAccess = ((): HistoryAccess | undefined => {
+    if (health !== 'connect') return historyAccess;
+    const { status } = healthConnect;
+    if (!status?.connected || recordsUnread) return 'unavailable';
+    return status.past ? 'asked' : 'notAsked';
+  })();
   const backfill = useBackfill({
-    active: historyAccess === 'asked' && !welcoming,
+    active: pastAccess === 'asked' && !welcoming,
     storedIds: runIds,
     dispatchRuns,
     runsUnwritten: store.runsUnwritten,
   });
+  // What a connection before this one read says nothing about it
+  const { forget: forgetBackfill } = backfill;
+  const isPastUnasked = healthConnect.status?.phone === 'ready' && !healthConnect.status.past;
+  useEffect(() => {
+    if (isPastUnasked) forgetBackfill();
+  }, [isPastUnasked, forgetBackfill]);
+  const addPastRuns = async () => {
+    if (await healthConnect.addPastRuns()) backfill.restart();
+  };
+  const healthPast = ((): HealthPast | undefined => {
+    if (health !== 'connect' || pastAccess === 'unavailable') return undefined;
+    const onTap = () => void addPastRuns();
+    if (pastAccess === 'notAsked') return { kind: 'ask', onTap };
+    if (backfill.failed) return { kind: 'failed', ...backfill.progress, onTap: backfill.goOn };
+    return { kind: backfill.done ? 'done' : 'reading', ...backfill.progress, onTap };
+  })();
   const historyCard = ((): ComponentProps<typeof HealthHistoryCard> | undefined => {
-    if (historyAccess === 'notAsked') return { kind: 'ask', onAsk: () => void askHistory() };
-    if (historyAccess !== 'asked') return undefined;
+    if (pastAccess === 'notAsked') {
+      return {
+        kind: 'ask',
+        onAsk: () => void (health === 'connect' ? addPastRuns() : askHistory()),
+      };
+    }
+    if (pastAccess !== 'asked') return undefined;
     if (backfill.failed) return { kind: 'failed' };
     const { progress, done } = backfill;
     if (!done) return { kind: 'reading', ...progress };
@@ -581,7 +613,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     const none = noDetailsOf(readStorage);
     return counted.some((run) => run.location === 'outdoor' && canHaveDetails(run, none));
   }, [counted, route.name]);
-  const recordsPending = historyAccess === 'asked' && !backfill.done && !backfill.failed;
+  const recordsPending = pastAccess === 'asked' && !backfill.done && !backfill.failed;
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
@@ -1392,7 +1424,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           />
         )}
         {route.name === 'settingsHealth' && health === 'connect' && (
-          <SettingsHealth date={date} health={healthConnect} unread={recordsUnread} />
+          <SettingsHealth
+            date={date}
+            health={healthConnect}
+            unread={recordsUnread}
+            past={healthPast}
+            checks={checks}
+          />
         )}
         {route.name === 'settingsServer' && native && (
           <SettingsServer date={date} server={{ ...server, flow: connectFlow }} />
@@ -1474,9 +1512,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       )}
       {checks.asking &&
         splashOver &&
-        (route.name === 'today' || route.name === 'settingsGarmin') && (
+        (route.name === 'today' ||
+          route.name === 'settingsGarmin' ||
+          route.name === 'settingsHealth') && (
           <RunNoticeSheet
-            phoneAsks={checks.phoneAsks}
+            looksAt={checks.looksAt}
+            asks={checks.asks}
             onShown={checks.shown}
             onContinue={() => void checks.allow()}
             onNotNow={checks.notNow}

@@ -72,30 +72,42 @@ it('says how adding the past runs goes', () => {
   expect(past.stopped).toBe('Frühere Läufe weiter hinzufügen');
 });
 
+it('explains before it looks for runs where it looks, how often and what is asked', () => {
+  const { explain } = garmin.runs.notice;
+  expect(explain.title).toBe('Erfahre, wann dein Lauf da ist');
+  expect(explain.body({ intervals: true, health: false })).toBe(
+    'An Tagen mit einem harten Lauf kann Plan Says Run bei intervals.icu danach suchen, während die App geschlossen ist, höchstens zweimal am Tag. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
+  );
+  expect(explain.body({ intervals: false, health: true })).toBe(
+    'An Tagen mit einem harten Lauf kann Plan Says Run in Health Connect danach suchen, während die App geschlossen ist, ein paarmal am Tag. Das geschieht auf deinem Telefon, und dabei wird nichts verschickt. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
+  );
+  expect(explain.body({ intervals: true, health: true })).toBe(
+    'An Tagen mit einem harten Lauf kann Plan Says Run danach suchen, während die App geschlossen ist: bei intervals.icu höchstens zweimal am Tag und in Health Connect ein paarmal am Tag. Die Suche in Health Connect geschieht auf deinem Telefon, und dabei wird nichts verschickt. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
+  );
+  expect(explain.next({ notifications: true, background: false })).toBe(
+    'Als Nächstes fragt dich dein Telefon um Erlaubnis. Ohne sie sucht Plan Says Run nur, wenn du die App öffnest.',
+  );
+  expect(explain.next({ notifications: false, background: true })).toBe(
+    'Als Nächstes fragt dich Android, ob Plan Says Run Health Connect im Hintergrund lesen darf. Ohne diese Erlaubnis sucht die App dort nur, wenn du sie öffnest. Um die Suche später zu beenden, schalte die Benachrichtigungen in den Android-Einstellungen aus.',
+  );
+  expect(explain.next({ notifications: true, background: true })).toBe(
+    'Als Nächstes fragt dich Android zwei Dinge: ob du Benachrichtigungen möchtest und ob Plan Says Run Health Connect im Hintergrund lesen darf. Ohne Benachrichtigungen sucht Plan Says Run nur, wenn du die App öffnest. Ohne die zweite Erlaubnis sucht sie in Health Connect nur, wenn du sie öffnest.',
+  );
+  expect(explain.next({ notifications: false, background: false })).toBe(
+    'Die Suche beginnt, sobald du auf „Weiter“ tippst. Um sie zu beenden, schalte die Benachrichtigungen in den Android-Einstellungen aus.',
+  );
+});
+
 it('says that it can tell when a run is in, and how that stands', () => {
-  expect(garmin.runs.notice).toEqual({
-    explain: {
-      title: 'Erfahre, wann dein Lauf da ist',
-      body: 'An Tagen mit einem harten Lauf kann Plan Says Run bei intervals.icu danach suchen, während die App geschlossen ist, höchstens zweimal am Tag. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
-      phoneAsks:
-        'Als Nächstes fragt dich dein Telefon um Erlaubnis. Ohne sie sucht Plan Says Run nur, wenn du die App öffnest.',
-      startsNow:
-        'Die Suche beginnt, sobald du auf „Weiter“ tippst. Um sie zu beenden, schalte die Benachrichtigungen in den Android-Einstellungen aus.',
-    },
-    arrived: 'Dein Lauf ist da',
-    row: {
-      on: {
-        title: 'Benachrichtigung nach einem Lauf',
-        sub: 'An Tagen mit einem harten Lauf sucht Plan Says Run auch, während die App geschlossen ist, höchstens zweimal am Tag.',
-      },
-      ask: {
-        title: 'Nach einem Lauf benachrichtigt werden',
-        sub: 'An Tagen mit einem harten Lauf sucht Plan Says Run auch, während die App geschlossen ist, höchstens zweimal am Tag.',
-      },
-      off: {
-        title: 'Benachrichtigungen sind aus',
-        sub: 'Plan Says Run sucht nur nach neuen Läufen, wenn du die App öffnest. Tippe hier, um Benachrichtigungen in den Android-Einstellungen zu erlauben.',
-      },
-    },
+  const { notice } = garmin.runs;
+  expect(notice.arrived).toBe('Dein Lauf ist da');
+  expect(notice.on).toBe('Benachrichtigung nach einem Lauf');
+  expect(notice.ask).toBe('Nach einem Lauf benachrichtigt werden');
+  expect(notice.looks).toBe(
+    'An Tagen mit einem harten Lauf sucht Plan Says Run auch bei intervals.icu, während die App geschlossen ist, höchstens zweimal am Tag.',
+  );
+  expect(notice.off).toEqual({
+    title: 'Benachrichtigungen sind aus',
+    sub: 'Plan Says Run sucht nur nach neuen Läufen, wenn du die App öffnest. Tippe hier, um Benachrichtigungen in den Android-Einstellungen zu erlauben.',
   });
 });

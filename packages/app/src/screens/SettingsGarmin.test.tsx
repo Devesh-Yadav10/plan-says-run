@@ -391,7 +391,7 @@ describe('the finished runs on SettingsGarmin', () => {
 describe('the notification after a run on SettingsGarmin', () => {
   const RUNS = { kind: 'on', at: '2026-12-15T14:05:00', closed: false, unread: 0 } as const;
   const LOOKS =
-    "On days with a hard run, Plan Says Run also looks while it's closed, at most twice a day.";
+    "On days with a hard run, Plan Says Run also looks at intervals.icu while it's closed, at most twice a day.";
   const showWith = (
     notifications: RunChecksState['notifications'],
     state: RunsState = RUNS,
@@ -427,6 +427,23 @@ describe('the notification after a run on SettingsGarmin', () => {
     ['not allowed', 'ask', { kind: 'notAllowed' }],
   ])('is left out: %s', (_, notifications, state) => {
     showWith(notifications, state);
+    expect(screen.queryByText(ROW)).toBeNull();
+  });
+
+  it('is left out when only Health Connect is looked at', () => {
+    render(
+      <SettingsGarmin
+        date="2026-12-15"
+        healthConnect={undefined}
+        garmin={garminSync({ name: 'Anna', state: on() })}
+        runs={runsSync({ state: RUNS })}
+        past={pastSync()}
+        checks={runChecks({
+          notifications: 'on',
+          looksAt: { intervals: false, health: true },
+        })}
+      />,
+    );
     expect(screen.queryByText(ROW)).toBeNull();
   });
 

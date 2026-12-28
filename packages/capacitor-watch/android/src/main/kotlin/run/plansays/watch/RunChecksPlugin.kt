@@ -1,7 +1,6 @@
 package run.plansays.watch
 
 import android.Manifest
-import android.app.job.JobScheduler
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -17,7 +16,6 @@ import com.getcapacitor.annotation.PermissionCallback
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZonedDateTime
 import org.json.JSONException
 
 private const val NOTIFICATIONS = "notifications"
@@ -30,7 +28,8 @@ private const val NOTIFICATIONS = "notifications"
 )
 open class RunChecksPlugin(private val sdk: Int = Build.VERSION.SDK_INT) : Plugin() {
     // Below Android 13 notifications are on without a question
-    private val phoneAsks get() = sdk >= Build.VERSION_CODES.TIRAMISU
+    private val canAsk get() = sdk >= Build.VERSION_CODES.TIRAMISU
+    private val phoneAsks get() = asksForNotifications(notice.isAllowed, canAsk)
 
     private val store by lazy { RunCheckStore(context) }
     private val notice by lazy { RunNotice(context) }
@@ -43,11 +42,11 @@ open class RunChecksPlugin(private val sdk: Int = Build.VERSION.SDK_INT) : Plugi
         return JSObject()
             .put("notifications", notifications(state))
             .put("offered", state.isOffered)
-            .put("found", state.isRunWaiting(LocalDate.now(), readHandledRuns(context.filesDir)))
+            .put("found", state.isRunAtIntervals(LocalDate.now(), readHandledRuns(context.filesDir)))
             .put("phoneAsks", phoneAsks)
     }
 
-    private fun notifications(state: CheckState) = notificationsOf(notice.isAllowed, phoneAsks, state.wasAsked)
+    private fun notifications(state: CheckState) = notificationsOf(notice.isAllowed, canAsk, state.wasAsked)
 
     @PluginMethod
     fun setOffered(call: PluginCall) = saving(call) {
@@ -77,7 +76,7 @@ open class RunChecksPlugin(private val sdk: Int = Build.VERSION.SDK_INT) : Plugi
         try {
             store.locked {
                 store.change { it.copy(wasAsked = true) }
-                scheduleAfterApp()
+                scheduleAll()
             }
         } catch (e: IOException) {
             call?.reject("Could not save (${e.javaClass.simpleName})", "failed")
@@ -101,18 +100,18 @@ open class RunChecksPlugin(private val sdk: Int = Build.VERSION.SDK_INT) : Plugi
         val plan = try {
             checkPlanOf(call.data)
         } catch (_: JSONException) {
-            return call.reject("since, days and words must be the days of the checks", "invalidDays")
+            return call.reject("since, days, held and words must be the days of the checks", "invalidDays")
         }
         saving(call) {
             store.locked {
                 if (plan.days.isEmpty()) {
                     stopAll()
-                    store.change { it.withPlan(null) }
+                    store.change { it.withoutPlan(LocalDate.now()) }
                 } else {
-                    RunCheckJob.stopRunning()
+                    CheckSource.entries.forEach(RunCheckJob::stopRunning)
                     store.change { it.withPlan(plan) }
                     notice.nameChannel(plan.words.channel)
-                    scheduleAfterApp()
+                    scheduleAll()
                 }
             }
             call.resolve()
@@ -146,16 +145,11 @@ open class RunChecksPlugin(private val sdk: Int = Build.VERSION.SDK_INT) : Plugi
 
     // Before anything is saved, so that it stops also when that fails
     private fun stopAll() {
-        RunCheckJob.stopRunning()
-        context.getSystemService(JobScheduler::class.java).cancel(RUN_CHECK_JOB)
+        CheckSource.entries.forEach { stopRunCheck(context, it) }
         notice.remove()
     }
 
-    private fun scheduleAfterApp() {
-        val state = store.read()
-        val isWanted = notice.isAllowed && state.wasAsked
-        scheduleRunCheck(context, if (isWanted) state.afterApp(ZonedDateTime.now()) else Outcome.None)
-    }
+    private fun scheduleAll() = CheckSource.entries.forEach { scheduleAfterApp(context, it) }
 
     private fun saving(call: PluginCall, save: () -> Unit) = try {
         save()
@@ -167,9 +161,9 @@ open class RunChecksPlugin(private val sdk: Int = Build.VERSION.SDK_INT) : Plugi
     override fun handleOnStart() = store.locked {
         RunNotice.isOnScreen = true
         notice.remove()
-        // Such as after the runner turned notifications on again in Android's settings
-        val scheduler = context.getSystemService(JobScheduler::class.java)
-        if (scheduler.getPendingJob(RUN_CHECK_JOB) == null) scheduleAfterApp()
+        // Also when the runner leaves again before the check is over
+        CheckSource.entries.filter(RunCheckJob::stopRunning).forEach { scheduleAfterApp(context, it) }
+        scheduleMissingChecks(context)
     }
 
     override fun handleOnStop() {

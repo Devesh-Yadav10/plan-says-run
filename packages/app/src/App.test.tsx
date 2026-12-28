@@ -139,6 +139,8 @@ const healthConnect = vi.hoisted(() => ({
   status: vi.fn(),
   connect: vi.fn(),
   disconnect: vi.fn(),
+  addPastRuns: vi.fn(),
+  allowBackground: vi.fn(),
 }));
 const appSettings = vi.hoisted(() => ({
   region: vi.fn(),
@@ -254,7 +256,15 @@ const watchFinds = (
   runImport.foundRuns.mockResolvedValue({ runs, failed: 0, unreadable: [] });
 };
 
-const NOT_CONNECTED = { phone: 'ready', connected: false, granted: [], waiting: 0 };
+const NOT_CONNECTED = {
+  phone: 'ready',
+  connected: false,
+  granted: [],
+  waiting: 0,
+  past: false,
+  offersHistory: true,
+  background: 'ask',
+};
 
 // On Android the app only finds out that Health Connect isn't connected
 const expectNothingOfTheIPhone = () => {
@@ -1754,6 +1764,177 @@ describe('App', () => {
       expect(runImport.foundRuns).not.toHaveBeenCalled();
       expect(runImport.markHandled).not.toHaveBeenCalled();
       expect(localStorage.getItem(key)).toBe('null');
+    });
+
+    describe('and the check while the app is closed', () => {
+      type Sent = { since?: string; days: { date: string }[]; held: unknown[] };
+      const sent = () => runChecks.setDays.mock.calls.map(([o]) => o as Sent);
+      const noticesAre = (notifications: string, offered: boolean) => ({
+        ...{ notifications, offered, found: false, phoneAsks: true },
+      });
+      // With hard runs still to come
+      const day = '2027-01-10';
+      const done = { ...run, date: day, end: noonOn(day) };
+      done.start = new Date(Date.parse(done.end) - 3_600_000).toISOString();
+      const allowed = { ...connected, since: day };
+      beforeEach(() => {
+        vi.setSystemTime(new Date(`${day}T18:00:00`));
+        runImport.foundRuns.mockResolvedValue({
+          ...{ runs: [done], failed: 0, unreadable: [], late: [] },
+        });
+        healthConnect.status.mockResolvedValue({ ...allowed, background: 'on' });
+        answersImport(true);
+      });
+
+      it('hands over the days without intervals.icu, and the run once it is in', async () => {
+        render(<App />);
+        await waitFor(() =>
+          expect(sent().at(-1)?.held).toEqual([{ start: done.start, end: done.end }]),
+        );
+        expect(sent().at(-1)?.days.length).toBeGreaterThan(0);
+        for (const given of sent()) expect(given).not.toHaveProperty('since');
+      });
+
+      it('explains it on its page, and asks for both one after the other', async () => {
+        const order: string[] = [];
+        healthConnect.status.mockResolvedValue(allowed);
+        runChecks.status.mockResolvedValue(noticesAre('ask', false));
+        runChecks.requestNotifications.mockImplementation(async () => {
+          order.push('notifications');
+          return noticesAre('on', true);
+        });
+        healthConnect.allowBackground.mockImplementation(async () => {
+          order.push('background');
+          return { ...allowed, background: 'on' };
+        });
+        window.location.hash = '#/settings/health';
+        render(<App />);
+        const sheet = await screen.findByRole('dialog', { name: 'Know when your run is in' });
+        expect(sheet.textContent).toContain('Android asks two things next');
+        expect(sheet.textContent).not.toContain('intervals.icu');
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Continue' }));
+        await screen.findByText(/also looks in Health Connect while it's closed/);
+        expect(order).toEqual(['notifications', 'background']);
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+
+      it('leaves a runner who has notifications already a way to allow it, unasked', async () => {
+        healthConnect.status.mockResolvedValue(allowed);
+        healthConnect.allowBackground.mockResolvedValue(allowed);
+        window.location.hash = '#/settings/health';
+        render(<App />);
+        const row = await screen.findByRole('button', { name: /^Only looks when you open it/ });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(healthConnect.allowBackground).not.toHaveBeenCalled();
+        fireEvent.click(row);
+        await screen.findByText(/"Access data in the background"/);
+        expect(healthConnect.allowBackground).toHaveBeenCalledOnce();
+      });
+    });
+
+    describe('past runs', () => {
+      const past = {
+        ...run,
+        workoutId: 'hc-past',
+        start: '2026-06-01T10:00:00Z',
+        end: '2026-06-01T11:00:00Z',
+        date: '2026-06-01',
+      };
+      const asked = { ...connected, past: true };
+      // As the plugin: an acknowledged run is not given again
+      let left: unknown[];
+      beforeEach(() => {
+        vi.setSystemTime(new Date(`${last.date}T18:00:00`));
+        left = [past];
+        answersImport(true);
+        healthConnect.status.mockResolvedValue(connected);
+        healthConnect.addPastRuns.mockImplementation(async () => {
+          healthConnect.status.mockResolvedValue(asked);
+          return asked;
+        });
+        runImport.foundRuns.mockResolvedValue({ runs: [], failed: 0, unreadable: [], late: [] });
+        runImport.historyCount.mockImplementation(async () => ({
+          total: left.length,
+          before: `${last.date}T00:00:00Z`,
+        }));
+        runImport.historyRuns.mockImplementation(async () => ({ runs: left }));
+        runImport.markHandled.mockImplementation(async ({ workoutIds }) => {
+          if (workoutIds.includes('hc-past')) left = [];
+        });
+      });
+      const comeBack = () =>
+        act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+
+      it('come in once asked for, and mark and notify nothing', async () => {
+        window.location.hash = '#/activity';
+        render(<App />);
+        const ask = await screen.findByRole('button', { name: 'Read my runs' });
+        await waitFor(() => expect(runImport.finished).toHaveBeenCalled());
+        expect(runImport.historyCount).not.toHaveBeenCalled();
+        const plan = localStorage.getItem(PLAN_KEY);
+        fireEvent.click(ask);
+        await waitFor(() => expect(localStorage.getItem(BACKFILL_KEY)).toContain('"done":true'));
+        expect(localStorage.getItem(RUN_SUMMARIES_KEY)).toContain('hc-past');
+        expect(runImport.markHandled).toHaveBeenCalledWith({ workoutIds: ['hc-past'] });
+        expect(localStorage.getItem(PLAN_KEY)).toBe(plan);
+        expect(runImport.notify).not.toHaveBeenCalled();
+        expect(screen.queryByRole('button', { name: 'Read my runs' })).toBeNull();
+      });
+
+      it('look again finds no run that was taken in before', async () => {
+        window.location.hash = '#/settings/health';
+        render(<App />);
+        fireEvent.click(await screen.findByRole('button', { name: /^Add your past runs/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /^1 past run read/ }));
+        await screen.findByRole('button', { name: /^No new past runs found/ });
+        expect(runImport.historyCount).toHaveBeenCalledTimes(2);
+        expect(runImport.historyRuns).toHaveBeenCalledTimes(2);
+      });
+
+      it('are asked for anew after another connection', async () => {
+        localStorage.setItem(
+          BACKFILL_KEY,
+          JSON.stringify({ before: past.end, excluding: [], total: 1, read: 1, done: true }),
+        );
+        window.location.hash = '#/settings/health';
+        render(<App />);
+        fireEvent.click(await screen.findByRole('button', { name: /^Add your past runs/ }));
+        await screen.findByRole('button', { name: /^1 past run read/ });
+        expect(runImport.historyCount).toHaveBeenCalledOnce();
+      });
+
+      it('go on where they stopped at the next start', async () => {
+        healthConnect.status.mockResolvedValue(asked);
+        localStorage.setItem(
+          BACKFILL_KEY,
+          JSON.stringify({
+            before: '2026-07-01T00:00:00Z',
+            excluding: [],
+            total: 2,
+            read: 1,
+            done: false,
+          }),
+        );
+        window.location.hash = '#/settings/health';
+        render(<App />);
+        await screen.findByRole('button', { name: /^2 past runs read/ });
+        expect(runImport.historyCount).not.toHaveBeenCalled();
+        expect(healthConnect.addPastRuns).not.toHaveBeenCalled();
+      });
+
+      it('wait while the runs of the app cannot be read', async () => {
+        healthConnect.status.mockResolvedValue(asked);
+        localStorage.setItem(RUN_SUMMARIES_KEY, 'null');
+        window.location.hash = '#/settings/health';
+        render(<App />);
+        await comeBack();
+        expect(healthConnect.status).toHaveBeenCalledTimes(2);
+        expect(runImport.historyCount).not.toHaveBeenCalled();
+        // The page says why nothing comes in, and offers no past runs until it does
+        await screen.findByText("Isn't being updated");
+        screen.getByRole('button', { name: 'Disconnect' });
+        expect(screen.queryByText(/past run/i)).toBeNull();
+      });
     });
 
     it('says that no runs come in while the runs cannot be read', async () => {

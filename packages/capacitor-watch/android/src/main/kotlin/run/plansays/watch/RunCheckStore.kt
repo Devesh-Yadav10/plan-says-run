@@ -4,7 +4,10 @@ import android.content.Context
 import android.util.Log
 import java.io.File
 import java.io.IOException
+import java.time.DateTimeException
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -37,18 +40,30 @@ internal class RunCheckStore(context: Context) : CheckStates {
 
 private fun CheckState.toJson() = JSONObject()
     .put("plan", plan?.toJson())
-    .put("used", used?.let { JSONObject().put("date", it.date.toString()).put("index", it.index) })
-    .put("notified", notified?.let { JSONObject().put("date", it.date.toString()).put("ids", JSONArray(it.ids)) })
+    .put("used", used[CheckSource.INTERVALS]?.toJson())
+    .put("usedHealth", used[CheckSource.HEALTH]?.toJson())
+    .put("notified", notified?.toJson())
     .put("pausedUntil", pausedUntil)
     .put("ended", hasEnded)
     .put("offered", isOffered)
     .put("asked", wasAsked)
     .put("untapped", untapped?.toString())
 
+private fun Slot.toJson() = JSONObject().put("date", date.toString()).put("index", index)
+
+private fun Notified.toJson() = JSONObject()
+    .put("date", date.toString())
+    .put("runs", JSONArray(runs.map { it.span.toJson().put("id", it.id).put("source", it.source.job) }))
+
+private fun Span.toJson() = JSONObject().put("start", start.toString()).put("end", end.toString())
+
 private fun stateOf(json: JSONObject) = CheckState(
     plan = json.optJSONObject("plan")?.let(::checkPlanOf),
-    used = json.optJSONObject("used")?.let { Slot(it.day("date"), it.getInt("index")) },
-    notified = json.optJSONObject("notified")?.let { Notified(it.day("date"), textsOf(it.getJSONArray("ids"))) },
+    used = buildMap {
+        json.optJSONObject("used")?.let { put(CheckSource.INTERVALS, slotOf(it)) }
+        json.optJSONObject("usedHealth")?.let { put(CheckSource.HEALTH, slotOf(it)) }
+    },
+    notified = json.optJSONObject("notified")?.let(::notifiedOf),
     pausedUntil = json.getLong("pausedUntil"),
     hasEnded = json.getBoolean("ended"),
     isOffered = json.getBoolean("offered"),
@@ -56,8 +71,24 @@ private fun stateOf(json: JSONObject) = CheckState(
     untapped = if (json.has("untapped")) json.day("untapped") else null,
 )
 
+private fun slotOf(json: JSONObject) = Slot(json.day("date"), json.getInt("index"))
+
+private fun notifiedOf(json: JSONObject): Notified {
+    // Saved when there was only intervals.icu, without the times: no run is a copy of these
+    val ids = json.optJSONArray("ids")?.let(::textsOf)
+    val day = json.day("date")
+    val noTime = day.atStartOfDay(ZoneOffset.UTC).toInstant()
+    val runs = ids?.map { Told(it, CheckSource.INTERVALS, Span(noTime, noTime)) }
+        ?: json.getJSONArray("runs").objects().map { Told(it.text("id"), it.source(), it.span()) }
+    return Notified(day, runs)
+}
+
+private fun JSONObject.source(): CheckSource = getInt("source").let { job ->
+    CheckSource.entries.find { it.job == job } ?: throw JSONException("source is none")
+}
+
 private fun CheckPlan.toJson() = JSONObject()
-    .put("since", since.toString())
+    .put("since", since?.toString())
     .put(
         "days",
         JSONArray(
@@ -67,20 +98,31 @@ private fun CheckPlan.toJson() = JSONObject()
         ),
     )
     .put("words", JSONObject().put("channel", words.channel).put("title", words.title).put("body", words.body))
+    .put("held", JSONArray(held.map { it.toJson() }))
 
 // Also of what the app sends. Throws JSONException when something is missing or makes no sense
 internal fun checkPlanOf(json: JSONObject): CheckPlan {
-    val days = json.getJSONArray("days")
     val words = json.getJSONObject("words")
     return CheckPlan(
-        since = json.day("since"),
-        days = List(days.length()) { i ->
-            val day = days.getJSONObject(i)
-            CheckDay(day.day("date"), day.least("distanceM"), day.least("movingS"))
+        since = if (json.has("since")) json.day("since") else null,
+        days = json.getJSONArray("days").objects().map {
+            CheckDay(it.day("date"), it.least("distanceM"), it.least("movingS"))
         },
         words = Words(words.text("channel"), words.text("title"), words.text("body")),
+        // Missing in a state saved before it was there
+        held = if (json.has("held")) json.getJSONArray("held").objects().map { it.span() } else emptyList(),
     )
 }
+
+private fun JSONArray.objects(): List<JSONObject> = List(length(), ::getJSONObject)
+
+private fun JSONObject.span() = Span(instant("start"), instant("end"))
+
+private fun JSONObject.instant(name: String): Instant = try {
+    Instant.parse(text(name))
+} catch (_: DateTimeException) {
+    null
+}?.takeIf { it.atOffset(ZoneOffset.UTC).year in USABLE_YEARS } ?: throw JSONException("$name is no usable time")
 
 // getString would take a number for a text
 private fun JSONObject.text(name: String) = get(name) as? String ?: throw JSONException("$name is no text")

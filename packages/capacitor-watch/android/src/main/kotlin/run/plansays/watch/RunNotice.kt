@@ -66,6 +66,10 @@ internal fun dayOf(intent: Intent): LocalDate? = try {
     null
 }
 
+// Whether Android itself asks. It asks nothing when they are allowed already, as after an update from an
+// older version
+internal fun asksForNotifications(isAllowed: Boolean, canAsk: Boolean) = canAsk && !isAllowed
+
 // canAsk: Android asks from version 13 on. Swiping its question away counts as an answer. wasAsked: the
 // runner chose Continue, without which nothing looks, also where notifications are on by themselves
 internal fun notificationsOf(isAllowed: Boolean, canAsk: Boolean, wasAsked: Boolean): String = when {

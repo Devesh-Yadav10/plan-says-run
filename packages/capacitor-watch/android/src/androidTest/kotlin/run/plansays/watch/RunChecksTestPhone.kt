@@ -17,7 +17,8 @@ internal class RunChecksTestPhone {
     private val notifications = app.getSystemService(NotificationManager::class.java)
     private val jobs = app.getSystemService(JobScheduler::class.java)
 
-    val job: JobInfo? get() = jobs.getPendingJob(RUN_CHECK_JOB)
+    val job: JobInfo? get() = job(CheckSource.INTERVALS)
+    fun job(source: CheckSource): JobInfo? = jobs.getPendingJob(source.job)
     val shown: List<StatusBarNotification> get() = notifications.activeNotifications.toList()
 
     fun prepare() {
@@ -28,16 +29,19 @@ internal class RunChecksTestPhone {
     }
 
     fun empty() {
-        jobs.cancel(RUN_CHECK_JOB)
+        CheckSource.entries.forEach { jobs.cancel(it.job) }
         notifications.cancelAll()
         RunNotice.isOnScreen = false
-        app.getSharedPreferences("plansays.runChecks", Context.MODE_PRIVATE).edit().clear().commit()
+        for (name in listOf("plansays.runChecks", "plansays.health")) {
+            app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+        }
     }
 
-    fun runJobNow() = shell("cmd jobscheduler run -f ${app.packageName} $RUN_CHECK_JOB")
+    fun runJobNow(source: CheckSource = CheckSource.INTERVALS) =
+        shell("cmd jobscheduler run -f ${app.packageName} ${source.job}")
 
     // As when the job took too long
-    fun stopJobNow() = shell("cmd jobscheduler timeout ${app.packageName} $RUN_CHECK_JOB")
+    fun stopJobNow() = shell("cmd jobscheduler timeout ${app.packageName} ${CheckSource.INTERVALS.job}")
 
     private fun shell(command: String) {
         // Read to its end: below Android 10 a closed pipe ends the whole test run

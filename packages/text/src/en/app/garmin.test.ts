@@ -163,30 +163,42 @@ it('says how adding the past runs goes', () => {
   });
 });
 
+it('explains before it looks for runs where it looks, how often and what is asked', () => {
+  const { explain } = garmin.runs.notice;
+  expect(explain.title).toBe('Know when your run is in');
+  expect(explain.body({ intervals: true, health: false })).toBe(
+    "On days with a hard run, Plan Says Run can look for it at intervals.icu while the app is closed, at most twice a day. When it's there, you get a notification and can add how it felt.",
+  );
+  expect(explain.body({ intervals: false, health: true })).toBe(
+    "On days with a hard run, Plan Says Run can look for it in Health Connect while the app is closed, a few times a day. That happens on your phone and sends nothing anywhere. When it's there, you get a notification and can add how it felt.",
+  );
+  expect(explain.body({ intervals: true, health: true })).toBe(
+    "On days with a hard run, Plan Says Run can look for it while the app is closed: at intervals.icu at most twice a day, and in Health Connect a few times a day. Looking in Health Connect happens on your phone and sends nothing anywhere. When it's there, you get a notification and can add how it felt.",
+  );
+  expect(explain.next({ notifications: true, background: false })).toBe(
+    'Your phone asks for your permission next. Without it, Plan Says Run only looks when you open it.',
+  );
+  expect(explain.next({ notifications: false, background: true })).toBe(
+    "Android asks next whether Plan Says Run may read Health Connect in the background. Without that, it only looks there when you open it. To stop the checks later, turn off notifications in Android's settings.",
+  );
+  expect(explain.next({ notifications: true, background: true })).toBe(
+    'Android asks two things next: whether you want notifications, and whether Plan Says Run may read Health Connect in the background. Without notifications, it only looks when you open it. Without the second, it only looks in Health Connect when you open it.',
+  );
+  expect(explain.next({ notifications: false, background: false })).toBe(
+    "The checks start when you tap Continue. To stop them, turn off notifications in Android's settings.",
+  );
+});
+
 it('says that it can tell when a run is in, and how that stands', () => {
-  expect(garmin.runs.notice).toEqual({
-    explain: {
-      title: 'Know when your run is in',
-      body: "On days with a hard run, Plan Says Run can look for it at intervals.icu while the app is closed, at most twice a day. When it's there, you get a notification and can add how it felt.",
-      phoneAsks:
-        'Your phone asks for your permission next. Without it, Plan Says Run only looks when you open it.',
-      startsNow:
-        "The checks start when you tap Continue. To stop them, turn off notifications in Android's settings.",
-    },
-    arrived: 'Your run is here',
-    row: {
-      on: {
-        title: 'Notification after a run',
-        sub: "On days with a hard run, Plan Says Run also looks while it's closed, at most twice a day.",
-      },
-      ask: {
-        title: 'Get a notification after a run',
-        sub: "On days with a hard run, Plan Says Run also looks while it's closed, at most twice a day.",
-      },
-      off: {
-        title: 'Notifications are off',
-        sub: "Plan Says Run looks for new runs only when you open it. Tap to allow notifications in Android's settings.",
-      },
-    },
+  const { notice } = garmin.runs;
+  expect(notice.arrived).toBe('Your run is here');
+  expect(notice.on).toBe('Notification after a run');
+  expect(notice.ask).toBe('Get a notification after a run');
+  expect(notice.looks).toBe(
+    "On days with a hard run, Plan Says Run also looks at intervals.icu while it's closed, at most twice a day.",
+  );
+  expect(notice.off).toEqual({
+    title: 'Notifications are off',
+    sub: "Plan Says Run looks for new runs only when you open it. Tap to allow notifications in Android's settings.",
   });
 });

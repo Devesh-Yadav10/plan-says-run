@@ -1,11 +1,9 @@
 import type { IsoDate } from '@plansays/engine';
-import type { Device, GarminConnectProblem } from '../../codes.js';
+import type { Device, GarminConnectProblem, PhoneQuestions, RunCheckPlaces } from '../../codes.js';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 
 const AGAIN = 'Plan Says Run will try again the next time you open it.';
-const LOOKS_WHILE_CLOSED =
-  "On days with a hard run, Plan Says Run also looks while it's closed, at most twice a day.";
 
 const PROBLEMS: Record<GarminConnectProblem, string> = {
   noCalendar:
@@ -152,33 +150,41 @@ export const garminText = (f: Format, plural: Plural) => ({
               ? 'Connect Health Connect in Settings, and the runs may come in from there, if the Garmin Connect app shares them with it. Until then, mark them as done by hand.'
               : 'Mark your runs as done by hand for now.',
     }),
-    // On Android: looking for a run while the app is closed, and the notification that it is in.
-    // explain: before the phone asks
+    // On Android: looking for a run while the app is closed, there and in Health Connect, and the
+    // notification that it is in. explain: before the phone asks
     notice: {
       explain: {
         title: 'Know when your run is in',
-        body: "On days with a hard run, Plan Says Run can look for it at intervals.icu while the app is closed, at most twice a day. When it's there, you get a notification and can add how it felt.",
-        phoneAsks:
-          'Your phone asks for your permission next. Without it, Plan Says Run only looks when you open it.',
-        startsNow:
-          "The checks start when you tap Continue. To stop them, turn off notifications in Android's settings.",
+        body: ({ intervals, health }: RunCheckPlaces): string => {
+          const looks = !health
+            ? 'On days with a hard run, Plan Says Run can look for it at intervals.icu while the app is closed, at most twice a day.'
+            : !intervals
+              ? 'On days with a hard run, Plan Says Run can look for it in Health Connect while the app is closed, a few times a day. That happens on your phone and sends nothing anywhere.'
+              : 'On days with a hard run, Plan Says Run can look for it while the app is closed: at intervals.icu at most twice a day, and in Health Connect a few times a day. Looking in Health Connect happens on your phone and sends nothing anywhere.';
+          return `${looks} When it's there, you get a notification and can add how it felt.`;
+        },
+        next: ({ notifications, background }: PhoneQuestions): string => {
+          if (notifications && background)
+            return 'Android asks two things next: whether you want notifications, and whether Plan Says Run may read Health Connect in the background. Without notifications, it only looks when you open it. Without the second, it only looks in Health Connect when you open it.';
+          if (notifications)
+            return 'Your phone asks for your permission next. Without it, Plan Says Run only looks when you open it.';
+          if (background)
+            return "Android asks next whether Plan Says Run may read Health Connect in the background. Without that, it only looks there when you open it. To stop the checks later, turn off notifications in Android's settings.";
+          return "The checks start when you tap Continue. To stop them, turn off notifications in Android's settings.";
+        },
       },
       // The notification
       arrived: 'Your run is here',
-      row: {
-        on: {
-          title: 'Notification after a run',
-          sub: LOOKS_WHILE_CLOSED,
-        },
-        ask: {
-          title: 'Get a notification after a run',
-          sub: LOOKS_WHILE_CLOSED,
-        },
-        off: {
-          title: 'Notifications are off',
-          sub: "Plan Says Run looks for new runs only when you open it. Tap to allow notifications in Android's settings.",
-        },
+      // The row on this page and on that of Health Connect. ask: before the phone asked
+      on: 'Notification after a run',
+      ask: 'Get a notification after a run',
+      off: {
+        title: 'Notifications are off',
+        sub: "Plan Says Run looks for new runs only when you open it. Tap to allow notifications in Android's settings.",
       },
+      // Under on and ask, here
+      looks:
+        "On days with a hard run, Plan Says Run also looks at intervals.icu while it's closed, at most twice a day.",
     },
     // The runs from before that day, without their details until one is opened
     past: {

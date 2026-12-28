@@ -4,8 +4,6 @@ import type { Text } from '../../text.js';
 
 const plural = pluralIn('de');
 const AGAIN = 'Plan Says Run versucht es erneut, wenn du die App das nächste Mal öffnest.';
-const LOOKS_WHILE_CLOSED =
-  'An Tagen mit einem harten Lauf sucht Plan Says Run auch, während die App geschlossen ist, höchstens zweimal am Tag.';
 
 export const garminText = (f: Format): Text['garmin'] => ({
   row: {
@@ -140,27 +138,33 @@ export const garminText = (f: Format): Text['garmin'] => ({
     notice: {
       explain: {
         title: 'Erfahre, wann dein Lauf da ist',
-        body: 'An Tagen mit einem harten Lauf kann Plan Says Run bei intervals.icu danach suchen, während die App geschlossen ist, höchstens zweimal am Tag. Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.',
-        phoneAsks:
-          'Als Nächstes fragt dich dein Telefon um Erlaubnis. Ohne sie sucht Plan Says Run nur, wenn du die App öffnest.',
-        startsNow:
-          'Die Suche beginnt, sobald du auf „Weiter“ tippst. Um sie zu beenden, schalte die Benachrichtigungen in den Android-Einstellungen aus.',
+        body: ({ intervals, health }) => {
+          const looks = !health
+            ? 'An Tagen mit einem harten Lauf kann Plan Says Run bei intervals.icu danach suchen, während die App geschlossen ist, höchstens zweimal am Tag.'
+            : !intervals
+              ? 'An Tagen mit einem harten Lauf kann Plan Says Run in Health Connect danach suchen, während die App geschlossen ist, ein paarmal am Tag. Das geschieht auf deinem Telefon, und dabei wird nichts verschickt.'
+              : 'An Tagen mit einem harten Lauf kann Plan Says Run danach suchen, während die App geschlossen ist: bei intervals.icu höchstens zweimal am Tag und in Health Connect ein paarmal am Tag. Die Suche in Health Connect geschieht auf deinem Telefon, und dabei wird nichts verschickt.';
+          return `${looks} Ist er da, bekommst du eine Benachrichtigung und kannst eintragen, wie er sich angefühlt hat.`;
+        },
+        next: ({ notifications, background }) => {
+          if (notifications && background)
+            return 'Als Nächstes fragt dich Android zwei Dinge: ob du Benachrichtigungen möchtest und ob Plan Says Run Health Connect im Hintergrund lesen darf. Ohne Benachrichtigungen sucht Plan Says Run nur, wenn du die App öffnest. Ohne die zweite Erlaubnis sucht sie in Health Connect nur, wenn du sie öffnest.';
+          if (notifications)
+            return 'Als Nächstes fragt dich dein Telefon um Erlaubnis. Ohne sie sucht Plan Says Run nur, wenn du die App öffnest.';
+          if (background)
+            return 'Als Nächstes fragt dich Android, ob Plan Says Run Health Connect im Hintergrund lesen darf. Ohne diese Erlaubnis sucht die App dort nur, wenn du sie öffnest. Um die Suche später zu beenden, schalte die Benachrichtigungen in den Android-Einstellungen aus.';
+          return 'Die Suche beginnt, sobald du auf „Weiter“ tippst. Um sie zu beenden, schalte die Benachrichtigungen in den Android-Einstellungen aus.';
+        },
       },
       arrived: 'Dein Lauf ist da',
-      row: {
-        on: {
-          title: 'Benachrichtigung nach einem Lauf',
-          sub: LOOKS_WHILE_CLOSED,
-        },
-        ask: {
-          title: 'Nach einem Lauf benachrichtigt werden',
-          sub: LOOKS_WHILE_CLOSED,
-        },
-        off: {
-          title: 'Benachrichtigungen sind aus',
-          sub: 'Plan Says Run sucht nur nach neuen Läufen, wenn du die App öffnest. Tippe hier, um Benachrichtigungen in den Android-Einstellungen zu erlauben.',
-        },
+      on: 'Benachrichtigung nach einem Lauf',
+      ask: 'Nach einem Lauf benachrichtigt werden',
+      off: {
+        title: 'Benachrichtigungen sind aus',
+        sub: 'Plan Says Run sucht nur nach neuen Läufen, wenn du die App öffnest. Tippe hier, um Benachrichtigungen in den Android-Einstellungen zu erlauben.',
       },
+      looks:
+        'An Tagen mit einem harten Lauf sucht Plan Says Run auch bei intervals.icu, während die App geschlossen ist, höchstens zweimal am Tag.',
     },
     past: {
       offer: (before) => ({

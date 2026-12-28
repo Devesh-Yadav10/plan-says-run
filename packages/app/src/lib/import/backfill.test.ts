@@ -87,6 +87,12 @@ describe('backfillPage', () => {
     expect(records[0]?.date).toBe(day);
   });
 
+  it('takes the day of the run itself when that is known', async () => {
+    const run = { ...historyRun('a', '2026-12-10T03:00:00.000Z'), date: '2026-12-08' };
+    const { records } = await backfillPage(fakePlugin([[run]]), started, new Set());
+    expect(records[0]?.date).toBe('2026-12-08');
+  });
+
   it('keeps a copy that ends at the same instant across pages', async () => {
     const at = '2026-12-10T01:00:00.000Z';
     const plugin = fakePlugin([
@@ -145,6 +151,7 @@ describe('backfillPage', () => {
     const { records, state } = await backfillPage(plugin, started, new Set());
     expect(records.map((r) => r.id)).toEqual(['b']);
     expect(state).toMatchObject({ before: '2026-12-10T01:00:00.000Z', read: 2 });
+    expect(vi.mocked(console.warn).mock.calls).toEqual([['A run or activity was left out']]);
   });
 
   it('drops a run whose end is not a date but does not read it again', async () => {
@@ -152,7 +159,9 @@ describe('backfillPage', () => {
     const { records, state } = await backfillPage(plugin, started, new Set());
     expect(records).toEqual([]);
     expect(state).toMatchObject({ before: WINDOW, excluding: ['a'], read: 1, done: false });
-    expect(console.warn).toHaveBeenCalled();
+    expect(vi.mocked(console.warn).mock.calls).toEqual([
+      ['A past run was left out: its end is not a date'],
+    ]);
   });
 
   it('never asks to notify or acknowledge', async () => {

@@ -2,8 +2,6 @@ import type { Format } from '../../format.js';
 import type { Text } from '../../text.js';
 
 const AGAIN = 'A Plan Says Run a következő megnyitáskor újra megpróbálja.';
-const LOOKS_WHILE_CLOSED =
-  'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresi, amikor be van zárva, naponta legfeljebb kétszer.';
 
 export const garminText = (f: Format): Text['garmin'] => ({
   row: {
@@ -124,27 +122,33 @@ export const garminText = (f: Format): Text['garmin'] => ({
     notice: {
       explain: {
         title: 'Tudd meg, ha megérkezett a futásod',
-        body: 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti az intervals.icu oldalon, amikor az app be van zárva, naponta legfeljebb kétszer. Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.',
-        phoneAsks:
-          'A telefonod ezután engedélyt kér tőled. Enélkül a Plan Says Run csak akkor keresi, amikor megnyitod.',
-        startsNow:
-          'A keresés akkor indul, amikor a „Tovább” gombra koppintasz. Ha le szeretnéd állítani, kapcsold ki az értesítéseket az Android beállításaiban.',
+        body: ({ intervals, health }) => {
+          const looks = !health
+            ? 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti az intervals.icu oldalon, amikor az app be van zárva, naponta legfeljebb kétszer.'
+            : !intervals
+              ? 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti a Health Connectben, amikor az app be van zárva, naponta néhányszor. Ez a telefonodon történik, és közben semmit sem küld sehová.'
+              : 'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresheti, amikor az app be van zárva: az intervals.icu oldalon naponta legfeljebb kétszer, a Health Connectben naponta néhányszor. A keresés a Health Connectben a telefonodon történik, és közben semmit sem küld sehová.';
+          return `${looks} Ha megérkezett, értesítést kapsz, és megadhatod, milyen volt.`;
+        },
+        next: ({ notifications, background }) => {
+          if (notifications && background)
+            return 'Az Android ezután két dolgot kérdez: kérsz-e értesítéseket, és olvashatja-e a Plan Says Run a Health Connectet a háttérben. Értesítések nélkül a Plan Says Run csak akkor keresi, amikor megnyitod. A második nélkül a Health Connectben csak akkor keresi, amikor megnyitod.';
+          if (notifications)
+            return 'A telefonod ezután engedélyt kér tőled. Enélkül a Plan Says Run csak akkor keresi, amikor megnyitod.';
+          if (background)
+            return 'Az Android ezután megkérdezi, hogy a Plan Says Run olvashatja-e a Health Connectet a háttérben. Enélkül ott csak akkor keresi, amikor megnyitod. Ha később le szeretnéd állítani a keresést, kapcsold ki az értesítéseket az Android beállításaiban.';
+          return 'A keresés akkor indul, amikor a „Tovább” gombra koppintasz. Ha le szeretnéd állítani, kapcsold ki az értesítéseket az Android beállításaiban.';
+        },
       },
       arrived: 'Megérkezett a futásod',
-      row: {
-        on: {
-          title: 'Értesítés futás után',
-          sub: LOOKS_WHILE_CLOSED,
-        },
-        ask: {
-          title: 'Értesítés kérése futás után',
-          sub: LOOKS_WHILE_CLOSED,
-        },
-        off: {
-          title: 'Az értesítések ki vannak kapcsolva',
-          sub: 'A Plan Says Run csak akkor keres új futásokat, amikor megnyitod. Koppints ide, és engedélyezd az értesítéseket az Android beállításaiban.',
-        },
+      on: 'Értesítés futás után',
+      ask: 'Értesítés kérése futás után',
+      off: {
+        title: 'Az értesítések ki vannak kapcsolva',
+        sub: 'A Plan Says Run csak akkor keres új futásokat, amikor megnyitod. Koppints ide, és engedélyezd az értesítéseket az Android beállításaiban.',
       },
+      looks:
+        'Azokon a napokon, amikor kemény futásod van, a Plan Says Run akkor is keresi az intervals.icu oldalon, amikor be van zárva, naponta legfeljebb kétszer.',
     },
     past: {
       offer: (before) => ({

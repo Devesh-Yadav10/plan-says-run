@@ -3,6 +3,7 @@
     <!-- From packages/text, here and in values-de and values-hu -->
     <string name="health_privacy_title">Your data from Health Connect</string>
     <string name="health_privacy_read">Plan Says Run reads your runs and other workouts from Health Connect, with their distance, speed, heart rate and climb. It uses them to mark your planned runs as done and to show your training.</string>
+    <string name="health_privacy_optional">Only if you choose it, the app also reads your past runs, and looks for new ones while it is closed.</string>
     <string name="health_privacy_not_read">It never reads the route of a run, and writes nothing to Health Connect.</string>
     <string name="health_privacy_kept">What it reads stays on this phone and in its encrypted backup. Only if you connect your own server does it go there too.</string>
     <string name="health_privacy_never">It is never used for advertising and never sold.</string>

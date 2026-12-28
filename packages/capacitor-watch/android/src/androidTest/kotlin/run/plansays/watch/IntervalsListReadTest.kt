@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.json.JSONException
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -50,7 +51,7 @@ class IntervalsListReadTest {
     @Test
     fun anAnswerNestedTooDeepFails() {
         val body = "[".repeat(1024 * 1024).toByteArray()
-        val list = IntervalsList(Access("token", "abc"), { address ->
+        val list = IntervalsList(Access("token", "abc"), LocalDate.parse("2026-12-01"), ZoneOffset.UTC, { address ->
             object : HttpURLConnection(address) {
                 override fun getResponseCode() = 200
                 override fun getInputStream() = ByteArrayInputStream(body)
@@ -59,7 +60,7 @@ class IntervalsListReadTest {
                 override fun disconnect() = Unit
             }
         })
-        assertEquals(Answer.Failed, list.ask(LocalDate.parse("2026-12-27"), LocalDate.parse("2026-12-29")))
+        assertEquals(Answer.Failed, list.ask(LocalDate.parse("2026-12-27"), LocalDate.parse("2026-12-29")) { emptySet() })
     }
 
     @Test

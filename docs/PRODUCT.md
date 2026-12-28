@@ -165,21 +165,25 @@ Experimental: not proven with a real account yet.
   points to Apple Health on the iPhone, and on Android to Health Connect, where the phone can have it, and
   to marking runs by hand until they come from there.
 - **While the app is closed (Android).** Only to say that the run is in; it is read and stored when the app
-  is opened, so nothing in the training changes unseen.
+  is opened, so nothing in the training changes unseen. The same rules hold for Health Connect (below), and
+  one part can be on without the other.
   - Only on a day with an open session for which the app asks the effort, and not again on a day whose run
     was found, unless the app has taken that run in and another such session is still open. The run counts
     when it is long enough to mark the session as done.
-  - At most twice a day, once after 13:00 and once after 21:00, whether or not the look worked. Android may
-    run it later, above all for an app that is rarely opened; what slips past midnight is dropped.
+  - At intervals.icu at most twice a day, once after 13:00 and once after 21:00, whether or not the look
+    worked, as each look is a request. In Health Connect up to five times, after 10:00, 13:00, 16:00, 19:00
+    and 21:00, as a look there stays on the phone and sends nothing. Android may run it later, above all for
+    an app that is rarely opened; what slips past midnight is dropped.
   - The phone knows the days of the next 14 days. When the app stays closed longer, the checks stop.
-  - One notification per run, never while the app is on the screen, and none for a run the app already has.
-    A tap opens that day. Opening the app removes it.
-  - Too many requests pause the app and this check together. An ended access, or Garmin no longer sharing,
-    stops the checks until the app has looked again.
-  - With notifications off nothing is asked for. The app explains it once, on Today or the Garmin, COROS and
-    Suunto page, when there is such a day, and nothing looks until the runner chooses Continue. From Android
-    13 on Android then asks about notifications; older versions have them on and ask nothing.
-  - Disconnect and Delete my data stop it at once.
+  - One notification per run, whichever of the two finds it first, never while the app is on the screen, and
+    none for a run the app already has or a copy of one. A tap opens that day. Opening the app removes it.
+  - Too many requests to intervals.icu pause the app and this check together. An ended access, or Garmin no
+    longer sharing, stops the looks there until the app has looked again. Those in Health Connect go on.
+  - With notifications off nothing is looked for. The app explains it once for both, on Today or the page of
+    either, when there is such a day, and names only the ones that are connected. Nothing looks until the
+    runner chooses Continue. From Android 13 on Android then asks about notifications; older versions have
+    them on and ask nothing. Health Connect needs one more permission (below).
+  - Disconnecting one stops the looks there at once, Delete my data all of them.
 - **Past runs, when asked.** "Add your past runs" brings in the runs from before the day it was allowed, newest
   first, without their laps and curves. They never change the plan, mark a session as done or notify. It
   can be stopped and goes on from the same place, also by itself when the app is opened again. A problem
@@ -212,6 +216,14 @@ certain watch.
 - **Read only.** Nothing is written to Health Connect, and the route of a run is never read.
 - **Which runs.** Those from the day it was connected. Connecting again starts a new first day. They come in when
   the app is opened, also without a plan.
+- **Past runs, when asked.** "Add your past runs" on the page, or the card on Activity, brings in the runs that
+  ended before the first day, newest first, with the data they have. Those from more than 30 days before it
+  need a permission of their own, which Android is asked for only then. When that is refused, or this Health
+  Connect doesn't have it, the 30 days come and the page says which. They never change the plan, mark a session
+  as done or notify. Reading goes on by itself at the next opening after a break, but not within 15 minutes of a
+  failure, as Health Connect limits how much an app may ask; a tap goes on at once. When the server's training
+  replaces the phone's, past runs are read from the start again. A new connection never goes on unasked. One that came in once and was
+  deleted stays away on that phone, also after looking again or connecting again.
 - **As runs of other apps.** They follow the same rules as those from Apple Health: a run on the day of a
   planned one marks it as done when it covers at least half of it. Other workouts come in as activities.
 - **One source app per run.** The distance and heart rate of a run are taken from the app that saved it, so two
@@ -220,11 +232,20 @@ certain watch.
   Connect within a day after a run came in is filled in, and never changes a log.
 - **The same run twice.** A run that also comes from intervals.icu counts once, by the rules above. What the
   runner logged, changed or unlinked is never touched.
+- **While the app is closed.** By the rules under intervals.icu above, it only says that a run is in.
+  - Android asks about reading in the background with a question of its own, after the one about
+    notifications and only when those are allowed. Refused, or on a phone whose Health Connect has no such
+    permission, the runs come in when the app is opened, and the page says so.
+  - A runner who has notifications already, such as for intervals.icu, isn't asked by itself. The page has a
+    row for it, which asks, or opens Health Connect once Android was asked and it was refused.
+  - A run without distance, such as a treadmill run whose watch gives none, is not told about: the app would
+    still wait for its distance when it is opened. It comes in all the same. When the runner didn't allow
+    distance at all, a run counts for a session that only needs a time.
 - **Deleted there.** A run deleted in Health Connect goes here too, and its session stays done. After about a
   month without opening the app, Health Connect no longer says what was deleted, and the run stays.
-- **Disconnecting** stops the reading at once and gives the permissions back. From Android 14 on that
-  takes until the app was left for a while or closed, and connecting again can fail until then. Runs already here
-  stay.
+- **Disconnecting** stops the reading at once, also while the app is closed, and gives the permissions back.
+  From Android 14 on that takes until the app was left for a while or closed, and connecting again can fail
+  until then. Runs already here stay.
 - **Where it isn't there.** Android 14 and later have it built in. Before that it is an app, and the page opens its
   page in the Play Store when it is missing or too old. On a phone that can't have it, the page says so.
 

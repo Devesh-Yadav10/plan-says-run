@@ -2,7 +2,7 @@ import { generatePlan, leastToMatch, logSession } from '@plansays/engine';
 import type { IsoDate, Plan, RunSession } from '@plansays/engine';
 import { fixturePlans } from './plans.test-helpers.js';
 import { newChainState } from './plan.js';
-import { checkDays } from './runChecks.js';
+import { checkDays, heldRuns } from './runChecks.js';
 
 const plan = fixturePlans.benchmark;
 const runsOf = (of: Plan): RunSession[] =>
@@ -87,5 +87,27 @@ describe('checkDays', () => {
     expect(checkDays(chain, '2027-01-04', []).at(-1)?.least).toEqual(
       leastToMatch(on(follower, '2027-01-14')),
     );
+  });
+});
+
+describe('heldRuns', () => {
+  const run = (date: IsoDate, end = `${date}T08:00:00Z`) => ({
+    date,
+    start: `${date}T07:00:00Z`,
+    end,
+  });
+
+  it('gives the times of the runs from yesterday on, whatever they came with', () => {
+    const late = { ...run('2026-12-11'), start: '2026-12-11T08:00:00+01:00' };
+    const runs = [run('2026-12-09'), run('2026-12-10'), late, run('2026-12-12')];
+    expect(heldRuns(runs, '2026-12-11')).toEqual([
+      { start: '2026-12-10T07:00:00.000Z', end: '2026-12-10T08:00:00.000Z' },
+      { start: '2026-12-11T07:00:00.000Z', end: '2026-12-11T08:00:00.000Z' },
+      { start: '2026-12-12T07:00:00.000Z', end: '2026-12-12T08:00:00.000Z' },
+    ]);
+  });
+
+  it('leaves out a run without usable times, or one from far ahead', () => {
+    expect(heldRuns([run('2026-12-11', 'soon'), run('3000-01-01')], '2026-12-11')).toEqual([]);
   });
 });

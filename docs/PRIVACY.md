@@ -43,14 +43,16 @@ This connection is off until you connect it, and only the app on a phone has it.
   which service it came from. It asks for no map or position. Other activities, and everything from Strava,
   are left out. The app changes nothing about your runs there.
 - **While the app is closed (Android), only once you choose it and with notifications on.** On days with a
-  hard run in your plan, the app asks intervals.icu for the list of your activities from the day before to
+  hard run in your plan, the app then asks intervals.icu for the list of your activities from the day before to
   the day after, at most twice a day, to tell you when your run is in. It uses the date, the time, the
   distance and the kind of each, and which service it came from. For this it keeps the days of your hard
-  runs in the next 14 days with the shortest run that counts, and the numbers of the runs it told you about,
-  on your phone and in no backup. The notification says nothing about the run. The app explains this first
+  runs in the next 14 days with the shortest run that counts, when the runs of the last two days in the app
+  began and ended, and the numbers and times of the runs it told you about, on your phone and in no backup.
+  The notification says nothing about the run. The app explains this first
   and looks only after you tap Continue. From Android 13 on, Android then asks whether it may notify you;
   older versions have notifications on and ask nothing. Turn them off in Android's settings and it stops
-  looking. Disconnecting and Delete my data stop it at once.
+  looking. Disconnecting and Delete my data stop it at once. With Health Connect connected the app can also
+  look there, as described below.
 - **Your past runs, only if you ask for them.** Runs from before that day are read only after you tap "Add
   your past runs". While the app is open, it then goes back through your whole list of activities there,
   until it is done or you stop it. It takes the date, time, distance, climb and average heart rate of each
@@ -80,6 +82,18 @@ connect it, and the app explains it before Android asks what it may read.
   about each kind of data. The workouts themselves, which Android calls Exercise, are needed, and Distance
   to mark a planned run as done. You can leave out the rest. To find a workout that was under way when that day
   began, the app also looks at those that began the day before, and keeps nothing of the ones already over.
+- **Past runs.** Only when you choose to add your past runs, the app also reads the runs from before that day,
+  with the same data. For those from more than 30 days before it, Android asks you separately. On some phones
+  Health Connect only gives the runs of those last 30 days.
+- **While the app is closed, only if you allow it and with notifications on.** On days with a hard run in your
+  plan, the app then looks in Health Connect up to five times a day, to tell you when your run is in. This
+  happens on your phone and sends nothing anywhere. It goes through the list of your workouts that began in
+  the last nine days, and reads the distance and the other data you allowed only of a run of that day that it
+  could tell you about. For this it keeps the same few things on your phone as for intervals.icu above, in no
+  backup. The run itself comes in only when you open the app. The app explains this first, and then Android
+  asks about notifications and about a permission of its own, "Access data in the background".
+  You can refuse each. Turn off notifications in Android's settings or take the permission away in Health
+  Connect, and it stops looking there. Disconnecting and Delete my data stop it at once.
 - **What isn't.** The app never reads the route of a run, and writes nothing to Health Connect.
 - **What it is for.** To mark your planned runs as done and to show your training. It is never used for
   advertising and never sold.

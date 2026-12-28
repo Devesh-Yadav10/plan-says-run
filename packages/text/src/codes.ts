@@ -80,6 +80,11 @@ export type LeftByDelete = 'watch' | 'calendar' | 'watchAndCalendar';
 // What Health Connect may refuse while runs are allowed
 export type HealthConnectPart = 'distance' | 'heartRate' | 'speed' | 'elevation';
 
+// Where Android looks for a finished run while the app is closed; one at least
+export type RunCheckPlaces = { readonly intervals: boolean; readonly health: boolean };
+// What Android asks before that. background: whether the app may read Health Connect then
+export type PhoneQuestions = { readonly notifications: boolean; readonly background: boolean };
+
 // Why the connect to intervals.icu failed. noCalendar: the runner did not allow the calendar
 export type GarminConnectProblem = 'noCalendar' | 'noSignIn' | 'notSaved' | 'offline';
 
