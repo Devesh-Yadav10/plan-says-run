@@ -14,11 +14,29 @@ export const CALENDAR: Text['calendar'] = {
     notSaved: 'Auswahl ließ sich nicht speichern',
   },
   switch: 'Einheiten im Kalender',
-  off: 'Plan Says Run legt für deine Einheiten einen eigenen Kalender an und lässt deine anderen Kalender unverändert. Der Kalender kommt in einen Kalender-Account, zum Beispiel iCloud, und enthält auch deine beendeten Läufe mit Zeit und Distanz.',
-  orServerLink:
-    'Nutze entweder diesen Kalender oder den Kalenderlink deines Servers, nicht beides, sonst siehst du jede Einheit doppelt.',
-  on: 'Plan Says Run hält deine Einheiten in einem eigenen Kalender aktuell. Beim Ausschalten werden sie entfernt und auch der Kalender, wenn du darin keine eigenen Termine hast.',
-  denied: `Ohne vollen Zugriff kann Plan Says Run den Kalender nicht aktualisieren. Erlaube den Zugriff hier: ${CALENDAR_ACCESS}.`,
+  off: {
+    iPhone:
+      'Plan Says Run legt für deine Einheiten einen eigenen Kalender an und lässt deine anderen Kalender unverändert. Der Kalender kommt in einen Kalender-Account, zum Beispiel iCloud, und enthält auch deine beendeten Läufe mit Zeit und Distanz.',
+    android:
+      'Plan Says Run legt für deine Einheiten einen eigenen Kalender an und lässt deine anderen Kalender unverändert. Der neue Kalender bleibt auf diesem Telefon: Du siehst ihn in Kalender-Apps, die auch lokale Kalender des Telefons anzeigen, aber nicht auf deinen anderen Geräten. Er enthält auch deine beendeten Läufe mit Zeit und Distanz.',
+  },
+  orServerLink: {
+    iPhone:
+      'Nutze entweder diesen Kalender oder den Kalenderlink deines Servers, nicht beides, sonst siehst du jede Einheit doppelt.',
+    android:
+      'Nutze für deine anderen Geräte den Kalenderlink deines Servers. Zeig auf diesem Telefon nur einen der beiden Kalender an, sonst siehst du jede Einheit doppelt.',
+  },
+  on: {
+    iPhone:
+      'Plan Says Run hält deine Einheiten in einem eigenen Kalender aktuell. Beim Ausschalten werden sie entfernt und auch der Kalender, wenn du darin keine eigenen Termine hast.',
+    android:
+      'Plan Says Run hält deine Einheiten in einem eigenen Kalender auf diesem Telefon aktuell. Beim Ausschalten werden sie entfernt und auch der Kalender, wenn du darin keine eigenen Termine hast. Schalte das aus, bevor du die App deinstallierst, sonst bleibt der Kalender auf dem Telefon.',
+  },
+  denied: {
+    iPhone: `Ohne vollen Zugriff kann Plan Says Run den Kalender nicht aktualisieren. Erlaube den Zugriff hier: ${CALENDAR_ACCESS}.`,
+    android:
+      'Ohne Zugriff kann Plan Says Run den Kalender nicht aktualisieren. Erlaube der App in den Android-Einstellungen „Kalender“.',
+  },
   restricted:
     'Plan Says Run kann den Kalender nicht aktualisieren, weil der Zugriff auf Kalender auf diesem iPhone gesperrt ist. Das kann an der Bildschirmzeit liegen oder daran, dass jemand anderes das iPhone verwaltet.',
   noAccount:
@@ -35,7 +53,11 @@ export const CALENDAR: Text['calendar'] = {
   gone: 'Plan Says Run findet seinen Kalender nicht, deshalb werden deine Einheiten dort nicht aktualisiert. Wenn du ihn gelöscht hast und wieder haben möchtest, schalte das aus und wieder ein.',
   notUpdated: 'Der Kalender wird nicht aktualisiert. Tippe hier für den Grund.',
   removeFailed: {
-    denied: `Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: ${CALENDAR_ACCESS}.`,
+    denied: {
+      iPhone: `Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: ${CALENDAR_ACCESS}.`,
+      android:
+        'Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe in den Android-Einstellungen, ob „Kalender“ für die App erlaubt ist.',
+    },
     restricted:
       'Deine Einheiten ließen sich nicht aus dem Kalender entfernen, weil der Zugriff auf Kalender auf diesem iPhone gesperrt ist. Das kann an der Bildschirmzeit liegen oder daran, dass jemand anderes das iPhone verwaltet. Plan Says Run versucht es erneut.',
     failed:

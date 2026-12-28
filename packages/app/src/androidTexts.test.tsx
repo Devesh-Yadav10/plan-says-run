@@ -12,6 +12,7 @@ import { LanguageProvider } from './components/LanguageProvider';
 import { prepareDemo } from './demo/launch';
 import exampleExport from './lib/export/example-export.json';
 import { HR_KEY } from './lib/hrSetting';
+import { ON_KEY, REMOVE_KEY } from './lib/calendar/sync';
 import { BACKFILL_KEY } from './lib/import/backfill';
 import { PLAN_KEY } from './lib/planStore';
 import type { Route } from './lib/route';
@@ -42,6 +43,7 @@ const health = vi.hoisted(() => ({
 const notice = vi.hoisted(() => ({
   status: { notifications: 'on', offered: true, found: false, phoneAsks: true },
 }));
+const calendarFails = vi.hoisted(() => ({ with: undefined as string | undefined }));
 // Any call of an iPhone part throws
 vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: {},
@@ -57,7 +59,18 @@ vi.mock('@plansays/capacitor-watch', () => ({
     connect: async () => health.status,
     allowBackground: async () => health.status,
   },
-  CalendarSync: {},
+  CalendarSync: Object.fromEntries(
+    ['status', 'requestAuthorization', 'replaceAll', 'remove'].map((name) => [
+      name,
+      async () => {
+        const code = calendarFails.with;
+        if (code === undefined || name === 'requestAuthorization')
+          return { authorization: 'authorized' };
+        if (name === 'status') return { authorization: 'denied' };
+        throw Object.assign(new Error(code), { code });
+      },
+    ]),
+  ),
   RunChecks: {
     status: async () => notice.status,
     setOffered: async () => undefined,
@@ -151,6 +164,7 @@ afterEach(() => {
   keys.clear();
   flow.answer = undefined;
   notice.status = { notifications: 'on', offered: true, found: false, phoneAsks: true };
+  calendarFails.with = undefined;
   health.status = notConnected;
   delete window.plansaysSkipWelcome;
 });
@@ -326,6 +340,12 @@ const garminClosed = () => {
     url.includes('/activities') ? Response.json([left]) : Promise.reject(new TypeError('offline')),
   );
 };
+// The switch on, or off with the calendar still to be removed
+const calendarIs = (key: typeof ON_KEY | typeof REMOVE_KEY, code?: string) => () => {
+  quiet();
+  localStorage.setItem(key, '1');
+  calendarFails.with = code;
+};
 const noPlan = () => localStorage.clear();
 const firstLaunch = () => {
   localStorage.clear();
@@ -363,8 +383,37 @@ const PAGES: Record<Route['name'], Record<string, Stop>> = {
   fitness: { [at('/fitness')]: { shows: 'What changed it' } },
   records: { [at('/records')]: { shows: 'Longest run' } },
   settings: { [at('/settings')]: { shows: 'Your server' } },
-  // Not on Android: the app goes to Settings
-  settingsCalendar: { [at('/settings/calendar')]: { shows: 'Garmin, COROS and Suunto' } },
+  settingsCalendar: {
+    [at('/settings/calendar')]: { shows: 'It stays on this phone' },
+    [at('/settings/calendar?server')]: {
+      seed: () => connected(),
+      shows: "use your server's calendar link",
+    },
+    [at('/settings/calendar?on')]: {
+      seed: calendarIs(ON_KEY),
+      shows: 'before you uninstall the app',
+    },
+    [at('/settings/calendar?denied')]: {
+      seed: calendarIs(ON_KEY, 'notAuthorized'),
+      shows: 'Allow Calendar for the app',
+    },
+    [at('/settings/calendar?failed')]: {
+      seed: calendarIs(ON_KEY, 'failed'),
+      shows: "Couldn't update the calendar",
+    },
+    [at('/settings/calendar?gone')]: {
+      seed: calendarIs(ON_KEY, 'calendarGone'),
+      shows: "can't find its calendar",
+    },
+    [at('/settings/calendar?left')]: {
+      seed: calendarIs(REMOVE_KEY, 'notAuthorized'),
+      shows: 'Check in Android',
+    },
+    [at('/settings/calendar?leftFailed')]: {
+      seed: calendarIs(REMOVE_KEY, 'failed'),
+      shows: "Couldn't remove your sessions",
+    },
+  },
   settingsGarmin: {
     [at('/settings/garmin')]: { shows: 'Link your watch at intervals.icu' },
     [at('/settings/garmin?ended')]: { seed: intervals, shows: 'Access ended' },
@@ -608,6 +657,11 @@ const SHEETS: Record<string, Record<string, Stop>> = {
   RestoreSheet: { [at('/settings/data')]: { file: exampleExport, shows: /\d added/ } },
   DeleteSheet: {
     [at('/settings/data')]: { press: ['Delete my data'], shows: 'Not deleted' },
+    [at('/settings/data?calendar')]: {
+      seed: calendarIs(ON_KEY),
+      press: ['Delete my data'],
+      shows: 'added to its calendar',
+    },
   },
   WelcomeHowAndroid: {
     '/': { seed: firstLaunch, press: ['Connect your watch'], shows: 'Link your watch' },
@@ -645,6 +699,14 @@ const OTHERS: Record<string, Stop> = {
   },
   'no plan': { seed: noPlan, shows: 'Start a plan' },
   'after a delete': { seed: noPlan, app: { wiped: 'done' }, shows: 'Your data is deleted' },
+  'after a delete that left the calendar': {
+    seed: () => {
+      noPlan();
+      calendarIs(REMOVE_KEY, 'notAuthorized')();
+    },
+    app: { wiped: 'doneExceptCalendar' },
+    shows: 'The calendar with your sessions may still be there',
+  },
   'a delete that failed': { app: { wiped: 'failed' }, shows: "Couldn't finish deleting" },
   'files that could not be read': {
     seed: () => vi.spyOn(readStorage, 'loaded').mockReturnValue(false),
@@ -656,6 +718,10 @@ const OTHERS: Record<string, Stop> = {
       localStorage.setItem(PLAN_KEY, 'garbage');
     },
     shows: "Your saved plan couldn't be read",
+  },
+  'a calendar that is not updated': {
+    seed: calendarIs(ON_KEY, 'notAuthorized'),
+    shows: "The calendar isn't being updated",
   },
   'runs that do not reach the watch': { seed: intervals, shows: "aren't reaching your watch" },
   'data of an earlier version': { page: <OldData />, shows: 'earlier Plan Says Run' },

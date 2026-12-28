@@ -256,11 +256,16 @@ describe('Settings', () => {
     expect(screen.getByText(failed)).not.toBe(refused);
   });
 
-  it('has the calendar only on the iPhone, in Watch and Health', () => {
-    show({ calendar: calendarSwitch() });
-    const row = screen.getByRole('link', { name: /^Calendar/ });
-    expect(row.closest('.group')?.querySelector('h2')?.textContent).toBe('Watch and Health');
-    cleanup();
+  it('has the calendar where there is one, with the watches', () => {
+    for (const [appleWatch, group] of [
+      [true, 'Watch and Health'],
+      [false, 'Watch'],
+    ] as const) {
+      show({ appleWatch, calendar: calendarSwitch() });
+      const row = screen.getByRole('link', { name: /^Calendar/ });
+      expect(row.closest('.group')?.querySelector('h2')?.textContent).toBe(group);
+      cleanup();
+    }
     show();
     screen.getByText('Watch and Health');
     expect(screen.queryByText('Calendar')).toBeNull();

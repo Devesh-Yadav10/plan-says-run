@@ -505,8 +505,8 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - The day's other session, such as strength after the run.
   - Apple Watch, until the run is logged or recorded: "Sent to your Apple Watch" with a check, when it will
     be sent, what went wrong, or "Turn on". Races are not sent. No row when no Apple Watch is paired.
-  - Calendar, on iPhone only and on every day, while its switch is on but access, an account or the
-    calendar is missing or an update failed: "The calendar isn't being updated. Tap to see why." It
+  - Calendar, on a phone only and on every day, while its switch is on but access, an account (iPhone) or
+    the calendar is missing or an update failed: "The calendar isn't being updated. Tap to see why." It
     opens the Calendar page.
 - **Outside the plan:** a notice with the plan's dates and "Go to plan start".
 - **Without a plan:** the header, a notice when the last import failed, then a panel, "No plan
@@ -853,7 +853,7 @@ light for the top level, T3 to T5 for the pages).
       "Change", and opens the same sheet.
   - **Heart rate zones:** the max heart rate and where it comes from. Opens the zones page.
 - **Watch and Health,** on iPhone. On Android the group is "Watch" and has only the Garmin, COROS and
-  Suunto row and the Health Connect row; the web has neither:
+  Suunto row, the Health Connect row and the Calendar row; the web has neither:
   - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
@@ -881,14 +881,19 @@ light for the top level, T3 to T5 for the pages).
   - Reminders and their time, and a switch for haptics.
   - Connections: openGym, AI.
 
-**Calendar page,** on iPhone only: the round back button and the title, then a panel with the switch
+**Calendar page,** on a phone only: the round back button and the title, then a panel with the switch
 "Sessions in a calendar", off by default. Back goes to Settings, or to Today when opened from its notice.
 - The note under the panel says what it does, or what is wrong and what to do. Before it is on, it also
   says that the calendar goes to an account such as iCloud, with finished runs, and, with a server
   connected, not to use the server's calendar link as well.
-- Unlike the Watch row it keeps its switch when iOS refuses access or the calendar can't be found, as it
+- On Android the note says instead that the calendar stays on this phone, and, with a server connected, to use
+  the server's link for other devices and not to show both here. Once on, it says to turn it off before
+  uninstalling the app, or the calendar stays.
+- Unlike the Watch row it keeps its switch when the phone refuses access or the calendar can't be found, as it
   stays wanted and works again once either is back. A calendar the runner deleted comes back only when
   they turn the switch off and on.
+- Android asks for access only when the switch is turned on. When it is on without access, as after moving to
+  a new phone, the note says to allow Calendar in Android's settings.
 - When Screen Time or a managed iPhone blocks the calendars, the note says that, and not to allow the
   access, which the runner may not be able to do.
 
@@ -1029,9 +1034,9 @@ from Today lands on Settings.
 - **Connected to a server:** Restore is off ("Disconnect from your server to restore from a file."),
   as the server would undo it. Delete also disconnects, which the sheet says; the server keeps its copy.
 
-**Web build:** Calendar, which needs the iPhone app, and the watches and Your server, which need the app on a
-phone, are left out; Your data is there. A link to their pages shows Settings. **Android** leaves out
-Calendar, and with it all of the Apple Watch and Apple Health. Only Android has the Health Connect page.
+**Web build:** Calendar, the watches and Your server, which need the app on a phone, are left out; Your data
+is there. A link to their pages shows Settings. **Android** leaves out all of the Apple Watch and Apple
+Health. Only Android has the Health Connect page.
 
 **When the Watch is asked for:** once there is a plan, or without one once the Watch is turned on in
 Settings, a sheet explains it before iOS asks. When the Watch permission is refused, it asks only to

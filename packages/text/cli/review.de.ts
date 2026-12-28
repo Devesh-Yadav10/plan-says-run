@@ -67,7 +67,7 @@ export const GERMAN: ReviewWords = {
     serverAccount: 'Seiten des Servers: dein Konto',
     assistant: 'Was dir der Assistent zeigt',
     demo: 'Demo im Browser',
-    calendar: 'Kalender auf dem iPhone',
+    calendar: 'Kalender auf dem Telefon',
     garmin: 'Garmin, COROS und Suunto',
     android: 'Android-App',
     healthConnect: 'Health Connect',

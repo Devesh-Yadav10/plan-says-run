@@ -8,27 +8,28 @@ const languages = Object.keys(LANGUAGES) as Known[];
 
 // The entries that no page on Android shows, or that are right there. One ending in a dot is a group
 const LISTED: readonly [why: string, ...string[]][] = [
+  ['the Apple Watch and Apple Health', 'watch.', 'health.'],
   [
-    'the Apple Watch, Apple Health and the calendar of the iPhone',
-    'watch.',
-    'health.',
-    'calendar.',
+    'the calendar on an iPhone, and what only iOS says about one',
+    'calendar.purpose',
+    'calendar.off.iPhone',
+    'calendar.denied.iPhone',
+    'calendar.restricted',
+    'calendar.noAccount',
+    'calendar.removeFailed.denied.iPhone',
+    'calendar.removeFailed.restricted',
   ],
   ["the iPhone's welcome", 'welcome.how.', 'welcome.without.'],
   ["the iPhone's group in Settings", 'settings.group.watchAndHealth'],
   ['what was read from Health on this phone', 'progress.since', 'settings.zones.maxHr.fromAge'],
   [
-    'a delete on an iPhone, or one that left something on the Apple Watch or in the calendar',
+    'a delete on an iPhone, or one that left something on the Apple Watch',
     'data.remove.from.iPhone',
     'data.remove.keptWhat.iPhone',
     'data.remove.fromWatch',
     'data.notice.deleted',
   ],
   ['the demo, which is in a browser', 'demo.group.needsPhone'],
-  [
-    'the page of a server, for runners who have the iPhone app too',
-    'server.account.calendar.notBoth',
-  ],
 ];
 
 const isListed = (entry: string, listed: string) =>

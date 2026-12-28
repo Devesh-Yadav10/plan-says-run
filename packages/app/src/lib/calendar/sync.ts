@@ -25,7 +25,8 @@ export const mayHaveCalendar = (storage: Read & { loaded(): boolean }): boolean 
 export type CalendarFailure = 'denied' | 'restricted' | 'failed';
 
 // How an update ended. unreadable: nothing was sent, as a stored list of the training can't be read.
-// gone: the calendar can't be found: deleted, or its account is signed out or still downloading
+// gone: the calendar can't be found: deleted, or its account on the iPhone is signed out or still
+// downloading
 export type CalendarResult = 'on' | CalendarFailure | 'noAccount' | 'unreadable' | 'gone';
 
 const codeOf = (e: unknown): string | undefined =>

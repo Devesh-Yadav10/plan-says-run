@@ -51,6 +51,9 @@ const LEFT: Record<LeftByDelete, string> = {
   watchAndCalendar:
     'Auf deiner Watch sind vielleicht noch Einheiten. Der Kalender mit deinen Einheiten ist vielleicht noch auf diesem iPhone, ebenso die Liste seiner Einträge in der App. Plan Says Run versucht weiter, alles zu entfernen.',
 };
+// Android has no list of the entries
+const CALENDAR_LEFT_ON_ANDROID =
+  'Der Kalender mit deinen Einheiten ist vielleicht noch da. Plan Says Run versucht weiter, ihn zu entfernen.';
 
 // A connect and a restore need everything stored here
 const UNREADABLE_HERE =
@@ -115,8 +118,12 @@ export function dataText(
         'Dein Ergebnis ist in deinem Plan gespeichert, ließ sich aber nicht zu den früheren Plänen hinzufügen.',
       deleteFailed:
         'Deine Daten ließen sich nicht vollständig löschen. Öffne Plan Says Run neu, um es erneut zu versuchen.',
-      deleted: (device, left) =>
-        left === undefined ? DELETED[device] : `${DELETED[device]} ${LEFT[left]}`,
+      deleted: (device, left) => {
+        if (left === undefined) return DELETED[device];
+        const rest =
+          device === 'android' && left === 'calendar' ? CALENDAR_LEFT_ON_ANDROID : LEFT[left];
+        return `${DELETED[device]} ${rest}`;
+      },
       refused: (made, reason, context, device) =>
         `Die Änderung „${changeName(made, context)}“ ließ sich im Plan auf deinem Server nicht vornehmen. ${refusal(reason, context, device)}`,
     },

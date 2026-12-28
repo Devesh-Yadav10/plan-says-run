@@ -8,7 +8,7 @@ import { useText } from '../lib/text';
 export const DeleteSheet: FC<{
   device: Device;
   appleWatch: boolean;
-  calendar: boolean; // there may be a calendar on this iPhone; never on Android
+  calendar: boolean; // there may be a calendar on this phone
   host: string | undefined; // the server this phone is connected to
   unreadable: boolean; // some stored data could not be read at launch
   canExport: boolean;

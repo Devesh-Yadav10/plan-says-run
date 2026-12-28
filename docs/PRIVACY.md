@@ -26,6 +26,14 @@ Last changed on 28 December 2026.
 - **Apple Watch.** If you allow it, your planned workouts go to the Workout app on your Watch.
 - **Calendar (iPhone).** If you turn it on, your sessions go to a calendar of their own in your calendar
   account, such as iCloud. This includes the time and distance of finished runs.
+- **Calendar (Android).** This is off until you turn it on, and only then does the app ask for the Calendar
+  permission. Your sessions then go to a calendar of their own in your phone's calendar storage, with the time
+  and distance of finished runs. The app sends it to no account. Other apps that may read your calendars can
+  read it too. Android's permission covers all calendars on the phone, but the app reads, adds and changes
+  only its own. Turning it off or Delete my data removes your sessions, and the calendar too unless it has
+  events of your own. Uninstalling the app or clearing its storage in Android's settings doesn't, so turn it
+  off first. If that is too late, install the app again if needed, turn the calendar on and allow access, then
+  turn it off.
 
 ## intervals.icu, Garmin, COROS and Suunto
 

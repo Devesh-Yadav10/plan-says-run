@@ -14,11 +14,29 @@ export const CALENDAR: Text['calendar'] = {
     notSaved: 'Nem sikerült menteni a választásodat',
   },
   switch: 'Edzések a naptárban',
-  off: 'A Plan Says Run saját naptárat hoz létre az edzéseidnek, a többi naptáradhoz nem nyúl. A naptár egy naptárfiókba kerül, például az iCloudba, és a befejezett futásaid is benne lesznek, idővel és távval.',
-  orServerLink:
-    'Ezt vagy a szervered naptárlinkjét használd, ne mindkettőt, különben minden edzést kétszer látsz.',
-  on: 'A Plan Says Run a saját naptárában tartja naprakészen az edzéseidet. Ha kikapcsolod, törli őket, és a naptárat is, ha nincs benne saját eseményed.',
-  denied: `A Plan Says Run teljes hozzáférés nélkül nem tudja frissíteni a naptárat. Itt engedélyezheted: ${CALENDAR_ACCESS}.`,
+  off: {
+    iPhone:
+      'A Plan Says Run saját naptárat hoz létre az edzéseidnek, a többi naptáradhoz nem nyúl. A naptár egy naptárfiókba kerül, például az iCloudba, és a befejezett futásaid is benne lesznek, idővel és távval.',
+    android:
+      'A Plan Says Run saját naptárat hoz létre az edzéseidnek, a többi naptáradhoz nem nyúl. Az új naptár ezen a telefonon marad: azokban a naptárappokban látod, amelyek a telefonon tárolt naptárakat is megjelenítik, a többi eszközödön viszont nem. A befejezett futásaid is benne lesznek, idővel és távval.',
+  },
+  orServerLink: {
+    iPhone:
+      'Ezt vagy a szervered naptárlinkjét használd, ne mindkettőt, különben minden edzést kétszer látsz.',
+    android:
+      'A többi eszközödön a szervered naptárlinkjét használd. Ezen a telefonon csak az egyik naptárat jelenítsd meg, különben minden edzést kétszer látsz.',
+  },
+  on: {
+    iPhone:
+      'A Plan Says Run a saját naptárában tartja naprakészen az edzéseidet. Ha kikapcsolod, törli őket, és a naptárat is, ha nincs benne saját eseményed.',
+    android:
+      'A Plan Says Run ezen a telefonon, a saját naptárában tartja naprakészen az edzéseidet. Ha kikapcsolod, törli őket, és a naptárat is, ha nincs benne saját eseményed. Kapcsold ki, mielőtt eltávolítod az appot, különben a naptár a telefonon marad.',
+  },
+  denied: {
+    iPhone: `A Plan Says Run teljes hozzáférés nélkül nem tudja frissíteni a naptárat. Itt engedélyezheted: ${CALENDAR_ACCESS}.`,
+    android:
+      'A Plan Says Run hozzáférés nélkül nem tudja frissíteni a naptárat. Add meg az appnak a „Naptár” engedélyt az Android beállításaiban.',
+  },
   restricted:
     'A Plan Says Run nem tudja frissíteni a naptárat, mert ezen az iPhone-on le van tiltva a naptárak elérése. Ezt a Képernyőidő vagy az iPhone kezelője is beállíthatta.',
   noAccount:
@@ -35,7 +53,11 @@ export const CALENDAR: Text['calendar'] = {
   gone: 'A Plan Says Run nem találja a naptárát, ezért az edzéseid most nem frissülnek benne. Ha törölted, és újra szeretnéd, kapcsold ki ezt, majd újra be.',
   notUpdated: 'A naptár most nem frissül. Koppints ide, és megtudod, miért.',
   removeFailed: {
-    denied: `Nem sikerült törölni az edzéseidet a naptárból. A Plan Says Run újra megpróbálja. Ellenőrizd, hogy van-e teljes hozzáférése: ${CALENDAR_ACCESS}.`,
+    denied: {
+      iPhone: `Nem sikerült törölni az edzéseidet a naptárból. A Plan Says Run újra megpróbálja. Ellenőrizd, hogy van-e teljes hozzáférése: ${CALENDAR_ACCESS}.`,
+      android:
+        'Nem sikerült törölni az edzéseidet a naptárból. A Plan Says Run újra megpróbálja. Nézd meg az Android beállításaiban, hogy az app megkapta-e a „Naptár” engedélyt.',
+    },
     restricted:
       'Nem sikerült törölni az edzéseidet a naptárból, mert ezen az iPhone-on le van tiltva a naptárak elérése. Ezt a Képernyőidő vagy az iPhone kezelője is beállíthatta. A Plan Says Run újra megpróbálja.',
     failed:

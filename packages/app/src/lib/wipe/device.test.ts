@@ -98,15 +98,16 @@ describe('emptying the watch at launch', () => {
   });
 });
 
-describe('removing the calendar at launch', () => {
+describe.each(['ios', 'android'])('removing the calendar at launch on %s', (name) => {
   let error: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     vi.useFakeTimers();
     error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    platform.name = 'ios';
+    platform.name = name;
   });
   afterEach(() => {
     vi.useRealTimers();
+    platform.name = 'ios';
     vi.resetAllMocks();
   });
 
@@ -132,6 +133,16 @@ describe('removing the calendar at launch', () => {
     );
     expect(await capacitorWipeDevice().removeCalendar()).toBe(false);
     expect(error.mock.calls).toEqual([['Could not remove the calendar: notAuthorized']]);
+  });
+
+  it('leaves the mark that removes it later', async () => {
+    await capacitorWipeDevice().removeCalendarLater();
+    expect(writeFile).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        path: expect.stringContaining('calendar.removePending'),
+        data: '1',
+      }),
+    );
   });
 });
 
@@ -170,13 +181,10 @@ describe('on Android', () => {
     await expect(capacitorWipeDevice().resetNative()).rejects.toThrow(TypeError);
   });
 
-  it('has no watch to empty and no calendar to remove', async () => {
-    const device = capacitorWipeDevice();
-    expect(await device.clearWatch()).toBe(true);
-    expect(await device.removeCalendar()).toBe(true);
-    for (const call of [plugins.status, plugins.replaceAll, calendar.remove]) {
-      expect(call).not.toHaveBeenCalled();
-    }
+  it('has no watch to empty', async () => {
+    expect(await capacitorWipeDevice().clearWatch()).toBe(true);
+    expect(plugins.status).not.toHaveBeenCalled();
+    expect(plugins.replaceAll).not.toHaveBeenCalled();
   });
 
   it('leaves the mark that removes the runs from intervals.icu while connected', async () => {

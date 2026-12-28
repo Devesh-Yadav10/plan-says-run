@@ -110,8 +110,8 @@ describe('useCalendarSync', () => {
     untouched();
   });
 
-  it.each(['web', 'android'])('does nothing on %s', async (name) => {
-    platform.name = name;
+  it('does nothing in a browser', async () => {
+    platform.name = 'web';
     localStorage.setItem(REMOVE_KEY, '1');
     const { result } = await openOn();
     await comeBack();
@@ -135,6 +135,20 @@ describe('useCalendarSync', () => {
     });
     expect(result.current.state).toBe('on');
     expect(localStorage.getItem(ON_KEY)).toBe('1');
+  });
+
+  it('asks, sends and removes on Android too', async () => {
+    platform.name = 'android';
+    const { result } = open();
+    await act(() => result.current.turnOn());
+    expect(plugin.requestAuthorization).toHaveBeenCalledTimes(1);
+    expect(plugin.replaceAll).toHaveBeenCalledExactlyOnceWith({
+      events: calendarEvents(doc, 'km', english),
+    });
+    expect(result.current.state).toBe('on');
+    await act(async () => result.current.turnOff());
+    expect(plugin.remove).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ on: false, removeFailed: undefined });
   });
 
   it('sends at launch, after a change to the training, unit or language, and on each return', async () => {
@@ -491,7 +505,9 @@ describe('useCalendarSync', () => {
     });
   });
 
-  it('does not ask again for access that was refused', async () => {
+  // Android's status says denied for access that was never asked for too
+  it.each(['ios', 'android'])('does not ask by itself for refused access: %s', async (name) => {
+    platform.name = name;
     plugin.replaceAll.mockRejectedValue(rejected('notAuthorized'));
     const { result } = await openOn();
     await waitFor(() => expect(result.current.state).toBe('denied'));

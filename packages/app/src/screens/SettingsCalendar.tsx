@@ -6,6 +6,7 @@ import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SwitchRow } from '../components/ui/Switch';
 import type { CalendarSwitch } from '../lib/calendar/useCalendarSync';
+import { device } from '../lib/phone';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 
@@ -21,14 +22,18 @@ export function SettingsCalendar({
   const { calendar: words, shared } = useText();
   const noteId = useId();
   const { on, state, removeFailed, notKept, unread } = calendar;
+  const phone = device() === 'android' ? 'android' : 'iPhone';
+  const say = (said: string | Record<typeof phone, string>) =>
+    typeof said === 'string' ? said : said[phone];
   // Just readable again, the update is on its way
-  const standing =
-    state === 'unreadable' ? (unread ? words.unreadable[unread] : words.on) : words[state];
+  const standing = say(
+    state === 'unreadable' ? (unread ? words.unreadable[unread] : words.on) : words[state],
+  );
   const problems = [
-    removeFailed && words.removeFailed[removeFailed],
+    removeFailed && say(words.removeFailed[removeFailed]),
     notKept && words.notKept[notKept],
   ].filter((problem) => problem !== undefined);
-  const what = !on && connected ? `${standing} ${words.orServerLink}` : standing;
+  const what = !on && connected ? `${standing} ${say(words.orServerLink)}` : standing;
   return (
     <div className="settings">
       <PageHeader

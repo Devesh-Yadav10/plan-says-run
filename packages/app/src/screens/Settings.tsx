@@ -236,7 +236,7 @@ export type SettingsProps = {
   clearFailed: boolean;
   onWatchOn(): void;
   onWatchOff(): void;
-  calendar?: CalendarSwitch | undefined; // only on the iPhone
+  calendar?: CalendarSwitch | undefined; // only in the phone app
   garmin?: GarminSync | undefined; // only in the phone app
   healthConnect?: HealthConnectSync | undefined; // only on Android
   trainingUnread?: boolean; // stored training can't be read, so no runs come in from there

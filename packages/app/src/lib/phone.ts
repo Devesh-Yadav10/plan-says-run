@@ -23,7 +23,7 @@ export function phone(): Phone {
     native,
     appleWatch: iPhone,
     health: iPhone ? 'apple' : android ? 'connect' : undefined,
-    calendar: iPhone,
+    calendar: native,
     watchServices: native,
     runChecks: android,
     swipeBack: iPhone,

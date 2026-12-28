@@ -168,6 +168,8 @@ experimental: it hasn't been tried with a real watch yet.
 
 - **On the iPhone.** Your sessions in a calendar of their own, kept up to date. Your other calendars
   are left alone.
+- **On Android.** The same, in a calendar that stays on the phone. Calendar apps that show the phone's
+  own calendars show it. Turn it off before you uninstall the app, or the calendar stays.
 - **With a link (server).** Subscribe to your sessions from any calendar app. You can replace or remove
   the link at any time.
 

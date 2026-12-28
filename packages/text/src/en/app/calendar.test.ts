@@ -11,15 +11,23 @@ it('explains to iOS what the calendar access is for', () => {
 it('names the switch and says what it does', () => {
   expect(calendar).toMatchObject({
     switch: 'Sessions in a calendar',
-    off: 'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It goes to a calendar account, such as iCloud, and includes the time and distance of your finished runs.',
-    on: 'Plan Says Run keeps your sessions up to date in a calendar of its own. Turning this off removes them, and the calendar too unless it has events of your own.',
+    off: {
+      iPhone:
+        'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It goes to a calendar account, such as iCloud, and includes the time and distance of your finished runs.',
+    },
+    on: {
+      iPhone:
+        'Plan Says Run keeps your sessions up to date in a calendar of its own. Turning this off removes them, and the calendar too unless it has events of your own.',
+    },
   });
 });
 
 it('says why the calendar is not updated, is gone or is left, and what to do', () => {
   expect(calendar).toMatchObject({
-    denied:
-      "Plan Says Run can't update the calendar without full access. Allow it in iOS Settings › Apps › Plan Says Run › Calendars.",
+    denied: {
+      iPhone:
+        "Plan Says Run can't update the calendar without full access. Allow it in iOS Settings › Apps › Plan Says Run › Calendars.",
+    },
     restricted:
       "Plan Says Run can't update the calendar because this iPhone blocks access to calendars. Screen Time or whoever manages the iPhone can do that.",
     noAccount:
@@ -34,8 +42,10 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
     },
     gone: "Plan Says Run can't find its calendar, so your sessions aren't being updated there. If you deleted it and want it back, turn this off and on again.",
     removeFailed: {
-      denied:
-        "Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in iOS Settings › Apps › Plan Says Run › Calendars.",
+      denied: {
+        iPhone:
+          "Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in iOS Settings › Apps › Plan Says Run › Calendars.",
+      },
       restricted:
         "Couldn't remove your sessions from the calendar because this iPhone blocks access to calendars. Screen Time or whoever manages the iPhone can do that. Plan Says Run will try again.",
       failed:
@@ -63,7 +73,34 @@ it('says in short in Settings how it stands and what is wrong', () => {
 });
 
 it('says not to use it beside the server’s calendar link', () => {
-  expect(calendar.orServerLink).toBe(
+  expect(calendar.orServerLink.iPhone).toBe(
     "Use this or your server's calendar link, not both, or you see each session twice.",
   );
+});
+
+it('says on Android that the calendar stays on the phone, and names its settings', () => {
+  expect(calendar).toMatchObject({
+    off: {
+      android:
+        "Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It stays on this phone: you see it in calendar apps that show the phone's own calendars, but not on your other devices. It includes the time and distance of your finished runs.",
+    },
+    orServerLink: {
+      android:
+        "For your other devices, use your server's calendar link. Don't show both on this phone, or you see each session twice.",
+    },
+    on: {
+      android:
+        'Plan Says Run keeps your sessions up to date in a calendar of its own on this phone. Turning this off removes them, and the calendar too unless it has events of your own. Do that before you uninstall the app, or the calendar stays.',
+    },
+    denied: {
+      android:
+        "Plan Says Run can't update the calendar without access. Allow Calendar for the app in Android's settings.",
+    },
+    removeFailed: {
+      denied: {
+        android:
+          "Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check in Android's settings that Calendar is allowed for the app.",
+      },
+    },
+  });
 });

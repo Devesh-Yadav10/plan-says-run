@@ -68,7 +68,7 @@ it('asks in its own manifest only for the internet and vibration', () => {
   );
 });
 
-it("asks in the plugin's manifest only for the home network, the checks for a run and reading runs", () => {
+it("asks in the plugin's manifest only for the home network, the checks for a run, reading runs and the calendar", () => {
   expect(askedIn(manifestOf(`${PLUGIN}/AndroidManifest.xml`))).toEqual([
     // Where a server can be
     ['uses-permission', 'android.permission.ACCESS_LOCAL_NETWORK'],
@@ -86,6 +86,9 @@ it("asks in the plugin's manifest only for the home network, the checks for a ru
     ['uses-permission', 'android.permission.health.READ_HEALTH_DATA_HISTORY'],
     // New runs while the app is closed
     ['uses-permission', 'android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND'],
+    // The app's own calendar with the sessions
+    ['uses-permission', 'android.permission.READ_CALENDAR'],
+    ['uses-permission', 'android.permission.WRITE_CALENDAR'],
   ]);
 });
 

@@ -76,6 +76,11 @@ it.each([
     'watchAndCalendar',
     'Az adataidat töröltük erről az iPhone-ról. Az órádon még maradhattak edzések. Ezen az iPhone-on megmaradhatott az edzéseid naptára, és az app listája is a naptár bejegyzéseiről. A Plan Says Run továbbra is próbálja törölni őket.',
   ],
+  [
+    'android',
+    'calendar',
+    'Az adataidat töröltük erről a telefonról. Az edzéseid naptára még megmaradhatott. A Plan Says Run továbbra is próbálja törölni.',
+  ],
 ] as const)('says the data is deleted from the %s (left: %s)', (device, left, said) => {
   expect(data.notice.deleted(device, left)).toBe(said);
 });

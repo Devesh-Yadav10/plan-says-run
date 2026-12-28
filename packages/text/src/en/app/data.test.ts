@@ -96,6 +96,11 @@ it.each([
     'watchAndCalendar',
     "Your data is deleted from this iPhone. Workouts may still be on your Watch. The calendar with your sessions may still be on this iPhone, and so may the app's list of its entries. Plan Says Run will keep trying to remove them.",
   ],
+  [
+    'android',
+    'calendar',
+    'Your data is deleted from this phone. The calendar with your sessions may still be there. Plan Says Run will keep trying to remove it.',
+  ],
 ] as const)('says the data is deleted from the %s (left: %s)', (device, left, said) => {
   expect(data.notice.deleted(device, left)).toBe(said);
 });

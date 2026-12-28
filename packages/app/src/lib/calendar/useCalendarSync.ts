@@ -34,7 +34,7 @@ export type CalendarSwitch = {
   turnOff(): void;
 };
 
-// Keeps the calendar on the iPhone in step with the training while the switch is on
+// Keeps the calendar on the phone in step with the training while the switch is on
 export function useCalendarSync(
   doc: TrainingDocument | UnreadTraining,
   unit: DistanceUnit,
@@ -58,7 +58,7 @@ export function useCalendarSync(
   );
   const [removeFailed, setRemoveFailed] = useState<CalendarFailure>();
   const [notKept, setNotKept] = useState<CalendarSwitch['notKept']>();
-  // iOS was asked for access since the launch, or need not be
+  // The phone was asked for access since the launch, or need not be
   const asked = useRef(false);
 
   const send = useCallback(async () => {
@@ -68,7 +68,7 @@ export function useCalendarSync(
 
   const askAndSend = useCallback(async () => {
     asked.current = true;
-    // Turning off while iOS asks wins
+    // Turning off while the phone asks wins
     const show = (next: CalendarState) => {
       if (calendar.isOn()) setState(next);
     };
@@ -83,7 +83,8 @@ export function useCalendarSync(
     await send();
   }, [calendar, send]);
 
-  // On a new iPhone the switch can be on without iOS ever having asked for access
+  // On a new iPhone the switch can be on without iOS ever having asked for access. Android
+  // can't tell that from a refusal, so nothing is asked there
   const update = useCallback(async () => {
     const result = await calendar.update();
     if (result === 'denied' && !asked.current) {

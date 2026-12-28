@@ -80,8 +80,15 @@ describe('DeleteRow', () => {
     expect(screen.queryAllByText('Removed from your Watch')).toHaveLength(times);
   });
 
-  it('names no calendar on Android', () => {
+  it('names the calendar on Android too, while it is on', () => {
     platform.name = 'android';
+    localStorage.setItem(ON_KEY, '1');
+    open();
+    screen.getByText(CALENDAR);
+  });
+
+  it('names no calendar in a browser', () => {
+    platform.name = 'web';
     localStorage.setItem(ON_KEY, '1');
     vi.spyOn(readStorage, 'loaded').mockReturnValue(false);
     open();

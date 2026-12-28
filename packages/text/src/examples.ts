@@ -1341,6 +1341,7 @@ export const EXAMPLES: Examples<Shown> = {
         ['iPhone', 'calendar'],
         ['iPhone', 'watchAndCalendar'],
         ['android'],
+        ['android', 'calendar'],
         ['browser'],
       ],
       refused: [

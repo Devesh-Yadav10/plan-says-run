@@ -31,12 +31,13 @@ it('can do everything on the iPhone', () => {
   });
 });
 
-it('has the native functions, intervals.icu, Health Connect, its background check and the welcome on Android, and nothing of the iPhone', () => {
+it('has the native functions, intervals.icu, Health Connect, its background check, the calendar and the welcome on Android, and no Apple Watch', () => {
   platform.name = 'android';
   expect(phone()).toEqual({
     ...NOTHING,
     native: true,
     health: 'connect',
+    calendar: true,
     watchServices: true,
     runChecks: true,
     welcome: true,

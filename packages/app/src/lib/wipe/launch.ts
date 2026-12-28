@@ -11,7 +11,7 @@ export interface WipeDevice {
   removeRunsLater(): Promise<void>; // those at intervals.icu, once the app is open
 }
 
-// Watch: workouts may still be on the watch. Calendar: the calendar may still be on the iPhone.
+// Watch: workouts may still be on the watch. Calendar: the calendar may still be on the phone.
 // Both are tried again later
 export type Wiped =
   'done' | 'doneExceptWatch' | 'doneExceptCalendar' | 'doneExceptWatchAndCalendar' | 'failed';

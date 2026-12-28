@@ -67,11 +67,11 @@ for (const language of ['en', 'hu', 'de'] as const)
       await expect(row).toBeChecked({ checked: on });
       await expectFits(page);
     };
-    await says(calendar.off, false);
+    await says(calendar.off.iPhone, false);
     await row.click();
-    await says(calendar.on, true);
+    await says(calendar.on.iPhone, true);
     for (const [code, text] of [
-      ['notAuthorized', calendar.denied],
+      ['notAuthorized', calendar.denied.iPhone],
       ['restricted', calendar.restricted],
       ['noAccount', calendar.noAccount],
       ['failed', calendar.failed],
@@ -84,7 +84,7 @@ for (const language of ['en', 'hu', 'de'] as const)
     await row.click();
     await says(calendar.removeFailed.failed, false);
     for (const [code, text] of [
-      ['notAuthorized', calendar.removeFailed.denied],
+      ['notAuthorized', calendar.removeFailed.denied.iPhone],
       ['restricted', calendar.removeFailed.restricted],
     ] as const) {
       await answering(page, { remove: code });

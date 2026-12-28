@@ -167,7 +167,7 @@ export function serverPages(f: Format): Text['server'] {
         what: 'Mit einem Link kann deine Kalender-App deine Einheiten anzeigen. Änderungen erscheinen dort manchmal erst nach Stunden, in Google Kalender noch später.',
         who: 'Wer den Link hat, kann deine Einheiten sehen, und auch, wann und wie weit du gelaufen bist. Google Kalender funktioniert nur, wenn dieser Server aus dem Internet erreichbar ist.',
         notBoth:
-          'Wenn der Kalender in der iPhone-App eingeschaltet ist, schalte ihn dort aus, bevor du einen Link nutzt, sonst siehst du jede Einheit doppelt.',
+          'Wenn der Kalender in der App auf deinem Telefon eingeschaltet ist, zeig ihn und diesen Link nicht in derselben Kalender-App an, sonst siehst du jede Einheit doppelt.',
         make: 'Link erstellen',
         once: 'Abonniere diese Adresse in deiner Kalender-App. Kopiere sie jetzt: Sie wird nur einmal angezeigt.',
         copy: 'Kopieren',

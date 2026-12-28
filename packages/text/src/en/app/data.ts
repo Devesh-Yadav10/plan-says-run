@@ -50,6 +50,9 @@ const LEFT: Record<LeftByDelete, string> = {
   watchAndCalendar:
     "Workouts may still be on your Watch. The calendar with your sessions may still be on this iPhone, and so may the app's list of its entries. Plan Says Run will keep trying to remove them.",
 };
+// Android has no list of the entries
+const CALENDAR_LEFT_ON_ANDROID =
+  'The calendar with your sessions may still be there. Plan Says Run will keep trying to remove it.';
 
 // A change that was made here first
 const UNDONE_ON_PHONE = 'Something went wrong, so it was undone on this phone.';
@@ -113,8 +116,12 @@ export function dataText(
       resultUnarchived: "Your result is saved on your plan but couldn't be added to Past plans.",
       deleteFailed: "Couldn't finish deleting your data. Reopen Plan Says Run to try again.",
       // left: what may still be there, which the app tries to remove later
-      deleted: (device: Device, left?: LeftByDelete): string =>
-        left === undefined ? DELETED[device] : `${DELETED[device]} ${LEFT[left]}`,
+      deleted: (device: Device, left?: LeftByDelete): string => {
+        if (left === undefined) return DELETED[device];
+        const rest =
+          device === 'android' && left === 'calendar' ? CALENDAR_LEFT_ON_ANDROID : LEFT[left];
+        return `${DELETED[device]} ${rest}`;
+      },
       // A change made here that is not on the server's plan
       // device: where the change was made
       refused: (

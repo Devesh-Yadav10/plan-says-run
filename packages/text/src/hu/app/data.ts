@@ -50,6 +50,9 @@ const LEFT: Record<LeftByDelete, string> = {
   watchAndCalendar:
     'Az órádon még maradhattak edzések. Ezen az iPhone-on megmaradhatott az edzéseid naptára, és az app listája is a naptár bejegyzéseiről. A Plan Says Run továbbra is próbálja törölni őket.',
 };
+// Android has no list of the entries
+const CALENDAR_LEFT_ON_ANDROID =
+  'Az edzéseid naptára még megmaradhatott. A Plan Says Run továbbra is próbálja törölni.';
 
 // A connect and a restore need everything stored here
 const UNREADABLE_HERE =
@@ -112,8 +115,12 @@ export function dataText(
         'Az eredményedet a tervedben elmentettük, de a korábbi tervekhez nem sikerült hozzáadni.',
       deleteFailed:
         'Az adataid törlését nem sikerült befejezni. Nyisd meg újra a Plan Says Runt, és újra megpróbáljuk.',
-      deleted: (device, left) =>
-        left === undefined ? DELETED[device] : `${DELETED[device]} ${LEFT[left]}`,
+      deleted: (device, left) => {
+        if (left === undefined) return DELETED[device];
+        const rest =
+          device === 'android' && left === 'calendar' ? CALENDAR_LEFT_ON_ANDROID : LEFT[left];
+        return `${DELETED[device]} ${rest}`;
+      },
       refused: (made, reason, context, device) =>
         `Ezt a módosítást nem sikerült végrehajtani a szervereden lévő terven: „${changeName(made, context)}”. ${refusal(reason, context, device)}`,
     },

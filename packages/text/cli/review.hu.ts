@@ -67,7 +67,7 @@ export const HUNGARIAN: ReviewWords = {
     serverAccount: 'A szerver oldalai: a fiókod',
     assistant: 'Amit az asszisztens mutat neked',
     demo: 'Böngészős demó',
-    calendar: 'Naptár az iPhone-on',
+    calendar: 'Naptár a telefonon',
     garmin: 'Garmin, COROS és Suunto',
     android: 'Androidos app',
     healthConnect: 'Health Connect',

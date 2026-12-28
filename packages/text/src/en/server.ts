@@ -171,7 +171,7 @@ export function serverPages(plural: Plural) {
         what: 'With a link, your calendar app can show your sessions. Changes can take hours to show there, and longer in Google Calendar.',
         who: 'Anyone with the link can see your sessions, and when and how far you ran. Google Calendar only works if this server can be reached from the internet.',
         notBoth:
-          'If the calendar is turned on in the iPhone app, turn it off there before you use a link, or you see each session twice.',
+          "If the calendar is turned on in the app on your phone, don't show it and this link in the same calendar app, or you see each session twice.",
         make: 'Make a link',
         // With the new address, in a field
         once: 'Subscribe to this address in your calendar app. Copy it now: it is shown only once.',

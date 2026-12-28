@@ -256,7 +256,7 @@ describe('the calendar link on the account page', () => {
     expect(page).toContain(
       'Anyone with the link can see your sessions, and when and how far you ran.',
     );
-    expect(page).toMatch(/<p>\s*If the calendar is turned on in the iPhone app, turn it off there/);
+    expect(page).toMatch(/<p>\s*If the calendar is turned on in the app on your phone, don/);
     expect(page).toContain(MAKE);
     expect(page).toContain('Make a link');
     expect(page).not.toContain(REMOVE);

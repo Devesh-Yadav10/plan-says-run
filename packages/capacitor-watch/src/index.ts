@@ -243,12 +243,12 @@ export interface NativeCalendarEvent {
   readonly when: NativeCalendarTime;
 }
 export interface CalendarSyncPlugin {
-  // Write-only access counts as denied
+  // Write-only access counts as denied. Android says only denied or authorized
   status(): Promise<{ authorization: CalendarAuthorization }>;
-  // Rejects with code 'failed' when iOS could not ask
+  // Rejects with code 'failed' when the phone could not ask
   requestAuthorization(): Promise<{ authorization: CalendarAuthorization }>;
   // Makes the calendar when there is none yet. Rejects with code 'notAuthorized', 'restricted',
-  // 'calendarGone', 'noAccount', 'invalidEvent' or 'failed'
+  // 'calendarGone', 'noAccount', 'invalidEvent' or 'failed'; 'restricted' and 'noAccount' only on iOS
   replaceAll(options: { events: readonly NativeCalendarEvent[] }): Promise<void>;
   // Removes the app's events, and its calendar when nothing else is in it. Resolves, also without
   // access, when the plugin has no calendar on record. Rejects with code 'notAuthorized', 'restricted'

@@ -198,7 +198,7 @@ it('offers a calendar link', () => {
     what: 'Egy linkkel a naptárappod is meg tudja mutatni az edzéseidet. A változások néha csak órák múlva jelennek meg benne, a Google Naptárban még később.',
     who: 'Aki ismeri a linket, láthatja az edzéseidet, és azt is, hogy mikor és mennyit futottál. A Google Naptár csak akkor működik, ha ez a szerver elérhető az internetről.',
     notBoth:
-      'Ha az iPhone-appban be van kapcsolva a naptár, kapcsold ki, mielőtt linket használsz, különben minden edzést kétszer látsz.',
+      'Ha a telefonodon az appban be van kapcsolva a naptár, ne jelenítsd meg ugyanabban a naptárappban azt is és ezt a linket is, különben minden edzést kétszer látsz.',
     make: 'Link létrehozása',
     replace: 'Link cseréje',
     remove: 'Link törlése',

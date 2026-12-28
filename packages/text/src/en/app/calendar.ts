@@ -1,7 +1,7 @@
 // The way iOS names it
 const CALENDAR_ACCESS = 'iOS Settings › Apps › Plan Says Run › Calendars';
 
-// The calendar on the iPhone
+// The calendar on the phone. purpose, restricted and noAccount are only for the iPhone
 export const CALENDAR = {
   // Shown by iOS when it asks for the access. The InfoPlist.strings of the iOS app have a copy
   purpose:
@@ -16,11 +16,29 @@ export const CALENDAR = {
   },
   // The switch on that page
   switch: 'Sessions in a calendar',
-  off: 'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It goes to a calendar account, such as iCloud, and includes the time and distance of your finished runs.',
+  off: {
+    iPhone:
+      'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It goes to a calendar account, such as iCloud, and includes the time and distance of your finished runs.',
+    android:
+      "Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It stays on this phone: you see it in calendar apps that show the phone's own calendars, but not on your other devices. It includes the time and distance of your finished runs.",
+  },
   // After off, while connected to a server
-  orServerLink: "Use this or your server's calendar link, not both, or you see each session twice.",
-  on: 'Plan Says Run keeps your sessions up to date in a calendar of its own. Turning this off removes them, and the calendar too unless it has events of your own.',
-  denied: `Plan Says Run can't update the calendar without full access. Allow it in ${CALENDAR_ACCESS}.`,
+  orServerLink: {
+    iPhone: "Use this or your server's calendar link, not both, or you see each session twice.",
+    android:
+      "For your other devices, use your server's calendar link. Don't show both on this phone, or you see each session twice.",
+  },
+  on: {
+    iPhone:
+      'Plan Says Run keeps your sessions up to date in a calendar of its own. Turning this off removes them, and the calendar too unless it has events of your own.',
+    android:
+      'Plan Says Run keeps your sessions up to date in a calendar of its own on this phone. Turning this off removes them, and the calendar too unless it has events of your own. Do that before you uninstall the app, or the calendar stays.',
+  },
+  denied: {
+    iPhone: `Plan Says Run can't update the calendar without full access. Allow it in ${CALENDAR_ACCESS}.`,
+    android:
+      "Plan Says Run can't update the calendar without access. Allow Calendar for the app in Android's settings.",
+  },
   // Screen Time or a managed iPhone blocks it, which the runner may not be able to change
   restricted:
     "Plan Says Run can't update the calendar because this iPhone blocks access to calendars. Screen Time or whoever manages the iPhone can do that.",
@@ -41,7 +59,11 @@ export const CALENDAR = {
   notUpdated: "The calendar isn't being updated. Tap to see why.",
   // Off, but the calendar may still be there
   removeFailed: {
-    denied: `Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in ${CALENDAR_ACCESS}.`,
+    denied: {
+      iPhone: `Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in ${CALENDAR_ACCESS}.`,
+      android:
+        "Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check in Android's settings that Calendar is allowed for the app.",
+    },
     restricted:
       "Couldn't remove your sessions from the calendar because this iPhone blocks access to calendars. Screen Time or whoever manages the iPhone can do that. Plan Says Run will try again.",
     failed:

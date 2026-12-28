@@ -21,6 +21,11 @@
     <!-- For new runs while the app is closed, asked for only when the runner wants to be told of them -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
+    <!-- To keep the sessions in a calendar of the app's own, asked for only when the runner turns it on.
+         The other calendars are never changed -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+
     <!-- To see which browser the runner uses and whether it has a sign-in tab; Health Connect, which is an
          app up to Android 13; and the names of the apps that use it, for where a run came from -->
     <queries>

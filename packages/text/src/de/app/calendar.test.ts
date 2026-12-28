@@ -18,15 +18,23 @@ it('names the switch and says what it does', () => {
       notRemoved: 'Einheiten ließen sich nicht entfernen',
       notSaved: 'Auswahl ließ sich nicht speichern',
     },
-    off: 'Plan Says Run legt für deine Einheiten einen eigenen Kalender an und lässt deine anderen Kalender unverändert. Der Kalender kommt in einen Kalender-Account, zum Beispiel iCloud, und enthält auch deine beendeten Läufe mit Zeit und Distanz.',
-    on: 'Plan Says Run hält deine Einheiten in einem eigenen Kalender aktuell. Beim Ausschalten werden sie entfernt und auch der Kalender, wenn du darin keine eigenen Termine hast.',
+    off: {
+      iPhone:
+        'Plan Says Run legt für deine Einheiten einen eigenen Kalender an und lässt deine anderen Kalender unverändert. Der Kalender kommt in einen Kalender-Account, zum Beispiel iCloud, und enthält auch deine beendeten Läufe mit Zeit und Distanz.',
+    },
+    on: {
+      iPhone:
+        'Plan Says Run hält deine Einheiten in einem eigenen Kalender aktuell. Beim Ausschalten werden sie entfernt und auch der Kalender, wenn du darin keine eigenen Termine hast.',
+    },
   });
 });
 
 it('says why the calendar is not updated, is gone or is left, and what to do', () => {
   expect(calendar).toMatchObject({
-    denied:
-      'Ohne vollen Zugriff kann Plan Says Run den Kalender nicht aktualisieren. Erlaube den Zugriff hier: iOS-Einstellungen › Apps › Plan Says Run › Kalender.',
+    denied: {
+      iPhone:
+        'Ohne vollen Zugriff kann Plan Says Run den Kalender nicht aktualisieren. Erlaube den Zugriff hier: iOS-Einstellungen › Apps › Plan Says Run › Kalender.',
+    },
     restricted:
       'Plan Says Run kann den Kalender nicht aktualisieren, weil der Zugriff auf Kalender auf diesem iPhone gesperrt ist. Das kann an der Bildschirmzeit liegen oder daran, dass jemand anderes das iPhone verwaltet.',
     noAccount:
@@ -42,8 +50,10 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
     },
     gone: 'Plan Says Run findet seinen Kalender nicht, deshalb werden deine Einheiten dort nicht aktualisiert. Wenn du ihn gelöscht hast und wieder haben möchtest, schalte das aus und wieder ein.',
     removeFailed: {
-      denied:
-        'Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: iOS-Einstellungen › Apps › Plan Says Run › Kalender.',
+      denied: {
+        iPhone:
+          'Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: iOS-Einstellungen › Apps › Plan Says Run › Kalender.',
+      },
       restricted:
         'Deine Einheiten ließen sich nicht aus dem Kalender entfernen, weil der Zugriff auf Kalender auf diesem iPhone gesperrt ist. Das kann an der Bildschirmzeit liegen oder daran, dass jemand anderes das iPhone verwaltet. Plan Says Run versucht es erneut.',
       failed:
@@ -63,7 +73,34 @@ it('says on Today that the calendar is not updated and how to read why', () => {
 });
 
 it('says not to use it beside the server’s calendar link', () => {
-  expect(calendar.orServerLink).toBe(
+  expect(calendar.orServerLink.iPhone).toBe(
     'Nutze entweder diesen Kalender oder den Kalenderlink deines Servers, nicht beides, sonst siehst du jede Einheit doppelt.',
   );
+});
+
+it('says on Android that the calendar stays on the phone, and names its settings', () => {
+  expect(calendar).toMatchObject({
+    off: {
+      android:
+        'Plan Says Run legt für deine Einheiten einen eigenen Kalender an und lässt deine anderen Kalender unverändert. Der neue Kalender bleibt auf diesem Telefon: Du siehst ihn in Kalender-Apps, die auch lokale Kalender des Telefons anzeigen, aber nicht auf deinen anderen Geräten. Er enthält auch deine beendeten Läufe mit Zeit und Distanz.',
+    },
+    orServerLink: {
+      android:
+        'Nutze für deine anderen Geräte den Kalenderlink deines Servers. Zeig auf diesem Telefon nur einen der beiden Kalender an, sonst siehst du jede Einheit doppelt.',
+    },
+    on: {
+      android:
+        'Plan Says Run hält deine Einheiten in einem eigenen Kalender auf diesem Telefon aktuell. Beim Ausschalten werden sie entfernt und auch der Kalender, wenn du darin keine eigenen Termine hast. Schalte das aus, bevor du die App deinstallierst, sonst bleibt der Kalender auf dem Telefon.',
+    },
+    denied: {
+      android:
+        'Ohne Zugriff kann Plan Says Run den Kalender nicht aktualisieren. Erlaube der App in den Android-Einstellungen „Kalender“.',
+    },
+    removeFailed: {
+      denied: {
+        android:
+          'Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe in den Android-Einstellungen, ob „Kalender“ für die App erlaubt ist.',
+      },
+    },
+  });
 });

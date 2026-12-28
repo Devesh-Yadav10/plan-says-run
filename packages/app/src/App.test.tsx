@@ -266,7 +266,7 @@ const NOT_CONNECTED = {
   background: 'ask',
 };
 
-// On Android the app only finds out that Health Connect isn't connected
+// On Android, with the calendar off, the app only finds out that Health Connect isn't connected
 const expectNothingOfTheIPhone = () => {
   const asked = ['status', 'addListener', 'finished'];
   const others = Object.entries(runImport).filter(([name]) => !asked.includes(name));
@@ -426,7 +426,8 @@ describe('App', () => {
       (calendarPlugin.replaceAll.mock.lastCall?.[0] as { events: { id: string; title: string }[] })
         .events;
 
-    it('sends the training to the iPhone calendar', async () => {
+    it.each(['ios', 'android'])("sends the training to the phone's calendar: %s", async (name) => {
+      native.platform = name;
       storeFixture('benchmark');
       const { chain } = loadTrainingDocument(readWriteStorage, '2026-12-11').doc;
       render(<App />);
@@ -660,19 +661,28 @@ describe('App', () => {
       expect(await screen.findByRole('button', { name: /Connect intervals\.icu/ })).toBeTruthy();
     });
 
-    it.each(['#/settings', '#/settings/calendar'])(
-      'has neither a row nor a page on Android: %s',
-      async (hash) => {
-        native.platform = 'android';
-        storeFixture('benchmark');
-        window.location.hash = `${hash}?date=2026-12-11`;
-        render(<App />);
-        expect(await screen.findByRole('heading', { level: 2, name: 'Watch' })).toBeTruthy();
-        expect(screen.queryByText('Calendar')).toBeNull();
-        expect(screen.queryByRole('switch', { name: 'Sessions in a calendar' })).toBeNull();
-        await waitFor(() => expect(window.location.hash).toBe('#/settings?date=2026-12-11'));
-      },
-    );
+    it('has a row and a page on Android', async () => {
+      native.platform = 'android';
+      storeFixture('benchmark');
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      fireEvent.click(await screen.findByRole('link', { name: 'Calendar On' }));
+      expect((await calendarRow()).checked).toBe(true);
+      expect(window.location.hash).toBe('#/settings/calendar?date=2026-12-11');
+    });
+
+    it('never asks by itself on Android when access is missing, and says so on Today', async () => {
+      native.platform = 'android';
+      calendarPlugin.status.mockResolvedValue({ authorization: 'denied' });
+      calendarPlugin.replaceAll.mockRejectedValue(
+        Object.assign(new Error('private'), { code: 'notAuthorized' }),
+      );
+      storeFixture('benchmark');
+      render(<App />);
+      expect(await screen.findByText(STOPPED)).toBeTruthy();
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(calendarPlugin.requestAuthorization).not.toHaveBeenCalled();
+    });
 
     it('has the watch services and the server on Android, and no Apple Watch or Health', async () => {
       native.platform = 'android';
@@ -695,11 +705,12 @@ describe('App', () => {
     });
 
     it.each(['#/today', '#/activity', '#/zones', '#/settings'])(
-      'calls nothing of the Watch, Health or the calendar on Android: %s',
+      'calls nothing of the Watch or Health on Android, nor of a calendar that is off: %s',
       async (hash) => {
         native.platform = 'android';
         // As a delete or an older version can leave them
-        for (const key of [REMOVE_KEY, 'plansays.watch.off', 'plansays.watch.clearPending']) {
+        localStorage.removeItem(CALENDAR_ON_KEY);
+        for (const key of ['plansays.watch.off', 'plansays.watch.clearPending']) {
           localStorage.setItem(key, '1');
         }
         storeFixture('benchmark');
@@ -711,10 +722,21 @@ describe('App', () => {
       },
     );
 
-    it('removes a calendar that a delete had to leave', async () => {
+    it.each([
+      [
+        'ios',
+        "Your data is deleted from this iPhone. The calendar with your sessions may still be there, and so may the app's list of its entries. Plan Says Run will keep trying to remove both.",
+      ],
+      [
+        'android',
+        'Your data is deleted from this phone. The calendar with your sessions may still be there. Plan Says Run will keep trying to remove it.',
+      ],
+    ])('removes a calendar that a delete had to leave: %s', async (name, said) => {
+      native.platform = name;
       localStorage.clear();
       localStorage.setItem(REMOVE_KEY, '1');
       render(<App wiped="doneExceptCalendar" />);
+      expect(await screen.findByText(said)).toBeTruthy();
       await waitFor(() => expect(localStorage.getItem(REMOVE_KEY)).toBeNull());
       expect(calendarPlugin.remove).toHaveBeenCalledTimes(1);
     });
