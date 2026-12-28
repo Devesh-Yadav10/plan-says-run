@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { OFFERED, textFor } from '@plansays/text';
 import config from '../capacitor.config';
@@ -283,8 +284,18 @@ it('launches in the colours of the loading screen in index.html', () => {
   expect(launch('values-night')).toBe(dark);
 });
 
+it('has no signing key in the repository, and none beside Gradle', () => {
+  // Gradle runs the code of packages. The signature comes later, in androidRelease.ts
+  expect(read('build.gradle') + read('app/build.gradle')).not.toMatch(/signing|storeFile/);
+  const files = execFileSync('git', ['ls-files'], { cwd: '../..', encoding: 'utf8' }).split('\n');
+  expect(files).toContain('packages/app/android/app/build.gradle');
+  expect(files.filter((file) => /\.(jks|keystore|p12|pfx)$/i.test(file))).toEqual([]);
+  const ignored = read('.gitignore').split('\n');
+  expect(ignored).toEqual(expect.arrayContaining(['*.jks', '*.keystore', '*.p12', '*.pfx']));
+});
+
 it('has nothing of the template that the app does not use', () => {
-  expect(read('build.gradle') + read('app/build.gradle')).not.toMatch(/google-services|signing/);
+  expect(read('build.gradle') + read('app/build.gradle')).not.toContain('google-services');
   expect(manifest.querySelector('provider')).toBeNull();
   expect(existsSync('android/app/src/main/res/drawable/splash.png')).toBe(false);
 });

@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Makes a try build of the Android app, after all checks: see docs/RELEASING.md
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -91,3 +93,125 @@ jobs:
       - run: node packages/app/scripts/release.ts
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # From here on: the Android download, off until ANDROID_DOWNLOAD is on. See docs/RELEASING.md
+  # Decides what to build. No code of a package runs here, so the next jobs can rely on it
+  android-plan:
+    needs: [checks, e2e, android, release]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.checks.result == 'success' && needs.e2e.result == 'success' && needs.android.result == 'success' &&
+      ((github.event_name == 'push' && vars.ANDROID_DOWNLOAD == 'on' && needs.release.result == 'success') ||
+      github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      ref: ${{ steps.plan.outputs.ref }}
+      name: ${{ steps.plan.outputs.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        run: node packages/app/scripts/androidRelease.ts plan
+        env:
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
+
+  # Builds the app without a signature: the code of npm and Gradle packages must not meet the key
+  android-build:
+    needs: android-plan
+    if: ${{ !cancelled() && needs.android-plan.outputs.build == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.android-plan.outputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run android:sync
+      - run: ./gradlew assembleRelease
+        working-directory: packages/app/android
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-unsigned
+          path: packages/app/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  # The only job with the signing key. It runs no package and no build
+  android-release:
+    needs: [android-plan, android-build]
+    if: ${{ !cancelled() && needs.android-build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Only main may use it, a rule of this environment on GitHub
+    environment: android-release
+    permissions:
+      contents: write
+    concurrency:
+      group: android-release
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.android-plan.outputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/unsigned
+      - run: node packages/app/scripts/androidRelease.ts sign "$RUNNER_TEMP/unsigned/app-release-unsigned.apk" "$RUNNER_TEMP/$NAME"
+        env:
+          NAME: ${{ needs.android-plan.outputs.name }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - run: node packages/app/scripts/androidRelease.ts check "$RUNNER_TEMP/$NAME"
+        env:
+          NAME: ${{ needs.android-plan.outputs.name }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+      - if: github.event_name == 'push'
+        run: node packages/app/scripts/androidRelease.ts upload "$RUNNER_TEMP/$NAME"
+        env:
+          NAME: ${{ needs.android-plan.outputs.name }}
+          GH_TOKEN: ${{ github.token }}
+      # A try build. Everyone signed in to GitHub can download it
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-try-build
+          path: ${{ runner.temp }}/${{ needs.android-plan.outputs.name }}
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true

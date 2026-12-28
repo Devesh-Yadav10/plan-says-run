@@ -79,13 +79,13 @@ export function stepsFor(state: State): Step[] {
   return steps;
 }
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '../../..');
+export const root = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 
-function run(command: 'git' | 'gh', args: string[], input = ''): string {
+export function run(command: 'git' | 'gh', args: string[], input = ''): string {
   return execFileSync(command, args, { cwd: root, encoding: 'utf8', input }).trim();
 }
 
-function isAncestor(commit: string, of: string): boolean {
+export function isAncestor(commit: string, of: string): boolean {
   try {
     run('git', ['merge-base', '--is-ancestor', commit, of]);
     return true;

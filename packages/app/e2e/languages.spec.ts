@@ -274,6 +274,8 @@ for (const language of TRANSLATED)
 
     for (const [name, screens] of Object.entries(SCREENS))
       test(`every text fits and none is English: ${name}`, async ({ page }) => {
+        // Many pages in one test, which take a slow CI machine up to 30 seconds
+        test.setTimeout(90_000);
         await seed(page, DATA);
         await page.goto('/');
         for (const screen of screens)
