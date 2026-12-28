@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
@@ -14,7 +15,7 @@ import { version } from '../../../package.json';
 import {
   apkName,
   fingerprint,
-  leftovers,
+  missingFrom,
   permissionsIn,
   planFor,
   problems,
@@ -28,6 +29,7 @@ import {
 const CERTIFICATE = '5def307c6aac2a36693bc9f4752ed3e0df3d2ed9d84879770710e515930370d3';
 const APK = 'plan-says-run-1.2.0.apk';
 const CHECKSUM = `${APK}.sha256`;
+const LATEST = 'plan-says-run.apk';
 const uploaded = (name: string) => ({ name, state: 'uploaded' });
 
 describe('planFor', () => {
@@ -51,7 +53,7 @@ describe('planFor', () => {
 
   it.each<[string, Partial<Situation>]>([
     ['without a release', { released: false }],
-    ['with an APK', { assets: [uploaded(CHECKSUM), uploaded(APK)] }],
+    ['with all its files', { assets: [CHECKSUM, APK, LATEST].map(uploaded) }],
     ['from before this script', { tag: { commit: 'T', onMain: true, hasScript: false } }],
   ])('has nothing to do for a version %s, whatever is set up', (_, change) => {
     const notSetUp = { certificate: undefined, environment: undefined };
@@ -68,6 +70,13 @@ describe('planFor', () => {
     expect(planFor({ ...push, assets: [uploaded(CHECKSUM)] })).toEqual(ofTheTag);
     const unfinished = { name: APK, state: 'starter' };
     expect(planFor({ ...push, assets: [uploaded(CHECKSUM), unfinished] })).toEqual(ofTheTag);
+  });
+
+  it.each([CHECKSUM, APK, LATEST])('builds again while %s is missing or unfinished', (name) => {
+    const others = [CHECKSUM, APK, LATEST].filter((other) => other !== name).map(uploaded);
+    expect(planFor({ ...push, assets: others })).toEqual(ofTheTag);
+    const unfinished = { name, state: 'starter' };
+    expect(planFor({ ...push, assets: [...others, unfinished] })).toEqual(ofTheTag);
   });
 
   it.each<[string, Partial<Situation>]>([
@@ -228,24 +237,33 @@ describe('problems', () => {
   });
 });
 
-describe('leftovers', () => {
+describe('missingFrom', () => {
   const other = [uploaded('notes.txt'), uploaded(apkName('1.1.0'))];
+  const ALL = [CHECKSUM, APK, LATEST];
 
-  it('finds nothing on a new release', () => {
-    expect(leftovers('1.2.0', other)).toEqual([]);
+  it('names all files on a new release, the one of the fixed link last', () => {
+    expect(missingFrom('1.2.0', other)).toEqual({ published: undefined, missing: ALL });
   });
 
-  it('finds a checksum without its APK', () => {
-    expect(leftovers('1.2.0', [...other, uploaded(CHECKSUM)])).toEqual([CHECKSUM]);
+  it('has nothing left when all files are there', () => {
+    expect(missingFrom('1.2.0', ALL.map(uploaded)).missing).toEqual([]);
   });
 
-  it('finds an unfinished APK', () => {
+  it('makes the checksum again without a finished APK, as the next one can differ', () => {
     const assets = [uploaded(CHECKSUM), { name: APK, state: 'starter' }];
-    expect(leftovers('1.2.0', assets)).toEqual([CHECKSUM, APK]);
+    expect(missingFrom('1.2.0', assets)).toEqual({ published: undefined, missing: ALL });
   });
 
-  it('refuses to replace a finished APK', () => {
-    expect(() => leftovers('1.2.0', [uploaded(CHECKSUM), uploaded(APK)])).toThrow(APK);
+  it.each([
+    [APK, LATEST],
+    [LATEST, APK],
+  ])('keeps a finished %s and makes %s from it', (published, missing) => {
+    const assets = [uploaded(CHECKSUM), uploaded(published)];
+    expect(missingFrom('1.2.0', assets)).toEqual({ published, missing: [missing] });
+    expect(missingFrom('1.2.0', [...assets, { name: missing, state: 'starter' }])).toEqual({
+      published,
+      missing: [missing],
+    });
   });
 });
 
@@ -319,31 +337,114 @@ describe('with a stand-in for the tools', () => {
 
   describe('upload', () => {
     const name = apkName(version);
-    const github = (assets: { name: string; state: string }[]) =>
+    const checksum = `${name}.sha256`;
+    const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+    // A GitHub release in a folder: a file there is uploaded, one that ends in .starter broke halfway
+    const release = (files: Record<string, string>) => {
+      mkdirSync(at('release'));
+      for (const [file, text] of Object.entries(files)) writeFileSync(at(`release/${file}`), text);
       tool(
         'bin/gh',
-        `echo "$@" >> ${at('calls')}; [ "$2" = view ] && echo '${JSON.stringify({ assets })}' || true`,
+        `cd ${at('release')}
+echo "$2 $4" >> ${at('calls')}
+case $2 in
+view) node -e 'console.log(JSON.stringify({ assets: fs.readdirSync(".").map((file) => ({
+  name: file.replace(".starter", ""), state: file.endsWith(".starter") ? "starter" : "uploaded" })) }))' ;;
+upload) name=$(basename "$4"); [ "$name" != "$(cat ${at('broken')} 2>/dev/null)" ] || exit 1
+  [ ! -e "$name" ] && [ ! -e "$name.starter" ] && cp "$4" "$name" ;;
+delete-asset) rm "$4" 2>/dev/null || rm "$4.starter" ;;
+download) cp "$5" "$7/$5" ;;
+esac`,
       );
+    };
+    const published = () =>
+      Object.fromEntries(readdirSync(at('release')).map((file) => [file, read(`release/${file}`)]));
     const changes = () =>
       read('calls')
         .split('\n')
-        .filter((call) => call && !call.includes(' view '));
-    beforeEach(() => writeFileSync(at(name), 'app'));
-
-    it('adds the checksum and then the APK', () => {
-      github([]);
-      upload(at(name));
-      expect(changes()).toEqual([
-        `release upload v${version} ${at(name)}.sha256`,
-        `release upload v${version} ${at(name)}`,
-      ]);
-      expect(read(`${name}.sha256`)).toMatch(new RegExp(`^[0-9a-f]{64}  ${name}\n$`));
+        .filter((call) => /^(upload|delete)/.test(call))
+        .map((call) => call.replace(/ .*\//, ' '));
+    const all = (app: string) => ({
+      [name]: app,
+      [checksum]: `${hash(app)}  ${name}\n`,
+      [LATEST]: app,
+    });
+    // What the build tools say about every APK here, unless a test changes it
+    beforeEach(() => {
+      writeFileSync(at(name), 'app');
+      vi.stubEnv('ANDROID_CERT_SHA256', CERTIFICATE);
+      const badging = BADGING.replace("'1.1.0'", `'${version}'`);
+      // CI's own copy of the repository has no history
+      tool('bin/git', '[ "$1" = rev-list ] && echo 366 || echo false');
+      tool('build-tools/36.0.0/aapt2', `cat <<'END'\n${badging}END`);
+      tool('build-tools/36.0.0/apksigner', `cat <<'END'\n${SIGNATURES}END`);
     });
 
-    it('changes nothing when an APK is there, and is content with it', () => {
-      github([uploaded(name)]);
+    it('adds the checksum, the APK and last the same APK under its fixed name', () => {
+      release({});
+      upload(at(name));
+      expect(changes()).toEqual([`upload ${checksum}`, `upload ${name}`, `upload ${LATEST}`]);
+      expect(published()).toEqual(all('app'));
+    });
+
+    it('changes nothing when all files are there', () => {
+      release(all('earlier build'));
       upload(at(name));
       expect(changes()).toEqual([]);
+    });
+
+    it.each([checksum, name, LATEST])('is finished by a rerun after %s broke', (broken) => {
+      release({});
+      writeFileSync(at('broken'), broken);
+      expect(() => upload(at(name))).toThrow();
+      const before = published();
+      rmSync(at('broken'));
+      // The rerun can have built other bytes
+      writeFileSync(at(name), 'other build');
+      upload(at(name));
+      expect(published()).toEqual(all(name in before ? 'app' : 'other build'));
+    });
+
+    it('replaces the half of an APK, and the checksum that belonged to it', () => {
+      release({ [checksum]: 'old', [`${name}.starter`]: 'ap' });
+      upload(at(name));
+      expect(published()).toEqual(all('app'));
+    });
+
+    it.each([name, LATEST])('never replaces a finished %s, and makes the rest from it', (kept) => {
+      release({ [kept]: 'earlier build' });
+      upload(at(name));
+      expect(published()).toEqual(all('earlier build'));
+      expect(changes()).not.toContain(`delete-asset ${kept}`);
+      expect(changes()).not.toContain(`upload ${kept}`);
+    });
+
+    it('adds nothing to an APK that differs from its checksum', () => {
+      release({ [name]: 'cut off', [checksum]: `${hash('app')}  ${name}\n` });
+      expect(() => upload(at(name))).toThrow('checksum');
+      expect(changes()).toEqual([]);
+    });
+
+    it('adds nothing to an APK on the release that someone else signed', () => {
+      release({ [name]: 'earlier build', [checksum]: `${hash('earlier build')}  ${name}\n` });
+      const signatures = SIGNATURES.replace(CERTIFICATE, OTHER);
+      tool('build-tools/36.0.0/apksigner', `cat <<'END'\n${signatures}END`);
+      expect(() => upload(at(name))).toThrow(OTHER);
+      expect(changes()).toEqual([]);
+    });
+
+    it("keeps GitHub's token from the tools that read the APK", () => {
+      release({ [name]: 'earlier build' });
+      vi.stubEnv('GH_TOKEN', 'token-1');
+      tool('build-tools/36.0.0/apksigner', `env > ${at('env')}; cat <<'END'\n${SIGNATURES}END`);
+      upload(at(name));
+      expect(read('env')).not.toContain('token-1');
+    });
+
+    it('leaves no file behind', () => {
+      release({ [name]: 'earlier build' });
+      upload(at(name));
+      expect(readdirSync(at('temp'))).toEqual([]);
     });
 
     it('never publishes a try build', () => {

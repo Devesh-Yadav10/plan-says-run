@@ -205,6 +205,7 @@ jobs:
         run: node packages/app/scripts/androidRelease.ts upload "$RUNNER_TEMP/$NAME"
         env:
           NAME: ${{ needs.android-plan.outputs.name }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
           GH_TOKEN: ${{ github.token }}
       # A try build. Everyone signed in to GitHub can download it
       - if: github.event_name == 'workflow_dispatch'

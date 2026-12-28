@@ -1,12 +1,13 @@
 /// <reference types="node" />
 // Decides whether a signed Android app has to be built, signs and checks the APK and puts it on the
-// GitHub release. Never replaces an APK that is there. How it is set up: docs/RELEASING.md
+// GitHub release. Never replaces a finished APK that is there. How it is set up: docs/RELEASING.md
 // CI runs it without npm ci, so it imports nothing that has to be installed.
 // Runs with Node 24: node packages/app/scripts/androidRelease.ts plan | sign <unsigned> <apk> | check <apk> | upload <apk>
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   appendFileSync,
+  copyFileSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -71,9 +72,21 @@ const SCRIPT = 'packages/app/scripts/androidRelease.ts';
 
 export const apkName = (version: string) => `plan-says-run-${version}.apk`;
 const checksumName = (version: string) => `${apkName(version)}.sha256`;
+// The same file under a name that never changes, for the link to the newest release's APK
+const LATEST = 'plan-says-run.apk';
 
-const hasApk = (version: string, assets: Asset[]) =>
-  assets.some(({ name, state }) => name === apkName(version) && state === 'uploaded');
+// The files that the release still needs, in the order of their upload. Once one APK is finished, the
+// rest is made from it, as another build can have other bytes
+export function missingFrom(
+  version: string,
+  assets: Asset[],
+): { published: string | undefined; missing: string[] } {
+  const isThere = (name: string) =>
+    assets.some((asset) => asset.name === name && asset.state === 'uploaded');
+  const names = [checksumName(version), apkName(version), LATEST];
+  const published = [apkName(version), LATEST].find(isThere);
+  return { published, missing: published ? names.filter((name) => !isThere(name)) : names };
+}
 
 const notSetUp = (problem: string) => new Error(`${problem}. See docs/RELEASING.md`);
 
@@ -90,7 +103,7 @@ function nothingToDo(situation: Omit<Situation, 'environment'>): string | undefi
   const { event, version, released, assets, tag } = situation;
   if (event === 'try') return undefined;
   if (!released) return `${version} has no GitHub release`;
-  if (hasApk(version, assets)) return `${version} already has its APK`;
+  if (missingFrom(version, assets).missing.length === 0) return `${version} already has its APK`;
   if (!tag?.hasScript) return `${version} is from before the Android download`;
   return undefined;
 }
@@ -161,15 +174,6 @@ export function problems(built: Built, expected: Expected): string[] {
     found.push(`It is signed with ${signers}, not ${expected.certificate}`);
   }
   return found;
-}
-
-// The files of an upload that broke halfway, to delete before the next one
-export function leftovers(version: string, assets: Asset[]): string[] {
-  if (hasApk(version, assets)) {
-    throw new Error(`${version} already has ${apkName(version)}, which is never replaced`);
-  }
-  const names = [checksumName(version), apkName(version)];
-  return names.filter((name) => assets.some((asset) => asset.name === name));
 }
 
 const productVersion = () =>
@@ -260,7 +264,9 @@ function buildTool(name: string, args: string[], env = process.env): string {
     .sort(compareVersions)
     .at(-1);
   if (newest === undefined) throw new Error(`No build tools in ${folder}`);
-  return execFileSync(join(folder, newest, name), args, { encoding: 'utf8', env });
+  // They read a file, so they don't get the token that may write to the release
+  const withoutToken = { ...env, GH_TOKEN: undefined };
+  return execFileSync(join(folder, newest, name), args, { encoding: 'utf8', env: withoutToken });
 }
 
 export function sign(unsigned: string, apk: string): void {
@@ -314,25 +320,46 @@ export function upload(apk: string): void {
   const name = apkName(version);
   if (basename(apk) !== name) throw new Error(`${basename(apk)} is not ${name}`);
   const assets = readAssets(version);
+  const { published, missing } = missingFrom(version, assets);
   // Another run was faster, or this one is run again after its upload
-  if (hasApk(version, assets)) {
+  if (missing.length === 0) {
     console.log(`${version} already has its APK`);
     return;
   }
-  const checksum = `${apk}.sha256`;
-  writeFileSync(
-    checksum,
-    `${createHash('sha256').update(readFileSync(apk)).digest('hex')}  ${name}\n`,
-  );
   const tag = `v${version}`;
-  for (const leftover of leftovers(version, assets)) {
-    console.log(`Deleting ${leftover} of an unfinished upload`);
-    run('gh', ['release', 'delete-asset', tag, leftover, '--yes']);
-  }
-  // The APK last: when it is there, all is done
-  for (const file of [checksum, apk]) {
-    console.log(`Uploading ${basename(file)}`);
-    run('gh', ['release', 'upload', tag, file]);
+  const folder = mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), 'upload-'));
+  try {
+    const download = (asset: string) => {
+      run('gh', ['release', 'download', tag, '--pattern', asset, '--dir', folder]);
+      return join(folder, asset);
+    };
+    let source = apk;
+    if (published) {
+      console.log(`Finishing with the ${published} that is on the release`);
+      source = download(published);
+      check(source);
+    }
+    const hash = createHash('sha256').update(readFileSync(source)).digest('hex');
+    const line = `${hash}  ${name}\n`;
+    const checksum = checksumName(version);
+    if (!missing.includes(checksum) && readFileSync(download(checksum), 'utf8') !== line) {
+      throw new Error(`${published} on the release does not fit its checksum`);
+    }
+    for (const file of missing) {
+      if (assets.some((asset) => asset.name === file)) {
+        console.log(`Deleting ${file} of an unfinished upload`);
+        run('gh', ['release', 'delete-asset', tag, file, '--yes']);
+      }
+    }
+    for (const file of missing) {
+      const path = join(folder, file);
+      if (file === checksum) writeFileSync(path, line);
+      else copyFileSync(source, path);
+      console.log(`Uploading ${file}`);
+      run('gh', ['release', 'upload', tag, path]);
+    }
+  } finally {
+    rmSync(folder, { recursive: true });
   }
 }
 

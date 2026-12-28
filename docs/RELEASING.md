@@ -153,8 +153,8 @@ The owner merges. **Merge nothing else until the release is published**, for two
 - If a workflow file such as `ci.yml` changes on `main` in the meantime, GitHub refuses to let CI move
   `release` to the older commit.
 
-With the Android download on, also wait until the APK is there. A later merge can add it too, but then two
-runs do the same work.
+With the Android download on, also wait until all files of the APK are there. A later merge can add them too, but then
+two runs do the same work.
 
 ## 7. Check it
 
@@ -176,9 +176,10 @@ gh release view v1.1.0
 - The [demo](https://demo.plansays.run/) shows `1.1.0` at the bottom of Settings, without a `+` and a
   commit behind it. Cloudflare builds it and the website, and finishes later than the job.
 - The [website](https://plansays.run/) opens, and its features page is current.
-- With the Android download on, `gh release view v1.1.0 --json assets --jq '.assets[].name'` shows
-  `plan-says-run-1.1.0.apk` and `plan-says-run-1.1.0.apk.sha256`. The job `android-release` makes them after
-  `release`, so they come some minutes later.
+- With the Android download on, `gh release view v1.1.0 --json assets --jq '.assets[] | "\(.name) \(.digest)"'` shows
+  three files: `plan-says-run-1.1.0.apk`, `plan-says-run-1.1.0.apk.sha256` and `plan-says-run.apk`. The two that end in
+  `.apk` have the same digest. The job `android-release` makes them after `release`, so they come some minutes later.
+- With the Android download on, the [link to the newest APK](#the-link-to-the-newest-apk) downloads the app.
 
 Tell the owner what you checked, and what is still open.
 
@@ -209,8 +210,9 @@ run belongs to a merge from before the release, ignore it: it only finished late
 
 **A job that starts with `android` fails.** The release itself is complete and stays as it is; only the APK is
 missing. This is also so for the job `android`, which the APK waits for but the release doesn't. The message says what is wrong, such as a secret that isn't there. Fix it and choose Re-run
-failed jobs within a week, or wait for the next merge, which tries again. An APK that is already on a release is never
-replaced. If the APK itself is bad, release a patch. If the fault is in the code of the release, a rerun
+failed jobs within a week, or wait for the next merge, which tries again. A finished APK that is on a release is never
+replaced: a rerun takes it from there and adds only what is missing. Until `plan-says-run.apk` is there, the
+[link to the newest APK](#the-link-to-the-newest-apk) leads to a missing page, so don't leave this for later. If the APK itself is bad, release a patch. If the fault is in the code of the release, a rerun
 doesn't help, as the APK is built from the tag: release a patch.
 
 **The release is bad.** Fix it on `main` and release a patch, such as `1.1.1`. `release` never moves back,
@@ -220,16 +222,28 @@ and a published tag never changes. There are no fixes for older versions: every 
 
 When the variable `ANDROID_DOWNLOAD` is `on`, three jobs of CI run after `release`:
 
-- `android-plan` looks whether the newest version has a GitHub release without an APK.
+- `android-plan` looks whether the newest version has a GitHub release on which a file of the APK is missing.
 - `android-build` then builds the app from the tag, without a signature. It runs the code of many packages, so it
   can't read the key.
-- `android-release` signs the app, checks it, and uploads `plan-says-run-<version>.apk` and its checksum. It is the only
-  job that can read the key, and it runs nothing but Android's own signing tool and a script of this project.
+- `android-release` signs the app, checks it, and uploads three files: the checksum, `plan-says-run-<version>.apk`, and the
+  same APK once more as `plan-says-run.apk`. It is the only job that can read the key, and it runs nothing but Android's
+  own tools and a script of this project.
 
 Before the upload it checks the certificate, the app id, the version, the permissions, and that the app is not a debug build. While
 the variable is missing or has another value, all three are skipped and releases work as before.
 
 You can also start CI by hand, which makes a try build that is not published.
+
+### The link to the newest APK
+
+This address never changes and always gives the APK of the newest release:
+
+```
+https://github.com/akosbeke/plan-says-run/releases/latest/download/plan-says-run.apk
+```
+
+GitHub looks for the file on the newest release only. So the link leads to a missing page from the moment a release is
+published until its APK is there, which takes some minutes, and for as long as the newest release has none.
 
 ### Set it up once
 
@@ -324,7 +338,7 @@ try build and restore. Then check at least:
 gh variable set ANDROID_DOWNLOAD --body on --repo akosbeke/plan-says-run
 ```
 
-The next merge to `main` also adds an APK to the newest release if that release has none and already contains the job. For
+The next merge to `main` also adds what is missing of the APK to the newest release, if that release already contains the job. For
 releases up to 1.1.0 it does nothing. To switch it off again, set the variable to `off`.
 
 **If the key gets out,** delete the four secrets at once and switch the download off. Whoever has the key can make an app that

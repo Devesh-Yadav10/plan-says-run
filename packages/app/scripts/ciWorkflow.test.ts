@@ -82,3 +82,13 @@ it('puts no value of an expression into a command', () => {
     for (const command of commands) expect(command).not.toContain('${{');
   }
 });
+
+it('gives the certificate to both steps that check an APK', () => {
+  const steps = (jobs['android-release'] ?? '').split(/^ {6}- /m);
+  const checking = steps.filter((step) => /androidRelease\.ts (check|upload) /.test(step));
+  expect(checking).toHaveLength(2);
+  for (const step of checking) {
+    expect(step).toContain('ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}');
+    expect(step).not.toContain('secrets.');
+  }
+});
