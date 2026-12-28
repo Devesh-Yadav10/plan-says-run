@@ -131,6 +131,45 @@ export const garminText = (f: Format): Text['garmin'] => ({
           ? 'Schalte in der App Garmin Connect das Speichern in Apple Health ein. Dann holt Plan Says Run deine Läufe von dort.'
           : 'Trag deine Läufe vorerst selbst als erledigt ein.',
     }),
+    past: {
+      offer: (before) => ({
+        title: 'Frühere Läufe hinzufügen',
+        sub: `Läufe vor dem ${f.date(before, 'shortYear')}, ohne Runden und Herzfrequenzkurve. Die kommen dazu, wenn du einen Lauf öffnest.`,
+      }),
+      reading: 'Frühere Läufe werden hinzugefügt…',
+      looking: 'Läufe werden gesucht…',
+      stop: 'Anhalten',
+      stopped: 'Frühere Läufe weiter hinzufügen',
+      progress: (added, oldest) => {
+        const runs =
+          added === 0
+            ? 'Bisher keine Läufe hinzugefügt'
+            : plural(added, {
+                one: `Bisher ${added} Lauf hinzugefügt`,
+                other: `Bisher ${added} Läufe hinzugefügt`,
+              });
+        return oldest === undefined
+          ? `${runs}.`
+          : `${runs}, zurück bis zum ${f.date(oldest, 'shortYear')}.`;
+      },
+      failed: 'Nicht alle früheren Läufe ließen sich hinzufügen',
+      tryAgain: 'Tippe hier, um es erneut zu versuchen.',
+      again:
+        'Tippe hier, um es erneut zu versuchen. Plan Says Run macht auch weiter, wenn du die App das nächste Mal öffnest.',
+      ended: {
+        title: 'Zugriff beendet',
+        sub: 'Verbinde intervals.icu noch einmal, damit deine früheren Läufe weiter dazukommen.',
+      },
+      done: (added) =>
+        added === 0
+          ? 'Keine früheren Läufe gefunden'
+          : plural(added, {
+              one: `${added} früherer Lauf hinzugefügt`,
+              other: `${added} frühere Läufe hinzugefügt`,
+            }),
+      lookAgain: 'Tippe hier, um noch einmal zu suchen.',
+      leftOut: 'Einige Garmin-Aktivitäten fehlen, weil Garmin sie nicht mehr weitergibt.',
+    },
   },
   stopped: 'Deine Läufe kommen nicht auf deiner Uhr an. Tippe hier für den Grund.',
 });

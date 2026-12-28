@@ -1,6 +1,6 @@
 import { textFor } from '@plansays/text';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, logSession, summarize } from '@plansays/engine';
+import { generatePlan, hrSummary, logSession, summarize } from '@plansays/engine';
 import type {
   ActivityRecord,
   IsoDate,
@@ -231,6 +231,23 @@ describe('Today', () => {
     await act(async () => undefined);
     expect(dayPanel().textContent).toBe(`${text.runName(cruise.nameId)}\n5.00\u00a0km`);
     expect(screen.getByText('27:30')).toBeTruthy();
+  });
+
+  it('shows the average heart rate of a done run, of its curve or else the one it came with', async () => {
+    tracks.read.mockResolvedValue(JSON.stringify(record.track));
+    const heartRateOf = async (run: RunRecord) => {
+      show(RUN_DAY, {
+        plan: logged({ runId: run.id, effort: 6 }),
+        runs: [summarize(run)],
+      });
+      await act(async () => undefined);
+      const shown = screen.getByText(/bpm$/).closest('.figure')?.textContent;
+      cleanup();
+      return shown;
+    };
+    const average = hrSummary(record.track)?.avg;
+    expect(await heartRateOf({ ...record, avgHr: 99 })).toContain(`${average}`);
+    expect(await heartRateOf({ ...record, track: [], avgHr: 150 })).toContain('150');
   });
 });
 

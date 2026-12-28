@@ -1,5 +1,5 @@
-import { averagePaceS, hrSummary } from '@plansays/engine';
-import type { RunSummary } from '@plansays/engine';
+import { averageHr, averagePaceS, hrSummary } from '@plansays/engine';
+import type { RunSummary, TrackPoint } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { trackOf } from './json';
 import type { ExportContext } from './json';
@@ -64,15 +64,15 @@ export async function* csvChunks(
   const efforts = loggedEfforts(context);
   yield `\uFEFF${line(HEADER)}`;
   for (const run of context.snapshot.runs) {
-    const hr = hrSummary(await trackOf(run, context));
+    const track = await trackOf(run, context);
     const name = run.planned && runName(run.planned.nameId);
-    yield rowOf(run, hr, efforts.get(run.id) ?? run.effort, name, sourceName(run.source));
+    yield rowOf(run, track, efforts.get(run.id) ?? run.effort, name, sourceName(run.source));
   }
 }
 
 function rowOf(
   run: RunSummary,
-  hr: { avg: number; max: number } | undefined,
+  track: readonly TrackPoint[],
   effort: number | undefined,
   sessionName: string | undefined,
   app: string,
@@ -88,8 +88,8 @@ function rowOf(
     run.movingS,
     run.elapsedS,
     averagePaceS(run, 'km'),
-    hr?.avg,
-    hr?.max,
+    averageHr(run, track),
+    hrSummary(track)?.max,
     effort,
     sessionName === undefined ? undefined : text(sessionName),
     run.ascentM,

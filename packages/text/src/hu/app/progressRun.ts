@@ -14,6 +14,8 @@ const VERDICTS: Record<RepVerdict, string> = {
   slow: 'lassú',
 };
 
+const NOT_FETCHED = 'A futás részletes adatait nem sikerült letölteni az intervals.icu oldalról.';
+
 // The page of a run
 export function progressRunText(
   f: Format,
@@ -35,6 +37,12 @@ export function progressRunText(
     effort: (effort) => f.measureParts(String(effort), '/10'),
     planned: 'Tervezett',
     trackUnreadable: 'A futás részletes adatait nem sikerült beolvasni.',
+    details: {
+      loading: 'A körök és a pulzus letöltése…',
+      failed: `${NOT_FETCHED} Nyisd meg később újra, és a Plan Says Run ismét megpróbálja.`,
+      noAccess: `${NOT_FETCHED} Ellenőrizd a kapcsolatot a Beállításokban.`,
+      onPhone: 'A futás részletes adatai akkor érkeznek meg, amikor megnyitod a telefonodon.',
+    },
     source: 'Forrás',
     missing: RUN_GONE,
 

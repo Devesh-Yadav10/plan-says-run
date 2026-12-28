@@ -664,7 +664,7 @@ describe('tracks', () => {
     expect(count(server.db, 'tracks')).toBe(0);
   });
 
-  it('are kept for recorded runs, and dropped when a run is recorded again without one', async () => {
+  it('are kept for recorded runs, also when a run is recorded again without one', async () => {
     await send(ada, {
       base: 0,
       operation: make({ op: 'recordRuns', args: { records: [runRecord('r1')] } }),
@@ -676,7 +676,42 @@ describe('tracks', () => {
       base: 1,
       operation: make({ op: 'recordRuns', args: { records: [{ ...runRecord('r1'), track: [] }] } }),
     });
-    expect((await call('GET', '/api/tracks/r1', ada)).status).toBe(404);
+    expect((await call('GET', '/api/tracks/r1', ada)).body).toEqual({ track: track(2) });
+    expect((await current(ada)).document.runs).toMatchObject([{ id: 'r1', hasTrack: true }]);
+  });
+
+  it('are the last one of a run recorded twice at once, unless that has none', async () => {
+    await sendNow(ada, make({ op: 'recordRuns', args: { records: [runRecord('r1')] } }));
+    const records = [runRecord('r1', 4), { ...runRecord('r1'), track: [] }];
+    await sendNow(ada, make({ op: 'recordRuns', args: { records } }));
+    expect((await call('GET', '/api/tracks/r1', ada)).body).toEqual({ track: track(4) });
+  });
+
+  it('are kept once for a run that gets its details later', async () => {
+    const details = (hr: number) =>
+      make({ op: 'addRunDetails', args: { runId: 'r1', steps: [], track: track(3, hr) } });
+    const stored = async () => (await call('GET', '/api/tracks/r1', ada)).body.track;
+    await sendNow(ada, details(130));
+    expect(count(server.db, 'tracks')).toBe(0);
+
+    const listed = { ...runRecord('r1'), track: [] };
+    await sendNow(ada, make({ op: 'recordRuns', args: { records: [listed] } }));
+    const laps = [{ durationS: 5, distanceM: 14.5 }];
+    await sendNow(
+      ada,
+      make({ op: 'addRunDetails', args: { runId: 'r1', steps: laps, track: [] } }),
+    );
+    expect(count(server.db, 'tracks')).toBe(0);
+
+    // Listed by a second device before and after the details
+    const list = make({ op: 'recordRuns', args: { records: [listed] } });
+    await sendNow(ada2, list);
+    expect((await sendNow(ada, details(140))).status).toBe(200);
+    await sendNow(ada2, list);
+    expect(await stored()).toEqual(track(3, 140));
+    expect((await sendNow(ada2, details(150))).status).toBe(200);
+    expect(await stored()).toEqual(track(3, 140));
+    expect((await current(ada)).document.runs).toMatchObject([{ steps: laps, hasTrack: true }]);
   });
 });
 

@@ -12,11 +12,19 @@ const NONE = '–';
 interface Props {
   records: PersonalRecords<RunSummary>;
   pending: boolean;
+  // Runs from intervals.icu that count only whole until they are opened
+  runsWithoutDetails?: boolean;
   date: IsoDate;
   today: IsoDate;
 }
 
-export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => {
+export const RecordsSummary: FC<Props> = ({
+  records,
+  pending,
+  runsWithoutDetails = false,
+  date,
+  today,
+}) => {
   const unit = useUnit();
   const text = useText();
   const { records: words } = text.progress;
@@ -46,17 +54,20 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => 
       {pending ? (
         <p className="activity-text">{words.pending}</p>
       ) : (
-        <table className="table records-table">
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.key}>
-                <th scope="row">{unbroken(r.name)}</th>
-                <td className={r.run ? undefined : 'table-faint'}>{r.value}</td>
-                <td className="table-faint">{r.run ? words.date(r.run.date, today) : ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <>
+          <table className="table records-table">
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.key}>
+                  <th scope="row">{unbroken(r.name)}</th>
+                  <td className={r.run ? undefined : 'table-faint'}>{r.value}</td>
+                  <td className="table-faint">{r.run ? words.date(r.run.date, today) : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {runsWithoutDetails && <p className="activity-note">{words.withoutDetails}</p>}
+        </>
       )}
     </Panel>
   );

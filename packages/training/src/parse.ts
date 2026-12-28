@@ -7,6 +7,8 @@ import {
   checkChangeNote,
   checkHrSetting,
   checkRunRecord,
+  checkTrack,
+  checkedSteps,
   daysBetween,
   isInstant,
   isStepLabel,
@@ -322,6 +324,7 @@ function healthRun(o: Obj, path: string) {
     },
     ...opt(o, 'ascentM', path, num),
     ...opt(o, 'descentM', path, num),
+    ...opt(o, 'avgHr', path, num),
     date: day(o.date, p('date')),
   };
 }
@@ -526,6 +529,11 @@ const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = 
     records: list(a.records, 'args.records', (x, p) => engine(() => checkRunRecord(x), 'run', p)),
   }),
   deleteRuns: (a) => ({ ids: list(a.ids, 'args.ids', id) }),
+  addRunDetails: (a) => ({
+    runId: id(a.runId, 'args.runId'),
+    steps: engine(() => checkedSteps(a.steps, 'steps'), 'steps', 'args.steps'),
+    track: engine(() => checkTrack(a.track, 'track'), 'track', 'args.track'),
+  }),
   linkRun: (a) => ({
     runId: id(a.runId, 'args.runId'),
     sessionId: id(a.sessionId, 'args.sessionId'),

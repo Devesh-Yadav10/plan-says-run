@@ -108,3 +108,17 @@ it('says what deleting a run does, linked or not', () => {
   );
   expect(run.delete.body(false)).toBe('A részletes adatai és a pulzusadatai is törlődnek.');
 });
+
+it('says why the details of a run are missing', () => {
+  const { loading, failed, noAccess, onPhone } = run.details;
+  expect(loading).toBe('A körök és a pulzus letöltése…');
+  expect(failed).toBe(
+    'A futás részletes adatait nem sikerült letölteni az intervals.icu oldalról. Nyisd meg később újra, és a Plan Says Run ismét megpróbálja.',
+  );
+  expect(noAccess).toBe(
+    'A futás részletes adatait nem sikerült letölteni az intervals.icu oldalról. Ellenőrizd a kapcsolatot a Beállításokban.',
+  );
+  expect(onPhone).toBe(
+    'A futás részletes adatai akkor érkeznek meg, amikor megnyitod a telefonodon.',
+  );
+});

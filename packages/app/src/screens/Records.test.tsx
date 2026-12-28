@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { RECORD_DISTANCES_M, summarize } from '@plansays/engine';
 import type { PersonalRecords, RunRecord, RunSummary } from '@plansays/engine';
 import runFixture from '../test/fixtures/run.json';
@@ -27,8 +27,20 @@ const records: PersonalRecords<RunSummary> = {
   longest: other,
 };
 
-const show = (r: PersonalRecords<RunSummary> = records, pending = false) =>
-  render(<Records records={r} pending={pending} date="2026-12-15" today="2026-12-15" />);
+const show = (
+  r: PersonalRecords<RunSummary> = records,
+  pending = false,
+  runsWithoutDetails = false,
+) =>
+  render(
+    <Records
+      records={r}
+      pending={pending}
+      runsWithoutDetails={runsWithoutDetails}
+      date="2026-12-15"
+      today="2026-12-15"
+    />,
+  );
 
 describe('Records', () => {
   it('lists every distance with its run', () => {
@@ -66,6 +78,16 @@ describe('Records', () => {
     expect(
       screen.getByText("Treadmill runs don't count: their distance comes from your wrist."),
     ).toBeTruthy();
+  });
+
+  it('says that past runs without their details only count whole, while there are any', () => {
+    const note =
+      'Past runs from intervals.icu only count with their whole distance until you open them.';
+    show(records, false, true);
+    expect(screen.getByText(note)).toBeTruthy();
+    cleanup();
+    show();
+    expect(screen.queryByText(note)).toBeNull();
   });
 
   it('shows the longest run as a distance', () => {

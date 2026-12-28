@@ -9,8 +9,14 @@ import {
 import type { IsoDate, Plan, RunSession, SessionLog } from '@plansays/engine';
 import { fixturePlans } from './plans.test-helpers.js';
 import { newChainState } from './plan.js';
-import { IMPORT_KEEP_DAYS, applyDeletions, importRuns, pruneImportState } from './runImport.js';
-import type { ImportInput, ImportState } from './runImport.js';
+import {
+  IMPORT_KEEP_DAYS,
+  applyDeletions,
+  importRuns,
+  pruneImportState,
+  recordOf,
+} from './runImport.js';
+import type { HistoryRun, ImportInput, ImportState } from './runImport.js';
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -95,6 +101,47 @@ describe('applyDeletions', () => {
     const result = applyDeletions(linked, ['w1', 'w2'], []);
     expect(result.plan).toBe(linked);
     expect(result.removed).toEqual([]);
+  });
+});
+
+describe('recordOf: the average heart rate', () => {
+  const run: HistoryRun = {
+    workoutId: 'w1',
+    source: { bundleId: 'com.apple.health', name: 'Health' },
+    start: '2026-12-08T08:00:00.000Z',
+    end: '2026-12-08T09:00:00.000Z',
+    indoor: false,
+    distanceM: 10000,
+    movingS: 3500,
+    elapsedS: 3600,
+    track: [],
+    ascentM: 40,
+  };
+
+  it('is kept', () => {
+    const warn = vi.fn();
+    expect(recordOf({ ...run, avgHr: 150 }, '2026-12-08', warn)).toMatchObject({ avgHr: 150 });
+    expect(recordOf(run, '2026-12-08', warn)).not.toHaveProperty('avgHr');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('is dropped when it is invalid, and the run stays with the rest', () => {
+    const warn = vi.fn();
+    const without = recordOf(run, '2026-12-08', vi.fn());
+    expect(without).toMatchObject({ id: 'w1', ascentM: 40 });
+    expect(recordOf({ ...run, avgHr: 999 }, '2026-12-08', warn)).toEqual(without);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('without its average heart rate'),
+    );
+  });
+
+  it('is dropped beside every other part the engine refuses', () => {
+    const steps = [{ durationS: -1, distanceM: 0 }];
+    const track = [{ t: -1, d: 0 }];
+    const broken = { ...run, steps, track, ascentM: -1, avgHr: 999 };
+    const record = recordOf(broken, '2026-12-08', vi.fn());
+    expect(record).toMatchObject({ id: 'w1', track: [] });
+    for (const key of ['steps', 'ascentM', 'avgHr']) expect(record).not.toHaveProperty(key);
   });
 });
 

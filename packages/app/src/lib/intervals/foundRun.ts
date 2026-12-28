@@ -42,6 +42,7 @@ export type Entry =
 
 const RUN_ID_PREFIX = 'icu-';
 export const runIdOf = (activityId: string): string => `${RUN_ID_PREFIX}${activityId}`;
+export const activityIdOf = (runId: string): string => runId.slice(RUN_ID_PREFIX.length);
 export const isIntervalsRun = (runId: string): boolean => runId.startsWith(RUN_ID_PREFIX);
 
 export function entryOf(a: FoundActivity): Entry {
@@ -88,6 +89,7 @@ export function foundRun(
     },
     ...(run.ascentM !== undefined && { ascentM: run.ascentM }),
     ...(run.descentM !== undefined && { descentM: run.descentM }),
+    ...(run.avgHr !== undefined && { avgHr: run.avgHr }),
   };
 }
 

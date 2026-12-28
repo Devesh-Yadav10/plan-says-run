@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import {
+  averageHr,
   averagePaceS,
   hrSummary,
   linkableSessions,
@@ -38,6 +39,7 @@ import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
+import { useRunDetails } from '../lib/intervals/useRunDetails';
 import { toHash } from '../lib/route';
 import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -346,6 +348,7 @@ export function RunScreen({
   date,
   plan,
   records,
+  detailsNote,
   deleting = false,
   onDelete,
   copies,
@@ -360,6 +363,8 @@ export function RunScreen({
   until?: IsoDate;
   // Left out while Records is still pending, so no run is called a record too soon
   records?: PersonalRecords<RunSummary>;
+  // Says why the run has no laps and curves yet
+  detailsNote?: string | undefined;
   deleting?: boolean;
   // Leaves the page; a change storage refuses is shown by the app-wide notice
   onDelete: () => Promise<void>;
@@ -371,6 +376,7 @@ export function RunScreen({
   const pace = averagePaceS(run, unit);
   const points = track.kind === 'ready' ? track.track : [];
   const hr = hrSummary(points);
+  const average = averageHr(run, points);
   const logs = linkedLogs(plan);
   const own = logs.find((l) => l.runId === run.id);
   const linked = own ?? logs.find((l) => copies.has(l.runId));
@@ -402,9 +408,9 @@ export function RunScreen({
                     ? [{ text: '–', num: true }]
                     : text.format.paceWithUnitParts(pace, unit),
               },
-              ...(hr
-                ? [{ label: words.figure.averageHr, value: text.format.heartRateParts(hr.avg) }]
-                : []),
+              ...(average === undefined
+                ? []
+                : [{ label: words.figure.averageHr, value: text.format.heartRateParts(average) }]),
               ...(effort === undefined
                 ? []
                 : [{ label: words.figure.effort, value: words.effort(effort) }]),
@@ -434,6 +440,13 @@ export function RunScreen({
         {track.kind === 'unreadable' && (
           <Panel>
             <p className="activity-text">{words.trackUnreadable}</p>
+          </Panel>
+        )}
+        {detailsNote !== undefined && (
+          <Panel>
+            <p className="activity-text" role="status">
+              {detailsNote}
+            </p>
           </Panel>
         )}
         {splits.length > 0 && (
@@ -467,8 +480,13 @@ export function RunScreen({
   );
 }
 
-type RunRouteProps = Omit<ComponentProps<typeof RunScreen>, 'run' | 'track' | 'deleting'> & {
+type RunRouteProps = Omit<
+  ComponentProps<typeof RunScreen>,
+  'run' | 'track' | 'deleting' | 'detailsNote'
+> & {
   run: RunSummary | undefined;
+  isTrackWaiting: boolean;
+  intervals: Parameters<typeof useRunDetails>[1];
 };
 
 export function RunRoute(props: RunRouteProps) {
@@ -476,8 +494,12 @@ export function RunRoute(props: RunRouteProps) {
   // changes
   const { progress, shared } = useText();
   const [deleting, setDeleting] = useState<RunRouteProps>();
-  const { run, ...rest } = deleting ?? props;
-  const track = useRunTrack(run);
+  const { run, isTrackWaiting, intervals, ...rest } = deleting ?? props;
+  const track = useRunTrack(run, isTrackWaiting);
+  const details = useRunDetails(run, intervals);
+  const isTrackShown = run?.hasTrack === true && track.kind !== 'loading';
+  const detailsNote =
+    details === 'none' || isTrackShown ? undefined : progress.run.details[details];
   const onDelete = async () => {
     setDeleting((d) => d ?? props);
     await props.onDelete();
@@ -497,6 +519,7 @@ export function RunRoute(props: RunRouteProps) {
       {...rest}
       run={run}
       track={track}
+      detailsNote={detailsNote}
       deleting={deleting !== undefined}
       onDelete={onDelete}
     />

@@ -26,6 +26,7 @@ it.each<[SyncedOperation, string]>([
   ['setStartTime', 'Kezdési idő'],
   ['recordRuns', 'Futás rögzítése'],
   ['deleteRuns', 'Futások törlése'],
+  ['addRunDetails', 'Egy futás részletei'],
   ['linkRun', 'Futás összekapcsolása'],
   ['unlinkRun', 'Összekapcsolás megszüntetése'],
   ['recordActivities', 'Tevékenység rögzítése'],

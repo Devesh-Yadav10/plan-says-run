@@ -1,10 +1,10 @@
 import { ENGINE_VERSION } from '@plansays/engine';
 import type { RunRecord, TrackPoint } from '@plansays/engine';
 import type { SyncedChange } from '@plansays/text';
-import { applyOperation, fingerprint } from '@plansays/training';
+import { applyOperation, fingerprint, recordsToStore } from '@plansays/training';
 import type { Operation, TrainingDocument } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
-import { trackJson } from '../trainingStore';
+import { trackJson, trackedIds } from '../trainingStore';
 import type { TrainingStore } from '../trainingStore';
 import { isAtLeast } from '../version';
 import { errorName } from '../wipe/launch';
@@ -111,12 +111,34 @@ export function summaryOf(doc: TrainingDocument, updatedAt?: string): Summary {
   };
 }
 
-// The runs an operation adds, with their tracks; an import's come from its outcome
-function recordsOf(before: TrainingDocument, op: Operation): readonly RunRecord[] {
-  if (op.op === 'recordRuns') return op.args.records;
+// The tracks an operation adds, by run; an import's come from its outcome. What a run no longer needs
+// adds none
+function tracksOf(
+  before: TrainingDocument,
+  op: Operation,
+): readonly Pick<RunRecord, 'id' | 'track'>[] {
+  if (op.op === 'recordRuns') return recordsToStore(before, op.args.records);
+  if (op.op === 'addRunDetails') {
+    const { runId, track } = op.args;
+    return applyOperation(before, op).doc === before ? [] : [{ id: runId, track }];
+  }
   if (op.op !== 'importRuns') return [];
   const { outcome } = applyOperation(before, op);
   return outcome.kind === 'import' ? outcome.records : [];
+}
+
+// The tracks the queued changes add to `doc`; every change applies, as after a rebuild
+function queuedTracks(
+  doc: TrainingDocument,
+  queue: readonly QueueEntry[],
+): Map<string, readonly TrackPoint[]> {
+  const tracks = new Map<string, readonly TrackPoint[]>();
+  let before = doc;
+  for (const { operation } of queue) {
+    for (const { id, track } of tracksOf(before, operation)) tracks.set(id, track);
+    before = applyOperation(before, operation).doc;
+  }
+  return tracks;
 }
 
 // The fingerprint covers the plan only; the rest of what is shown is compared as JSON
@@ -242,7 +264,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     notify();
   }
 
-  // Rebuilds what is shown from the confirmed document and the queue; tracks: of runs catch-up added
+  // Rebuilds what is shown from the confirmed document and the queue; tracks: those catch-up
+  // brought. Runs that had none here also get those of the queue: the app can be killed after the queue
+  // is on disk, but before the track is
   async function show(tracks: ReadonlyMap<string, string> = new Map()): Promise<void> {
     if (state === undefined) return;
     const { doc, state: next, dropped } = rebuild(state);
@@ -250,9 +274,14 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     report(dropped);
     const shown = store.doc();
     if (sameShown(shown, doc)) return;
-    const had = new Set(shown.runs.map((r) => r.id));
-    const added = new Set(doc.runs.filter((r) => !had.has(r.id)).map((r) => r.id));
-    await store.replace(doc, new Map([...tracks].filter(([id]) => added.has(id))));
+    const had = trackedIds(shown);
+    const tracked = trackedIds(doc);
+    const queued = [...queuedTracks(next.confirmed.doc, next.queue)];
+    const known = new Map([
+      ...queued.map(([id, track]) => [id, JSON.stringify(track)] as const),
+      ...tracks,
+    ]);
+    await store.replace(doc, new Map([...known].filter(([id]) => tracked.has(id) && !had.has(id))));
   }
 
   async function disconnected(): Promise<void> {
@@ -360,7 +389,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         logged.add(entry.id);
         if (entry.operation.op === 'unlinkRun') unlinked.add(entry.operation.args.runId);
         if (entry.version === at) print = fingerprint(next.confirmed.doc);
-        for (const [id, json] of trackJson(recordsOf(before, entry.operation))) {
+        for (const [id, json] of trackJson(tracksOf(before, entry.operation))) {
           tracks.set(id, json);
         }
       }
@@ -471,12 +500,8 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     });
     report(dropped);
     // The queued changes' runs keep their tracks
-    let before = got.doc;
-    for (const entry of next.queue) {
-      for (const r of recordsOf(before, entry.operation)) tracks.set(r.id, [...r.track]);
-      before = applyOperation(before, entry.operation).doc;
-    }
-    const kept = new Set(doc.runs.map((r) => r.id));
+    for (const [id, track] of queuedTracks(got.doc, next.queue)) tracks.set(id, [...track]);
+    const kept = trackedIds(doc);
     const { confirmed } = state;
     const sent = state.queue.filter(isContained);
     forgetUnlinked();

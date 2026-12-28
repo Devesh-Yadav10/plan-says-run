@@ -17,6 +17,8 @@ const STAYS_IN_ACTIVITY = 'Der Lauf bleibt unter „Aktivität“.';
 
 const TRACK_REMOVED = 'Strecke und Herzfrequenz dieses Laufs werden entfernt.';
 
+const NOT_FETCHED = 'Die Details dieses Laufs ließen sich nicht von intervals.icu holen.';
+
 // The page of a run
 export function progressRunText(
   f: Format,
@@ -36,6 +38,12 @@ export function progressRunText(
     effort: (effort) => f.measureParts(String(effort), '/10'),
     planned: 'Geplant',
     trackUnreadable: 'Die Details dieses Laufs ließen sich nicht lesen.',
+    details: {
+      loading: 'Runden und Puls werden geholt…',
+      failed: `${NOT_FETCHED} Öffne ihn später noch einmal, um es erneut zu versuchen.`,
+      noAccess: `${NOT_FETCHED} Prüfe die Verbindung in den Einstellungen.`,
+      onPhone: 'Die Details dieses Laufs kommen dazu, wenn du ihn auf deinem Telefon öffnest.',
+    },
     source: 'Quelle',
     missing: RUN_GONE,
 

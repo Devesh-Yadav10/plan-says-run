@@ -134,8 +134,8 @@ Experimental: not proven with a real account yet.
 
 - **Off until allowed.** The runner allows it when signing in at intervals.icu. Refusing it still connects,
   for sending workouts only. Fetching runs and sending workouts never break each other.
-- **Which runs.** Those of the last 14 days, as a watch can sync days late, but never from before the day it
-  was allowed. Runs only: outdoor, trail, treadmill and virtual. Never one from Strava, nor one without
+- **Which runs.** Those of the last 14 days, as a watch can sync days late. Runs from before the day it was
+  allowed are past runs, which only come in when the runner asks (below). Runs only: outdoor, trail, treadmill and virtual. Never one from Strava, nor one without
   a source.
 - **When.** Only while the app is open, not within 15 minutes of a check that reached the list; after one that
   failed the app asks again at the next opening. The Garmin, COROS and Suunto page and a new
@@ -152,11 +152,26 @@ Experimental: not proven with a real account yet.
   Health only recorded, before finished runs were allowed, keeps its session open when the copy comes; the
   runner links it by hand.
 - **Nothing is lost.** A run counts as handled only once it is saved, so one the runner deletes doesn't come
-  back, and one that couldn't be read is tried again. After three tries, each at least an hour
+  back on that phone, and one that couldn't be read is tried again. After three tries, each at least an hour
   after the one before, it comes in without the laps or heart rate that can't be read. Until then the page
   says that it couldn't be read yet. One bad run doesn't block the others.
 - **When Garmin stops sharing.** An entry without details is never stored as a run. The page says so, and
   points to Apple Health on the iPhone and to marking runs by hand on Android.
+- **Past runs, when asked.** "Add your past runs" brings in the runs from before the day it was allowed, newest
+  first, without their laps and curves. They never change the plan, mark a session as done or notify. It
+  can be stopped and goes on from the same place, also by itself when the app is opened again. A problem
+  waits for the next opening or a tap. A new connection never goes on unasked. A run Apple Health already
+  has is left out. One the runner deleted stays away on that phone, also after connecting again. Which ones
+  were deleted is known only there: a second or newly set up phone that adds past runs brings them back, and
+  a deleted run from Apple Health can come back as its copy at intervals.icu.
+- **Details when a run is opened.** Opening a past run on the phone fetches its laps and curves once, and they
+  stay with the run. When the fetch stops halfway, nothing is kept and the next opening asks for both; when
+  only the laps of that run can't be read, the curves are kept without them. This changes nothing
+  else about it. In a browser the page says that they come when the run is opened on the phone. Until then
+  the run shows its average heart rate, and counts for a record only with its whole distance, which Records
+  says.
+- **Few requests.** Past runs take one request per 500 activities and a last one that finds nothing older;
+  the details of a run take two. That is why details wait until a run is opened.
 
 ## Plan setup (onboarding)
 

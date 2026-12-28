@@ -17,7 +17,7 @@ import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
 import { pacedReps } from './log.js';
-import { MAX_CLIMB_M, RECORD_DISTANCES_M } from './tables.js';
+import { HR_SAMPLE_RANGE, MAX_CLIMB_M, RECORD_DISTANCES_M } from './tables.js';
 import type { RunPlanned, RunRecord, RunSession, SessionLog, TrackPoint } from './types.js';
 
 const record: RunRecord = {
@@ -71,6 +71,19 @@ describe('checkRunRecord', () => {
     (v) => {
       expect(field(check({ ascentM: v }))).toBe('run.ascentM');
       expect(field(check({ descentM: v }))).toBe('run.descentM');
+    },
+  );
+
+  it('accepts an average heart rate, and leaves it out without one', () => {
+    const measured = { ...record, avgHr: 150 };
+    expect(checkRunRecord(measured)).toEqual(measured);
+    expect(checkRunRecord(record)).not.toHaveProperty('avgHr');
+  });
+
+  it.each([0, HR_SAMPLE_RANGE.max + 1, Number.NaN, 'x'])(
+    'rejects an average heart rate of %s',
+    (avgHr) => {
+      expect(field(check({ avgHr }))).toBe('run.avgHr');
     },
   );
 
@@ -624,6 +637,15 @@ describe('run summaries', () => {
     expect(checkRunSummary(JSON.parse(JSON.stringify(climbed)))).toEqual(climbed);
     expect(field(() => checkRunSummary({ ...climbed, ascentM: -1 }))).toBe('summary.ascentM');
     expect(field(() => checkRunSummary({ ...climbed, descentM: -1 }))).toBe('summary.descentM');
+  });
+
+  it('keeps the average heart rate on a summary', () => {
+    const measured = summarize({ ...record, track: [], avgHr: 150 });
+    expect(measured.avgHr).toBe(150);
+    expect(checkRunSummary(JSON.parse(JSON.stringify(measured)))).toEqual(measured);
+    for (const avgHr of [0, 'x']) {
+      expect(field(() => checkRunSummary({ ...measured, avgHr }))).toBe('summary.avgHr');
+    }
   });
 
   it('round-trips a summary through checkRunSummary', () => {

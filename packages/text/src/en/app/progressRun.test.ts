@@ -82,3 +82,15 @@ it('says what deleting a run does, linked or not', () => {
   );
   expect(run.delete.body(false)).toBe('Its track and heart rate are removed.');
 });
+
+it('says why the details of a run are missing', () => {
+  const { loading, failed, noAccess, onPhone } = run.details;
+  expect(loading).toBe('Getting the laps and heart rate…');
+  expect(failed).toBe(
+    "The details of this run couldn't be fetched from intervals.icu. Open it again later to retry.",
+  );
+  expect(noAccess).toBe(
+    "The details of this run couldn't be fetched from intervals.icu. Check the connection in Settings.",
+  );
+  expect(onPhone).toBe('The details of this run come when you open it on your phone.');
+});

@@ -10,6 +10,7 @@ import {
   applyOperation,
   fitnessAfter,
   rebuildNext,
+  recordsToStore,
   renamedIn,
   seedFitnessLog,
 } from '@plansays/training';
@@ -68,7 +69,10 @@ export type StoreDeps = {
   readonly held: () => boolean;
 };
 
-export type RunsOperation = Extract<Operation, { op: 'recordRuns' | 'deleteRuns' | 'importRuns' }>;
+export type RunsOperation = Extract<
+  Operation,
+  { op: 'recordRuns' | 'deleteRuns' | 'addRunDetails' | 'importRuns' }
+>;
 
 export type TrainingStore = {
   doc(): TrainingDocument;
@@ -87,6 +91,8 @@ export type TrainingStore = {
   saveAll(): Promise<Saved>; // also the runs whose save failed
   // A run record, or the run list, is not on disk yet
   runsUnwritten(): boolean;
+  // The track of a run that is shown is still being written. Listeners hear when it no longer is
+  isTrackWaiting(runId: string): boolean;
   // The past plans still to write: whole, or only a race result
   pendingArchive(): ReadonlyMap<string, 'whole' | 'result'>;
   // Every key but the past plans and the fitness log is on disk
@@ -168,8 +174,12 @@ function writeSummaries(
 }
 
 // Run id → track JSON, as the store writes tracks
-export const trackJson = (records: readonly RunRecord[]): Map<string, string> =>
-  new Map(records.map((r) => [r.id, JSON.stringify(r.track)]));
+export const trackJson = (
+  records: readonly Pick<RunRecord, 'id' | 'track'>[],
+): Map<string, string> => new Map(records.map((r) => [r.id, JSON.stringify(r.track)]));
+
+export const trackedIds = (doc: TrainingDocument): ReadonlySet<string> =>
+  new Set(doc.runs.filter((r) => r.hasTrack).map((r) => r.id));
 
 export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps): TrainingStore {
   const { storage } = deps;
@@ -201,15 +211,34 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   // The import state last written, to write again when its flush failed
   let importWritten: ImportState | undefined;
 
+  function notify(): void {
+    for (const listener of listeners) listener();
+  }
+
   function apply(op: Operation): Outcome {
     const { doc: after, outcome } = applyOperation(doc, op);
-    let records: readonly RunRecord[] = [];
-    if (outcome.kind === 'import') records = outcome.records;
-    else if (op.op === 'recordRuns') records = op.args.records;
     if (outcome.kind === 'import') dirty.importState = outcome.state;
     else if (op.op === 'unlinkRun') forgetTreadmill(op.args.runId);
-    show(after, trackJson(records));
+    show(after, tracksToWrite(after, op, outcome));
     return outcome;
+  }
+
+  function tracksToWrite(
+    after: TrainingDocument,
+    op: Operation,
+    outcome: Outcome,
+  ): ReadonlyMap<string, string> {
+    if (op.op === 'addRunDetails') {
+      const { runId, track } = op.args;
+      return trackJson(after === doc || track.length === 0 ? [] : [{ id: runId, track }]);
+    }
+    let records: readonly RunRecord[] = [];
+    if (outcome.kind === 'import') records = outcome.records;
+    else if (op.op === 'recordRuns') records = recordsToStore(doc, op.args.records);
+    // A new run without a track has no file; one an import left without has its file overwritten
+    const held = new Set(doc.runs.map((r) => r.id));
+    const tracked = trackedIds(after);
+    return trackJson(records.filter((r) => tracked.has(r.id) || held.has(r.id)));
   }
 
   // The session of an unlinked run is open again, so it no longer waits for that run's speeds
@@ -261,7 +290,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     if (before.unit !== after.unit) dirty.unit = true;
     if (before.hr !== after.hr) dirty.hr = true;
     doc = after;
-    if (after !== before) for (const listener of listeners) listener();
+    if (after !== before) notify();
   }
 
   // removeItem reports nothing, so a removal counts as done unless storage is held
@@ -292,7 +321,10 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
         console.warn('Could not save a run track', e);
         return false;
       }
-      if (dirty.tracks.get(id) === track) dirty.tracks.delete(id);
+      if (dirty.tracks.get(id) === track) {
+        dirty.tracks.delete(id);
+        notify();
+      }
     }
     if (!saveSummaries()) return false;
     await flushed(RUN_SUMMARIES_KEY);
@@ -460,12 +492,16 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     } finally {
       // Before the caller resumes, so a change made then writes the chain itself
       runSaves--;
+      // A track left unwritten is no longer waited for
+      if (dirty.tracks.size > 0) notify();
     }
   }
 
   // Queues a save with runs, and resolves once it and every save queued after it have ended
   async function saveQueued(): Promise<Saved> {
     runSaves++;
+    // One left unwritten by an earlier save is waited for again
+    if (dirty.tracks.size > 0) notify();
     const saving = queue.then(saveWithRuns);
     queue = saving.catch(() => undefined);
     await saving;
@@ -504,6 +540,8 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     saveDirty,
     saveAll: saveQueued,
     runsUnwritten,
+    // After a failed save it no longer waits, as nothing says when the next one comes
+    isTrackWaiting: (runId) => runSaves > 0 && dirty.tracks.has(runId),
     pendingArchive: () => dirty.archive,
     savedButArchive: () => savedButArchive(runSaves > 0),
     unsavedImport: () => dirty.importState,

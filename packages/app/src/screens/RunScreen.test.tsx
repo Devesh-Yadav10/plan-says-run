@@ -1,5 +1,8 @@
+import { useSyncExternalStore } from 'react';
+import type { ComponentProps } from 'react';
 import { textFor, unbroken } from '@plansays/text';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { emptyDocument, makeOperation } from '@plansays/training';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   InvalidRequestError,
   hrSummary,
@@ -21,7 +24,11 @@ import type {
 } from '@plansays/engine';
 import { vi } from 'vitest';
 import type { OnLink } from '../components/LinkSheet';
+import { createPause } from '../lib/intervals/pause';
 import { toHash } from '../lib/route';
+import { readWriteStorage, trackStore } from '../lib/storage';
+import { createTrainingStore } from '../lib/trainingStore';
+import type { RunsOperation } from '../lib/trainingStore';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
@@ -50,6 +57,17 @@ const linking = {
   copies: new Set<string>(),
   onLink: vi.fn(),
   onUnlink: vi.fn(),
+};
+
+// What a page needs to fetch the details of its run, for tests that don't
+const noDetails = {
+  isTrackWaiting: false,
+  intervals: {
+    available: false,
+    connection: undefined,
+    pause: createPause(() => 0),
+    dispatchRuns: vi.fn(),
+  },
 };
 
 const show = (
@@ -176,7 +194,16 @@ describe('RunScreen', () => {
 
   it('links back to the screen it was opened from when the run is no longer here', () => {
     history.replaceState({ index: 1, from: RECORDS }, '');
-    render(<RunRoute run={undefined} zones={ZONES} date={DATE} onDelete={vi.fn()} {...linking} />);
+    render(
+      <RunRoute
+        run={undefined}
+        zones={ZONES}
+        date={DATE}
+        onDelete={vi.fn()}
+        {...linking}
+        {...noDetails}
+      />,
+    );
     expect(screen.getByText('This run is no longer here.').closest('.panel')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to Records' }).getAttribute('href')).toBe(
       RECORDS,
@@ -405,6 +432,20 @@ describe('RunScreen', () => {
     expect(
       within(zones).getByRole('link', { name: 'Set your max heart rate' }).getAttribute('href'),
     ).toBe(toHash({ name: 'zones' }, DATE));
+  });
+
+  it('shows the average heart rate the run came with when it has no curve', () => {
+    show({ ...tempo, track: [], avgHr: 149.6 });
+    expect(stat('Avg HR')).toBe('Avg HR 150 bpm');
+    expect(screen.queryByRole('region', { name: 'Heart rate' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Heart rate zones' })).toBeNull();
+  });
+
+  it('shows the average of the curve over the one the run came with', () => {
+    const average = hrSummary(tempo.track)?.avg;
+    expect(average).not.toBe(99);
+    show({ ...tempo, avgHr: 99 });
+    expect(stat('Avg HR')).toBe(`Avg HR ${average} bpm`);
   });
 
   it('shows the climb and descent Health recorded', () => {
@@ -846,6 +887,7 @@ describe('RunRoute', () => {
     let finish: () => void = () => undefined;
     const props = {
       ...linking,
+      ...noDetails,
       zones: ZONES,
       date: DATE,
       onDelete: () => new Promise<void>((resolve) => (finish = resolve)),
@@ -906,5 +948,98 @@ describe('RunRoute', () => {
     runGoes();
     expect(screen.getByText(GONE).closest('.panel')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to Activity' })).toBeTruthy();
+  });
+});
+
+describe('the details of a run from intervals.icu on RunRoute', () => {
+  const id = 'icu-i1';
+  const past: RunRecord = {
+    ...withoutHr(tempo),
+    id,
+    source: { bundleId: 'icu.intervals.coros', app: 'COROS' },
+    avgHr: 151,
+    track: [],
+  };
+  const { details } = text.progress.run;
+  const UNREADABLE = text.progress.run.trackUnreadable;
+  const stamp = { today: '2026-12-15', at: '2026-12-15T11:00:00.000Z' };
+
+  afterEach(() => localStorage.clear());
+
+  // The page as App shows it. Tracks reach the disk once letGo is called
+  const open = async (intervals: Partial<ComponentProps<typeof RunRoute>['intervals']> = {}) => {
+    let letGo = () => {};
+    const disk = trackStore();
+    const store = createTrainingStore(emptyDocument, {
+      storage: readWriteStorage,
+      tracks: () => ({
+        ...disk,
+        async write(run, data) {
+          await new Promise<void>((resolve) => (letGo = resolve));
+          await disk.write(run, data);
+        },
+      }),
+      flush: async () => undefined,
+      fitnessWritable: true,
+      fitnessStored: true,
+      held: () => false,
+    });
+    const listed = { op: 'recordRuns', args: { records: [past] } } as const;
+    await store.dispatchRuns(makeOperation(listed, stamp, []) as RunsOperation);
+    const shown: string[] = [];
+    function Page() {
+      const doc = useSyncExternalStore(store.subscribe, store.doc);
+      const isTrackWaiting = useSyncExternalStore(store.subscribe, () => store.isTrackWaiting(id));
+      return (
+        <RunRoute
+          run={doc.runs[0]}
+          zones={ZONES}
+          date={DATE}
+          onDelete={vi.fn()}
+          {...linking}
+          isTrackWaiting={isTrackWaiting}
+          intervals={{ ...noDetails.intervals, ...intervals }}
+        />
+      );
+    }
+    render(<Page />);
+    const observer = new MutationObserver(() => shown.push(document.body.textContent ?? ''));
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    return { store, shown, letGo: () => letGo() };
+  };
+
+  it('come from another phone while the page is open, and are read once they are on disk', async () => {
+    const { store, shown, letGo } = await open();
+    expect(screen.getByRole('status').textContent).toBe(details.onPhone);
+    expect(stat('Avg HR')).toBe('Avg HR 151 bpm');
+    let saving: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      const run = summarize({ ...past, track: tempo.track });
+      const tracks = new Map([[id, JSON.stringify(tempo.track)]]);
+      saving = store.replace({ ...store.doc(), runs: [run] }, tracks);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    expect(screen.queryByText(details.onPhone)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Splits' })).toBeNull();
+    await act(async () => {
+      letGo();
+      await saving;
+    });
+    expect(await screen.findByRole('region', { name: 'Splits' })).toBeTruthy();
+    expect(region('Heart rate')).toBeTruthy();
+    expect(shown.join(' ')).not.toContain(UNREADABLE);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('says that they could not be fetched, and what to do', async () => {
+    const connection = { name: 'Anna', settings: true, runsSince: '2026-12-01' };
+    const pause = createPause(() => 0);
+    pause.start();
+    await open({ available: true, connection, pause });
+    expect(await screen.findByText(details.failed)).toBeTruthy();
+    cleanup();
+    await open({ available: true });
+    expect(await screen.findByText(details.noAccess)).toBeTruthy();
+    expect(stat('Distance')).toBe('Distance 5.00 km');
   });
 });

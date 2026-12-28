@@ -34,7 +34,9 @@ afterEach(() => {
 
 it('a plan with sessions in another week is read as it is', () => {
   const storage = storageOf(phone);
-  expect(checkStoredFormat(storage)).toBe('ok');
+  const setItem = vi.fn(() => true);
+  expect(checkStoredFormat({ ...storage, setItem })).toBe('ok');
+  expect(setItem.mock.calls).toEqual([['plansays.format', '8']]);
   const { plan, history } = JSON.parse(phone[PLAN_KEY] ?? '') as { plan: Plan; history: unknown[] };
   expect(history).toHaveLength(3);
   expect(loadPlan(storage)).toMatchObject({ status: 'ok', current: { plan, history } });

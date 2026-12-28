@@ -13,13 +13,14 @@ type Loaded = { id: string; state: TrackState };
 // A track that was read, shown until it is read again, so Back to a run opens it at its full height
 let lastRead: Loaded | undefined;
 
-// A run without a track is ready at once, without a read
-export function useRunTrack(run: RunSummary | undefined): TrackState {
+// A run without a track is ready at once, without a read. isWaiting: the track is still being written,
+// so it is read after that
+export function useRunTrack(run: RunSummary | undefined, isWaiting = false): TrackState {
   const id = run?.hasTrack ? run.id : undefined;
   const [loaded, setLoaded] = useState(lastRead);
 
   useEffect(() => {
-    if (id === undefined) return;
+    if (id === undefined || isWaiting) return;
     // A read that ends after the run changed must not replace a newer result
     let current = true;
     const show = (state: TrackState) => {
@@ -39,7 +40,7 @@ export function useRunTrack(run: RunSummary | undefined): TrackState {
     return () => {
       current = false;
     };
-  }, [id]);
+  }, [id, isWaiting]);
 
   if (id === undefined) return NO_TRACK;
   return loaded?.id === id ? loaded.state : { kind: 'loading' };

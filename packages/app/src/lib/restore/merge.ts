@@ -285,13 +285,14 @@ function mergeRun(
   addTrack: boolean,
   plannedByFile: boolean,
 ): RunSummary {
-  const { effort, steps, planned, ascentM, descentM, hasTrack, bests } = other;
+  const { effort, steps, planned, ascentM, descentM, avgHr, hasTrack, bests } = other;
   return {
     ...(effort !== undefined && { effort }),
     ...(steps !== undefined && { steps }),
     ...(planned !== undefined && { planned }),
     ...(ascentM !== undefined && { ascentM }),
     ...(descentM !== undefined && { descentM }),
+    ...(avgHr !== undefined && { avgHr }),
     ...own,
     ...(plannedByFile && planned !== undefined && { planned }),
     ...(addTrack && { hasTrack, bests }),

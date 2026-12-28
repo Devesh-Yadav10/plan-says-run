@@ -162,6 +162,13 @@ describe('csvChunks', () => {
     expect(broken.found).toEqual([{ kind: 'track', id: 'r' }]);
   });
 
+  it('writes the average heart rate a run came with only when it has no curve', async () => {
+    const none = await write({ runs: [outdoor('r', { hasTrack: false, avgHr: 150 })] });
+    expect([cell(none.text, 'avg_hr'), cell(none.text, 'max_hr')]).toEqual(['150', '']);
+    const curve = await write({ runs: [outdoor('r', { avgHr: 150 })] });
+    expect([cell(curve.text, 'avg_hr'), cell(curve.text, 'max_hr')]).toEqual(['162', '175']);
+  });
+
   it.each([
     ['=1+1', "'=1+1"],
     ['@x', "'@x"],

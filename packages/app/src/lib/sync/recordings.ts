@@ -36,6 +36,10 @@ function withTracks(op: Operation, trackOf: (runId: string, track: Track) => Tra
       const records = op.args.records.map((r) => ({ ...r, track: trackOf(r.id, r.track) }));
       return { ...op, args: { records } };
     }
+    case 'addRunDetails': {
+      const { runId, track } = op.args;
+      return { ...op, args: { ...op.args, track: trackOf(runId, track) } };
+    }
     default:
       return op;
   }

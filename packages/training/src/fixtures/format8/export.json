@@ -1,0 +1,17 @@
+{
+"format":"plansays-export",
+"version":8,
+"exportedAt":"2026-12-28T10:00:00.000Z",
+"appVersion":"1.1.0",
+"settings":{"unit":"km","theme":"system","language":null,"heartRate":{}},
+"training":null,
+"pastPlans":[],
+"fitness":[],
+"runs":[
+{"id":"icu-i103","source":{"bundleId":"icu.intervals.garmin_connect","app":"Garmin"},"start":"2026-11-12T07:00:00.000Z","end":"2026-11-12T07:21:00.000Z","date":"2026-11-12","location":"outdoor","distanceM":4000,"movingS":1200,"elapsedS":1260,"avgHr":148.5,"ascentM":32,"descentM":30,"bests":[],"track":[]},
+{"id":"icu-i102","source":{"bundleId":"icu.intervals.garmin_connect","app":"Garmin"},"start":"2026-11-10T07:00:00.000Z","end":"2026-11-10T07:21:00.000Z","date":"2026-11-10","location":"outdoor","distanceM":4000,"movingS":1200,"elapsedS":1260,"avgHr":141,"steps":[{"durationS":600,"distanceM":2000},{"durationS":600,"distanceM":2000}],"bests":[{"distanceM":1000,"timeS":300},{"distanceM":1609.344,"timeS":482.8032}],"track":[{"t":0,"d":0,"hr":140},{"t":300,"d":1000,"hr":141},{"t":600,"d":2000,"hr":142},{"t":900,"d":3000,"hr":143},{"t":1200,"d":4000,"hr":144}]},
+{"id":"icu-i101","source":{"bundleId":"icu.intervals.garmin_connect","app":"Garmin"},"start":"2026-11-08T07:00:00.000Z","end":"2026-11-08T07:21:00.000Z","date":"2026-11-08","location":"indoor","distanceM":4000,"movingS":1200,"elapsedS":1260,"avgHr":139,"bests":[],"track":[{"t":0,"d":0,"hr":135},{"t":300,"d":1000,"hr":136},{"t":600,"d":2000,"hr":137},{"t":900,"d":3000,"hr":138},{"t":1200,"d":4000,"hr":139}]}
+],
+"activities":[],
+"missing":[]
+}

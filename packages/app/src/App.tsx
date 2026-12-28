@@ -68,8 +68,11 @@ import type {
 } from '@plansays/training';
 import { isStopped, useCalendarSync } from './lib/calendar/useCalendarSync';
 import type { UnreadTraining } from './lib/calendar/useCalendarSync';
+import { canHaveDetails } from './lib/intervals/details';
+import { noDetailsOf } from './lib/intervals/past';
 import { createPause } from './lib/intervals/pause';
 import { garminRemovalText } from './lib/intervals/removalText';
+import { usePastRuns } from './lib/intervals/usePastRuns';
 import { useIntervalsRuns } from './lib/intervals/useIntervalsRuns';
 import { isGarminStopped, useIntervalsSync } from './lib/intervals/useIntervalsSync';
 import { defaultDate, localToday } from './lib/dates';
@@ -281,6 +284,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   }>();
   const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
   const { route, date: routeDate, go } = useHashRoute();
+  const isTrackWaiting = useSyncExternalStore(
+    store.subscribe,
+    () => route.name === 'run' && store.isTrackWaiting(route.id),
+  );
   const today = useToday();
   const splashOver = useSplashOver();
   const {
@@ -511,6 +518,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       if (!isImporting()) advanceRef.current();
     },
   });
+  const pastRuns = usePastRuns({
+    connection: garmin.connection,
+    enabled: !welcoming,
+    unread: unread !== undefined && unread !== 'startTimes',
+    doc: store.doc,
+    dispatchRuns,
+    runsUnwritten: store.runsUnwritten,
+    pause: intervalsPause,
+  });
+  const { check: checkPastRuns } = pastRuns;
   runsAllowedRef.current = garmin.connection?.runsSince !== undefined;
   isCheckingRef.current = intervalsRuns.isChecking;
   const backfill = useBackfill({
@@ -531,6 +548,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   })();
   const counted = useMemo(() => countedRuns(runs), [runs]);
   const records = useMemo(() => personalRecords(counted), [counted]);
+  // Read again on each page, as opening a run can find that it has no details
+  const runsWithoutDetails = useMemo(() => {
+    if (route.name !== 'activity' && route.name !== 'records') return false;
+    const none = noDetailsOf(readStorage);
+    return counted.some((run) => run.location === 'outdoor' && canHaveDetails(run, none));
+  }, [counted, route.name]);
   const recordsPending = historyAccess === 'asked' && !backfill.done && !backfill.failed;
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
@@ -603,6 +626,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         setWriteFailed(false);
         setLanguageUnsaved(false);
         report(saved);
+        checkPastRuns();
       } finally {
         setBlocked(undefined);
       }
@@ -614,7 +638,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       });
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [blocked, store]);
+  }, [blocked, store, checkPastRuns]);
 
   useEffect(() => {
     if (noPage) replaceHash(toHash({ name: 'today' }, date));
@@ -1213,6 +1237,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             view={progressView}
             onView={setProgressView}
             recordsPending={recordsPending}
+            runsWithoutDetails={runsWithoutDetails}
           />
         )}
         {route.name === 'activities' && (
@@ -1222,7 +1247,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           <Fitness log={fitness} date={date} today={today} rebuilt={loaded.fitnessRebuilt} />
         )}
         {route.name === 'records' && (
-          <Records records={records} pending={recordsPending} date={date} today={today} />
+          <Records
+            records={records}
+            pending={recordsPending}
+            runsWithoutDetails={runsWithoutDetails}
+            date={date}
+            today={today}
+          />
         )}
         {route.name === 'run' && (
           <RunRoute
@@ -1232,6 +1263,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             date={date}
             {...(plan && { plan, until: chainEnd(plan, nextPlan) })}
             {...(!recordsPending && { records })}
+            isTrackWaiting={isTrackWaiting}
+            intervals={{
+              available: garmin.available,
+              connection: garmin.connection,
+              pause: intervalsPause,
+              dispatchRuns,
+            }}
             onDelete={() => deleteRun(route.id)}
             pendingTreadmill={pendingTreadmill}
             takenRunIds={takenRunIds}
@@ -1312,7 +1350,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           />
         )}
         {route.name === 'settingsGarmin' && garmin.available && (
-          <SettingsGarmin date={date} garmin={garmin} runs={intervalsRuns} />
+          <SettingsGarmin date={date} garmin={garmin} runs={intervalsRuns} past={pastRuns} />
         )}
         {route.name === 'settingsServer' && native && (
           <SettingsServer date={date} server={{ ...server, flow: connectFlow }} />

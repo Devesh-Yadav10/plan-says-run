@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { averagePaceS, hrSummary, logFor } from '@plansays/engine';
+import { averageHr, averagePaceS, logFor } from '@plansays/engine';
 import type {
   DistanceUnit,
   Effort,
@@ -65,7 +65,7 @@ function recordedFigures(
 ): Figure[] {
   const { figure } = text.plan.session;
   const pace = averagePaceS(run, unit);
-  const hr = track.kind === 'ready' ? hrSummary(track.track)?.avg : undefined;
+  const hr = averageHr(run, track.kind === 'ready' ? track.track : []);
   return [
     { label: figure.time, value: text.format.raceTimeParts(run.movingS) },
     ...(pace === undefined

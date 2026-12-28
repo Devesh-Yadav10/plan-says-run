@@ -3,7 +3,7 @@ import { textFor } from '@plansays/text';
 import type { Page } from '@playwright/test';
 import { recorded } from '../src/test/laps';
 import { expect, test } from './test';
-import { DATA, expectFits, hard, open, setTextSize, workout } from './textFit';
+import { DATA, expectFits, hard, open, seed, setTextSize, workout } from './textFit';
 
 test.use({ timezoneId: 'Europe/Berlin', reducedMotion: 'reduce' });
 // In the middle of the plan
@@ -35,7 +35,11 @@ const asPhone = (
             .filter((f) => f.startsWith(`${path}/`))
             .map((f) => ({ name: f.slice(`${path}/`.length) })),
         }),
-        writeFile: ({ path = '', data = '' }) => void files.set(path, data),
+        writeFile: async ({ path = '', data = '' }) => {
+          // As slow as on a phone, so that a page can't read a track too soon unnoticed
+          if (path.startsWith('plansays-tracks/')) await new Promise((r) => setTimeout(r, 200));
+          files.set(path, data);
+        },
         rename: ({ from = '', to = '' }) => {
           files.set(to, read(from));
           files.delete(from);
@@ -55,6 +59,7 @@ const asPhone = (
       };
       Object.assign(window, {
         keychain,
+        files,
         plansaysSkipWelcome: platform === 'ios',
         plansaysPhone: { languages: [spoken] },
         CapacitorCustomPlatform: { name: platform, plugins: {} },
@@ -99,7 +104,8 @@ type Lap = { elapsed_time: number; moving_time: number; distance: number };
 type Activity = { id: string; source: string; [field: string]: unknown };
 
 // A stand-in for intervals.icu that keeps its calendar, with a workout of the runner's own, and has the
-// activities it is given, newest first. laps: those of every activity
+// activities it is given, newest first. laps: those of every activity. onPage: before each page of past
+// runs is answered, with its number
 async function intervals(page: Page) {
   const site = {
     events: [
@@ -113,13 +119,16 @@ async function intervals(page: Page) {
     activities: [] as Activity[],
     laps: [] as readonly Lap[],
     runsStatus: 200, // of what is asked about activities
-    detailsStatus: 200, // of the laps and curves of one
+    detailsStatus: 200 as number | 'offline', // of the laps and curves of one
+    onDetails: undefined as (() => Promise<void>) | undefined, // before they are answered
     asked: [] as string[], // about activities
+    pages: [] as string[], // of past runs: the newest time asked for
+    onPage: undefined as ((page: number) => Promise<void> | void) | undefined,
   };
   let next = 100;
   await page.route('https://intervals.icu/**', async (route) => {
     const request = route.request();
-    const { pathname } = new URL(request.url());
+    const { pathname, searchParams } = new URL(request.url());
     const headers = {
       'access-control-allow-origin': '*',
       'access-control-allow-headers': '*, authorization, content-type',
@@ -131,9 +140,23 @@ async function intervals(page: Page) {
     if (site.status !== 200) return route.fulfill({ status: site.status, headers, json: {} });
     if (/\/activit(y|ies)\b/.test(pathname)) {
       site.asked.push(request.url());
+      const [oldest = '', newest = ''] = ['oldest', 'newest'].map((n) => searchParams.get(n) ?? '');
+      const limit = searchParams.get('limit');
+      if (limit !== null) {
+        site.pages.push(newest);
+        await site.onPage?.(site.pages.length);
+      }
       if (site.runsStatus !== 200)
         return route.fulfill({ status: site.runsStatus, headers, json: {} });
-      if (pathname.endsWith('/activities')) return answer(site.activities);
+      if (pathname.endsWith('/activities')) {
+        const listed = site.activities.filter(({ start_date_local: start }) => {
+          const day = String(start).slice(0, 10);
+          return day >= oldest && day <= newest.slice(0, 10);
+        });
+        return answer(listed.slice(0, limit === null ? undefined : Number(limit)));
+      }
+      await site.onDetails?.();
+      if (site.detailsStatus === 'offline') return route.abort();
       if (site.detailsStatus !== 200)
         return route.fulfill({ status: site.detailsStatus, headers, json: {} });
       if (pathname.endsWith('/intervals')) return answer({ icu_intervals: site.laps });
@@ -372,12 +395,306 @@ for (const language of ['en', 'hu', 'de'] as const)
     await comeBack(page);
     await says(runs.ended.title);
     site.runsStatus = 200;
-    site.activities = [stub];
+    site.activities = [{ ...stub, start_date_local: '2026-12-15T09:00:00' }];
     await comeBack(page);
     await says(runs.closed('iPhone').title);
     site.runsStatus = 403;
     await comeBack(page);
     await says(runs.offer.title);
+  });
+
+// One a day before new ones are fetched, newest first
+const pastRuns = (count: number): Activity[] =>
+  Array.from({ length: count }, (_, i) => {
+    const day = new Date(Date.UTC(2026, 10, 30 - i)).toISOString().slice(0, 10);
+    return {
+      id: `p${i}`,
+      source: 'COROS',
+      type: 'Run',
+      start_date: `${day}T06:00:00Z`,
+      start_date_local: `${day}T07:00:00`,
+      elapsed_time: 1800,
+      moving_time: 1800,
+      distance: 6000,
+      average_heartrate: 150,
+      analyzed: `${day}T07:00:00Z`,
+    };
+  });
+const storedPlanOf = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { files: Map<string, string> }).files.get('plansays/plansays.plan.json'),
+  );
+
+test('past runs come in with few requests, and mark no session as done', async ({ page }) => {
+  const site = await intervals(page);
+  site.activities = pastRuns(700);
+  // None of its sessions is marked as done yet
+  const { 'plansays.plan': held } = DATA;
+  await connected(
+    page,
+    'en',
+    {},
+    { 'plansays.plan': { ...held, plan: { ...held.plan, log: [] } } },
+  );
+  await open(page, '/settings/garmin');
+  const part = finishedRuns(page);
+  await expect(part.getByText('Last checked today at 12:00')).toBeVisible();
+  const before = await storedPlanOf(page);
+  expect(site.pages).toEqual([]);
+  await part.getByRole('button', { name: /^Add your past runs/ }).click();
+  await expect(part.getByText('700 past runs added')).toBeVisible();
+  // The last one finds nothing older
+  expect(site.pages).toEqual(['2026-11-30T23:59:59', '2025-07-19T23:59:59', '2024-12-31T23:59:59']);
+  expect(site.asked.filter((url) => url.includes('/activity/'))).toEqual([]);
+
+  expect(await storedPlanOf(page)).toBe(before);
+  await goTo(page, '/activities');
+  await expect(page.locator('a[href*="/run/icu-p0?"]')).toBeVisible();
+  await goTo(page, '/run/icu-p699');
+  await expect(page.getByText('Source COROS')).toBeVisible();
+});
+
+test('adding past runs stops halfway and goes on from there', async ({ page }) => {
+  const site = await intervals(page);
+  site.activities = pastRuns(700);
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  site.onPage = (n) => (n === 2 ? held : undefined);
+  await connected(page, 'en');
+  await open(page, '/settings/garmin');
+  const part = finishedRuns(page);
+  await part.getByRole('button', { name: /^Add your past runs/ }).click();
+  const soFar = '500 runs added so far, back to 19 Jul 2025.';
+  await expect(part.getByText(soFar)).toBeVisible();
+  await part.getByRole('button', { name: 'Stop' }).click();
+  const goOn = part.getByRole('button', { name: /^Go on adding your past runs/ });
+  await expect(goOn).toContainText(soFar);
+  letGo();
+  await comeBack(page);
+  await expect(part.getByText('Last checked today at 13:01')).toBeVisible();
+  await expect(goOn).toContainText(soFar);
+  expect(site.pages).toHaveLength(2);
+  await goOn.click();
+  await expect(part.getByText('700 past runs added')).toBeVisible();
+  expect(site.pages[2]).toBe(site.pages[1]);
+});
+
+test('adding past runs waits after too many requests, then goes on by itself', async ({ page }) => {
+  const site = await intervals(page);
+  site.activities = pastRuns(700);
+  site.onPage = (n) => void (site.runsStatus = n === 2 ? 429 : 200);
+  await connected(page, 'en');
+  await open(page, '/settings/garmin');
+  const part = finishedRuns(page);
+  await part.getByRole('button', { name: /^Add your past runs/ }).click();
+  const again = part.getByRole('button', { name: /^Can't reach intervals\.icu 500 runs added/ });
+  await expect(again).toBeVisible();
+  site.runsStatus = 200;
+  await again.click();
+  await comeBackAfter(page, 5);
+  await expect(again).toBeVisible();
+  expect(site.pages).toHaveLength(2);
+  await comeBackAfter(page, 11);
+  await expect(part.getByText('700 past runs added')).toBeVisible();
+});
+
+for (const language of ['en', 'hu', 'de'] as const)
+  test(`adding past runs fits, whatever it says: ${language}`, async ({ page }) => {
+    const { runs, offline } = textFor(language).garmin;
+    const { past } = runs;
+    await page.setViewportSize({ width: 375, height: 812 });
+    const site = await intervals(page);
+    // An empty one that Garmin left, last, so that it comes with the second page
+    const garmins = { ...stub, start_date_local: '2020-01-01T09:00:00' };
+    site.activities = [...pastRuns(700), garmins];
+    let letGo = () => {};
+    const hold = () => (site.onPage = () => new Promise<void>((resolve) => (letGo = resolve)));
+    await connected(page, language);
+    await open(page, '/settings/garmin');
+    const row = finishedRuns(page, language).getByRole('status');
+    const shows = async (title: string, sub: string, name: string) => {
+      await expect(row.getByText(title, { exact: true })).toBeVisible();
+      await expect(row.getByText(sub, { exact: true })).toBeVisible();
+      await expectFits(page);
+      await setTextSize(page, 16);
+      await page.screenshot({ path: test.info().outputPath(`past-${name}.png`), fullPage: true });
+    };
+    const tap = () => row.getByRole('button').click();
+    const soFar = past.progress(500, '2025-07-19');
+
+    const offer = past.offer('2026-12-01');
+    await shows(offer.title, offer.sub, 'idle');
+    hold();
+    await tap();
+    await shows(past.reading, past.looking, 'looking');
+    letGo();
+    await shows(past.reading, soFar, 'reading');
+    await tap();
+    await shows(past.stopped, soFar, 'stopped');
+    letGo();
+    site.onPage = undefined;
+    site.runsStatus = 503;
+    await tap();
+    await shows(offline.title, `${soFar} ${past.again}`, 'offline');
+    site.runsStatus = 400;
+    await tap();
+    await shows(past.failed, `${soFar} ${past.again}`, 'failed');
+    site.runsStatus = 200;
+    await tap();
+    await shows(past.done(700), `${past.leftOut} ${past.lookAgain}`, 'done');
+    // The check that follows is still out, as it would take the place of this
+    site.onPage = () => void (site.runsStatus = 401);
+    const stays = new Promise<void>(() => undefined);
+    await page.route(/\/activities\?(?!.*limit=)/, () => stays);
+    await tap();
+    await shows(past.ended.title, past.ended.sub, 'ended');
+  });
+
+// The laps of a past run
+const kilometres = Array.from({ length: 6 }, (_, i) => ({
+  elapsed_time: 290 + i * 4,
+  moving_time: 290 + i * 4,
+  distance: 1000,
+}));
+const detailsAsked = (site: { asked: string[] }) =>
+  site.asked.filter((url) => url.includes('/activity/')).map((url) => new URL(url).pathname);
+// Past runs as they are stored before one is opened, newest first
+const storedPast = (count: number) => ({
+  'plansays.runSummaries': pastRuns(count).map(({ id, start_date }) => ({
+    id: `icu-${id}`,
+    source: { bundleId: 'icu.intervals.coros', app: 'COROS' },
+    start: String(start_date),
+    end: String(start_date).replace('06:00', '06:30'),
+    date: String(start_date).slice(0, 10),
+    location: 'outdoor',
+    distanceM: 6000,
+    movingS: 1800,
+    elapsedS: 1800,
+    avgHr: 150,
+    hasTrack: false,
+    bests: [],
+  })),
+});
+
+test('a past run gets its laps and heart rate when it is opened, once', async ({ page }) => {
+  const { run, records } = textFor('en').progress;
+  const site = await intervals(page);
+  site.activities = pastRuns(2);
+  site.laps = kilometres;
+  await connected(page, 'en');
+  await open(page, '/settings/garmin');
+  const part = finishedRuns(page);
+  await part.getByRole('button', { name: /^Add your past runs/ }).click();
+  await expect(part.getByText('2 past runs added')).toBeVisible();
+  await goTo(page, '/records');
+  await expect(page.getByText(records.withoutDetails)).toBeVisible();
+
+  let letGo = () => {};
+  site.onDetails = () => new Promise<void>((resolve) => (letGo = resolve));
+  await page.evaluate((unreadable) => {
+    const seen = { unreadable: false };
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      seen.unreadable ||= document.body.textContent?.includes(unreadable) === true;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  }, run.trackUnreadable);
+  await goTo(page, '/run/icu-p0');
+  await expect(page.getByText(run.details.loading)).toBeVisible();
+  await expect(page.getByText('150 bpm')).toBeVisible();
+  await expect.poll(() => detailsAsked(site).length).toBe(1);
+  site.onDetails = undefined;
+  letGo();
+  const splits = page.getByRole('region', { name: run.splits.heading });
+  await expect(splits.locator('tbody tr')).toHaveCount(6);
+  await expect(
+    page.getByRole('region', { name: run.heartRate.heading, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(run.details.loading)).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { seen: object }).seen)).toEqual({
+    unreadable: false,
+  });
+  const once = ['/api/v1/activity/p0/streams.json', '/api/v1/activity/p0/intervals'];
+  expect(detailsAsked(site)).toEqual(once);
+
+  await goTo(page, '/records');
+  await expect(page.getByRole('link', { name: /^5K/ })).toBeVisible();
+  await goTo(page, '/run/icu-p0');
+  await expect(splits).toBeVisible();
+  expect(detailsAsked(site)).toEqual(once);
+
+  await goTo(page, '/run/icu-p1');
+  await expect(splits).toBeVisible();
+  await goTo(page, '/records');
+  await expect(page.getByRole('link', { name: /^5K/ })).toBeVisible();
+  await expect(page.getByText(records.withoutDetails)).toHaveCount(0);
+});
+
+test('a past run opened offline shows its figures, and gets its details later', async ({
+  page,
+}) => {
+  const { run } = textFor('en').progress;
+  const site = await intervals(page);
+  site.laps = kilometres;
+  site.detailsStatus = 'offline';
+  await connected(page, 'en', {}, storedPast(1));
+  await open(page, '/run/icu-p0');
+  await expect(page.getByText(run.details.failed)).toBeVisible();
+  await expect(page.getByText('6.00 km')).toBeVisible();
+  await expect(page.getByText('150 bpm')).toBeVisible();
+  site.detailsStatus = 200;
+  await comeBackAfter(page, 5);
+  await expect(page.getByText(run.details.failed)).toBeVisible();
+  expect(detailsAsked(site)).toHaveLength(1);
+  await page.getByRole('link', { name: 'Back to Activity' }).click();
+  await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeVisible();
+  await goTo(page, '/run/icu-p0');
+  await expect(page.getByRole('region', { name: run.splits.heading })).toBeVisible();
+});
+
+for (const language of ['en', 'hu', 'de'] as const)
+  test(`a past run without its details fits, whatever it says: ${language}`, async ({ page }) => {
+    const { run, records } = textFor(language).progress;
+    await page.setViewportSize({ width: 375, height: 812 });
+    const site = await intervals(page);
+    site.laps = kilometres;
+    const past = storedPast(3);
+    const shows = async (text: string, name: string) => {
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+      await expectFits(page);
+      await setTextSize(page, 16);
+      await page.screenshot({ path: test.info().outputPath(`run-${name}.png`), fullPage: true });
+    };
+    await connected(page, language, {}, past);
+    await open(page, '/records');
+    await shows(records.withoutDetails, 'records');
+    await goTo(page, '/activity');
+    await shows(records.withoutDetails, 'activity');
+    let letGo = () => {};
+    site.onDetails = () => new Promise<void>((resolve) => (letGo = resolve));
+    await goTo(page, '/run/icu-p0');
+    await shows(run.details.loading, 'loading');
+    site.onDetails = undefined;
+    letGo();
+    await shows(run.splits.heading, 'details');
+    site.detailsStatus = 'offline';
+    await goTo(page, '/run/icu-p1');
+    await shows(run.details.failed, 'failed');
+
+    await asPhone(page, 'ios', language, { ...DATA, ...past });
+    await open(page, '/run/icu-p1');
+    await shows(run.details.noAccess, 'noAccess');
+  });
+
+for (const language of ['en', 'hu', 'de'] as const)
+  test(`in a browser a past run points to the phone, and fits: ${language}`, async ({ page }) => {
+    await page.addInitScript((l) => localStorage.setItem('plansays.language', l), language);
+    await seed(page, { ...DATA, ...storedPast(1) });
+    await open(page, '/run/icu-p0');
+    const { onPhone } = textFor(language).progress.run.details;
+    await expect(page.getByText(onPhone, { exact: true })).toBeVisible();
+    await expectFits(page);
+    await setTextSize(page, 16);
+    await page.screenshot({ path: test.info().outputPath('run-onPhone.png'), fullPage: true });
   });
 
 for (const language of ['en', 'hu', 'de'] as const)

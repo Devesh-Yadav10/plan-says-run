@@ -33,6 +33,16 @@ export function progressRunText(f: Format, { details, session: { figure, page } 
     effort: (effort: number) => f.measureParts(String(effort), '/10'),
     planned: 'Planned',
     trackUnreadable: "This run's details couldn't be read.",
+    // Of a run from intervals.icu, which come later
+    details: {
+      loading: 'Getting the laps and heart rate…',
+      failed:
+        "The details of this run couldn't be fetched from intervals.icu. Open it again later to retry.",
+      // Not connected, or finished runs are not allowed
+      noAccess:
+        "The details of this run couldn't be fetched from intervals.icu. Check the connection in Settings.",
+      onPhone: 'The details of this run come when you open it on your phone.',
+    },
     source: 'Source',
     missing: RUN_GONE,
 

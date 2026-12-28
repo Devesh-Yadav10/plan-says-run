@@ -28,6 +28,7 @@ const OPERATIONS: Record<SyncedOperation, string> = {
   setStartTime: 'Start time',
   recordRuns: 'Logged run',
   deleteRuns: 'Deleted runs',
+  addRunDetails: 'Details of a run',
   linkRun: 'Linked run',
   unlinkRun: 'Unlinked run',
   recordActivities: 'Logged activity',

@@ -4,7 +4,10 @@ import { makeOperation } from '@plansays/training';
 import type { OperationBody } from '@plansays/training';
 import { fixturePlans } from './plans';
 
-type StoredOperation = Exclude<OperationBody, { op: 'recordRuns' | 'deleteRuns' | 'importRuns' }>;
+type StoredOperation = Exclude<
+  OperationBody,
+  { op: 'recordRuns' | 'deleteRuns' | 'addRunDetails' | 'importRuns' }
+>;
 
 // What localStorage holds
 export const stored = (): Record<string, string> => ({ ...localStorage });

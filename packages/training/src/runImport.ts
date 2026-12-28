@@ -62,6 +62,8 @@ export type FoundRun = {
   readonly source: FoundSource;
   readonly ascentM?: number;
   readonly descentM?: number;
+  // For a run without a heart-rate curve
+  readonly avgHr?: number;
 };
 export type HistoryRun = Omit<FoundRun, 'planId' | 'steps'>;
 
@@ -202,8 +204,8 @@ const isIn = (field: string, key: string) =>
 
 // The record with as much of the watch's data as the engine accepts: a record rejected for its
 // track is kept without it, one rejected for its steps or snapshot without both, one rejected
-// for its climbing without that. undefined, with a warning, when the core (id, times, distance)
-// fails.
+// for its climbing or its average heart rate without that. undefined, with a warning, when the core
+// (id, times, distance) fails.
 export function recordOf(
   run: FoundRun | HistoryRun,
   date: IsoDate,
@@ -230,11 +232,12 @@ export function recordOf(
     ...(run.ascentM !== undefined && { ascentM: run.ascentM }),
     ...(run.descentM !== undefined && { descentM: run.descentM }),
   };
+  let average = { ...(run.avgHr !== undefined && { avgHr: run.avgHr }) };
   let track = run.track;
-  // At most one retry each for the track, the steps and the climbing
-  for (let tries = 0; tries < 4; tries++) {
+  // At most one retry each for the track, the steps, the climbing and the average heart rate
+  for (let tries = 0; tries < 5; tries++) {
     try {
-      return checkRunRecord({ ...core, ...extras, ...climb, track });
+      return checkRunRecord({ ...core, ...extras, ...climb, ...average, track });
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
       if (isIn(e.field, 'run.track')) {
@@ -246,6 +249,9 @@ export function recordOf(
       } else if (isIn(e.field, 'run.ascentM') || isIn(e.field, 'run.descentM')) {
         warn(`Keeping the run ${run.workoutId} without its climbing: ${e.message}`);
         climb = {};
+      } else if (isIn(e.field, 'run.avgHr')) {
+        warn(`Keeping the run ${run.workoutId} without its average heart rate: ${e.message}`);
+        average = {};
       } else {
         warn(`Keeping no record of the run ${run.workoutId}: ${e.message}`);
         return undefined;

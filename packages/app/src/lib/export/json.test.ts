@@ -142,8 +142,8 @@ describe('jsonChunks', () => {
     expect(doc.runs[0]).toMatchObject({ ascentM: 120, descentM: 118 });
   });
 
-  it('is version 7', () => {
-    expect(EXPORT_VERSION).toBe(7);
+  it('is version 8', () => {
+    expect(EXPORT_VERSION).toBe(8);
   });
 
   it('writes the start times after the fitness history, and leaves them out when there are none', async () => {
@@ -306,6 +306,14 @@ describe('trackOf', () => {
 });
 
 describe('export and restore', () => {
+  it('a run with an average heart rate and no track comes back the same from a restore', async () => {
+    const run = { ...outdoor('a'), hasTrack: false, bests: [], avgHr: 150 };
+    const { context } = setup([run], async () => undefined);
+    const restored = readRestoreFile((await write(context)).join(''), today);
+    if (typeof restored === 'string') throw new Error(`refused: ${restored}`);
+    expect(restored.snapshot.runs).toEqual([run]);
+  });
+
   it('a plan with a planned activity comes back the same from a restore', async () => {
     const training = (exampleJson as unknown as { training: ExportTraining }).training;
     const day = training.plan.request.startDate;

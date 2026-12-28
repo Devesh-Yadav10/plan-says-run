@@ -16,6 +16,7 @@ import {
   isRecord,
   needsExpect,
   parseOperation,
+  recordsToStore,
   type Operation,
   type Outcome,
   type TrainingDocument,
@@ -279,9 +280,10 @@ export function applyForAccount(
       return { status: 'diverged' };
     }
 
+    const before = stored?.document ?? emptyDocument;
     let result: ReturnType<typeof applyOperation>;
     try {
-      result = applyOperation(stored?.document ?? emptyDocument, op);
+      result = applyOperation(before, op);
     } catch (e) {
       if (!isRefusal(e)) throw e;
       return { status: 'refused', error: e };
@@ -323,9 +325,14 @@ export function applyForAccount(
       hash,
       answer,
     );
-    if (op.op === 'recordRuns') recordTracks(db, accountId, after, op.args.records);
+    if (op.op === 'recordRuns') {
+      recordTracks(db, accountId, after, recordsToStore(before, op.args.records));
+    }
     if (result.outcome.kind === 'import') {
       recordTracks(db, accountId, after, result.outcome.records);
+    }
+    if (op.op === 'addRunDetails' && after !== before && op.args.track.length > 0) {
+      writeTrack(db, accountId, op.args.runId, op.args.track);
     }
     if (op.op === 'deleteRuns') removeTracks(db, accountId, op.args.ids);
     return { status: 'applied', answer };

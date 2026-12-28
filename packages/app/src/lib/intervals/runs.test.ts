@@ -1,5 +1,6 @@
 import type { FoundRun } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { foundActivity, garminStub as stubOf } from '../../test/foundActivity';
 import { IntervalsError } from './client';
 import type {
   Access,
@@ -19,26 +20,9 @@ const MINUTE = 60_000;
 const LAPS: Lap[] = [{ durationS: 300, distanceM: 1000 }];
 const CURVES: Curves = { time: [0, 5], distance: [0, 15] };
 
-const run = (n: number, over: Partial<FoundActivity> = {}): FoundActivity => ({
-  id: `i${n}`,
-  date: `2026-12-${n}`,
-  source: 'COROS',
-  type: 'Run',
-  start: `2026-12-${n}T07:00:00.000Z`,
-  elapsedS: 1800,
-  movingS: 1800,
-  distanceM: 6000,
-  indoor: false,
-  analyzed: true,
-  ...over,
-});
-const garminStub = (n: number): FoundActivity => ({
-  id: `g${n}`,
-  date: `2026-12-${n}`,
-  source: 'GARMIN_CONNECT',
-  indoor: false,
-  analyzed: false,
-});
+const run = (n: number, over: Partial<FoundActivity> = {}): FoundActivity =>
+  foundActivity(`i${n}`, `2026-12-${n}`, over);
+const garminStub = (n: number): FoundActivity => stubOf(`g${n}`, `2026-12-${n}`);
 
 function setUp(found: FoundActivity[] = [run(26)], stored?: string) {
   const values = new Map<string, string>(stored === undefined ? [] : [[RUNS_KEY, stored]]);
@@ -47,6 +31,7 @@ function setUp(found: FoundActivity[] = [run(26)], stored?: string) {
     found, // newest first, as intervals.icu gives them
     held: { kind: 'token', value: 'secret' } as Access | undefined,
     known: new Set<string>(),
+    unknown: undefined as string | undefined, // the run whose curves answer 404
     current: true,
     importFails: false,
     stillWanted: undefined as (() => boolean) | undefined,
@@ -65,7 +50,7 @@ function setUp(found: FoundActivity[] = [run(26)], stored?: string) {
   const client: Pick<IntervalsClient, 'activities' | 'laps' | 'curves'> = {
     activities: (oldest, newest) => asked('list', `${oldest} ${newest}`, state.found),
     laps: (id) => asked('laps', id, LAPS),
-    curves: (id) => asked('curves', id, CURVES),
+    curves: (id) => asked('curves', id, id === state.unknown ? 'unknownRun' : CURVES),
   };
   const pause = createPause(() => state.now);
   const storage = {
@@ -134,7 +119,7 @@ describe('a check for new runs', () => {
     expect(t.saved()).toEqual({
       checkedAt: on.at,
       closed: false,
-      handled: { i24: '2026-12-24', i26: '2026-12-26' },
+      handled: ['i24', 'i26'],
       tries: {},
     });
   });
@@ -162,7 +147,7 @@ describe('a check for new runs', () => {
     await t.check();
     expect(t.calls).toHaveLength(1);
     expect(t.imported).toEqual([]);
-    expect(t.saved()).toMatchObject({ handled: { i26: '2026-12-26' } });
+    expect(t.saved()).toMatchObject({ handled: ['i26'] });
   });
 
   it('finds a run of 10 days ago that the watch sent late', async () => {
@@ -178,7 +163,7 @@ describe('a check for new runs', () => {
     await t.check('2026-12-25');
     expect(t.calls[0]).toBe('list 2026-12-25 2026-12-28');
     expect(t.ids()).toEqual([['icu-i26']]);
-    expect(t.saved()).toMatchObject({ handled: { i26: '2026-12-26' } });
+    expect(t.saved()).toMatchObject({ handled: ['i26'] });
   });
 
   it.each([
@@ -190,7 +175,7 @@ describe('a check for new runs', () => {
     expect(await t.check()).toEqual(on);
     expect(t.calls).toHaveLength(1);
     expect(t.imported).toEqual([]);
-    expect(t.saved()).toMatchObject({ handled: {} });
+    expect(t.saved()).toMatchObject({ handled: [] });
   });
 
   it('asks for no laps or curves of a run typed in by hand', async () => {
@@ -204,20 +189,29 @@ describe('a check for new runs', () => {
     const t = setUp([run(27, { start: '2026-12-27T11:00:00.000Z', analyzed: false })]);
     expect(await t.check()).toEqual(on);
     expect(t.calls).toHaveLength(1);
-    expect(t.saved()).toMatchObject({ handled: {}, tries: {} });
+    expect(t.saved()).toMatchObject({ handled: [], tries: {} });
     t.state.now += 31 * MINUTE;
     await t.check();
     expect(t.ids()).toEqual([['icu-i27']]);
   });
 
-  it('forgets what it noted once it is older than 28 days', async () => {
-    const handled = { old: '2026-11-28', kept: '2026-11-29' };
-    const t = setUp([], JSON.stringify({ closed: false, handled, tries: { gone: 2 } }));
+  it('remembers the runs it handled for good, but not the tries of runs that are gone', async () => {
+    const stored = { closed: false, handled: ['old'], tries: { gone: 2 } };
+    const t = setUp([], JSON.stringify(stored));
+    t.state.now += 400 * 24 * 60 * MINUTE;
     await t.check();
-    expect(t.saved()).toMatchObject({ handled: { kept: '2026-11-29' }, tries: {} });
+    expect(t.saved()).toMatchObject({ handled: ['old'], tries: {} });
   });
 
-  it.each(['{', '[]', 'null', '{"handled":[],"tries":7,"checkedAt":5}', '{"handled":{"i26":4}}'])(
+  it('reads a note from when it had the day of each run', async () => {
+    const handled = { i26: '2026-12-26', old: '2026-11-01' };
+    const t = setUp([run(26), run(25)], JSON.stringify({ closed: false, handled, tries: {} }));
+    await t.check();
+    expect(t.ids()).toEqual([['icu-i25']]);
+    expect(t.saved()).toMatchObject({ handled: ['i26', 'old', 'i25'] });
+  });
+
+  it.each(['{', '[]', 'null', '{"handled":[4],"tries":7,"checkedAt":5}', '{"handled":"i26"}'])(
     'takes the unreadable note %s as empty',
     async (stored) => {
       const t = setUp([run(26)], stored);
@@ -269,7 +263,7 @@ describe('when something fails', () => {
     expect(t.ids()).toEqual([['icu-i24']]);
     expect(t.calls).not.toContain('laps i26');
     expect(t.pause.isOn()).toBe(true);
-    expect(t.saved()).toMatchObject({ handled: { i24: '2026-12-24' }, tries: {} });
+    expect(t.saved()).toMatchObject({ handled: ['i24'], tries: {} });
     t.works();
     t.state.now += 15 * MINUTE;
     await t.check();
@@ -313,9 +307,22 @@ describe('when something fails', () => {
       expect(await t.check()).toMatchObject({ kind: 'on', unread: 0 });
       expect(t.ids()).toEqual([['icu-i26'], ['icu-i25']]);
       expect(t.imported[1]).toMatchObject([{ distanceM: 6000, ...details }]);
-      expect(t.saved()).toMatchObject({ tries: {}, handled: { i25: '2026-12-25' } });
+      expect(t.saved()).toMatchObject({ tries: {}, handled: ['i26', 'i25'] });
     },
   );
+
+  it('takes a run whose curves intervals.icu does not know as one without them', async () => {
+    const t = setUp([run(26), run(25)]);
+    t.state.unknown = 'i25';
+    expect(await t.check()).toEqual(on);
+    expect(t.imported).toMatchObject([
+      [
+        { steps: LAPS, track: [] },
+        { steps: LAPS, track },
+      ],
+    ]);
+    expect(t.saved()).toMatchObject({ tries: {} });
+  });
 
   it('an outage does not use up the tries, however often the runner looks', async () => {
     const t = setUp([run(26), run(25)]);
@@ -350,7 +357,7 @@ describe('when something fails', () => {
 
   it('comes in at once after its third try when only saving it failed', async () => {
     const tries = { i26: { count: 3, at: on.at } };
-    const t = setUp([run(26)], JSON.stringify({ closed: false, handled: {}, tries }));
+    const t = setUp([run(26)], JSON.stringify({ closed: false, handled: [], tries }));
     t.fail('laps', 'failed');
     expect(await t.check()).toEqual(on);
     expect(t.ids()).toEqual([['icu-i26']]);
@@ -365,7 +372,7 @@ describe('when something fails', () => {
   ])('reads a noted try with %s', async (_, noted, count) => {
     const t = setUp(
       [run(26)],
-      JSON.stringify({ closed: false, handled: {}, tries: { i26: noted } }),
+      JSON.stringify({ closed: false, handled: [], tries: { i26: noted } }),
     );
     t.fail('laps', 'failed');
     expect(await t.check()).toEqual({ ...on, unread: 1 });
@@ -413,7 +420,7 @@ describe('when something fails', () => {
     t.fail('laps i26', 'failed');
     t.fail('curves i26', 'offline');
     expect(await t.check()).toEqual({ kind: 'offline' });
-    expect(t.saved()).toMatchObject({ tries: {}, handled: {} });
+    expect(t.saved()).toMatchObject({ tries: {}, handled: [] });
   });
 
   it('a run of an absurd time does not hold up the others', async () => {
@@ -447,7 +454,7 @@ describe('when something fails', () => {
     const t = setUp();
     t.state.importFails = true;
     expect(await t.check()).toEqual({ kind: 'failed' });
-    expect(t.saved()).toMatchObject({ handled: {} });
+    expect(t.saved()).toMatchObject({ handled: [] });
     t.state.importFails = false;
     expect(await t.check()).toEqual(on);
     expect(t.ids()).toEqual([['icu-i26'], ['icu-i26']]);
@@ -480,7 +487,7 @@ describe('a check that is not wanted any more', () => {
       if (call === 'import') t.state.current = false;
     });
     expect(await t.check()).toBeUndefined();
-    expect(t.saved()).toMatchObject({ handled: { i26: '2026-12-26' } });
+    expect(t.saved()).toMatchObject({ handled: ['i26'] });
     // The time would be taken for that of a check for the next account
     expect(t.runs.last()).toBeUndefined();
   });
@@ -514,9 +521,9 @@ describe('Garmin closing', () => {
     expect(t.ids()).toEqual([['icu-i25', 'icu-i26']]);
     expect(t.saved()).toMatchObject({
       closed: true,
-      handled: { i25: '2026-12-25', i26: '2026-12-26' },
+      handled: ['i25', 'i26'],
     });
-    expect(t.saved()?.['handled']).not.toHaveProperty('g27');
+    expect(t.saved()?.['handled']).not.toContain('g27');
     expect(t.relaunch().last()).toEqual({ ...on, closed: true });
   });
 
@@ -550,7 +557,7 @@ describe('forgetLast', () => {
     forgetLast(t.storage);
     expect(t.runs.isDue()).toBe(true);
     expect(t.runs.last()).toBeUndefined();
-    expect(t.saved()).toMatchObject({ handled: { i26: '2026-12-26' } });
+    expect(t.saved()).toMatchObject({ handled: ['i26'] });
   });
 
   it('writes nothing without a check', () => {
@@ -565,11 +572,11 @@ describe('forgetReplaced', () => {
     const t = setUp([run(26), run(25)]);
     await t.check();
     forgetReplaced(t.storage, new Set(['icu-i26', 'health-1']));
-    expect(t.saved()).toMatchObject({ checkedAt: on.at, handled: { i25: '2026-12-25' } });
+    expect(t.saved()).toMatchObject({ checkedAt: on.at, handled: ['i25'] });
     t.state.known.clear();
     await t.relaunch().check(SINCE, () => true);
     expect(t.ids()).toEqual([['icu-i25', 'icu-i26'], ['icu-i26']]);
-    expect(t.saved()).toMatchObject({ handled: { i25: '2026-12-25', i26: '2026-12-26' } });
+    expect(t.saved()).toMatchObject({ handled: ['i25', 'i26'] });
   });
 
   it.each(['laps', 'import'])('lets nothing be noted from then on: at the %s', async (at) => {
@@ -584,13 +591,13 @@ describe('forgetReplaced', () => {
     });
     await t.check();
     // i26 came in too late to be in the training that takes over
-    expect(t.saved()?.['handled']).toEqual({ i24: '2026-12-24' });
+    expect(t.saved()?.['handled']).toEqual(['i24']);
 
     // It could not take over after all, so the app still holds them
     t.onCall(undefined);
     goOn();
     await t.check();
-    expect(Object.keys(t.saved()?.['handled'] ?? {}).sort()).toEqual(['i23', 'i24', 'i25', 'i26']);
+    expect(t.saved()?.['handled']).toEqual(['i24', 'i26', 'i25', 'i23']);
     expect(t.ids()).toEqual([['icu-i24', 'icu-i25'], ['icu-i26']]);
   });
 

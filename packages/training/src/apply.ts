@@ -169,6 +169,38 @@ function withRuns(runs: readonly RunSummary[], records: readonly RunRecord[]): R
   return newestEndFirst([...kept, ...[...latest.values()].map(summarize)]);
 }
 
+// The records a recordRuns stores. One without a track leaves a run already held as it is: another
+// device listed the run, which may have its details by now
+export function recordsToStore(
+  doc: TrainingDocument,
+  records: readonly RunRecord[],
+): readonly RunRecord[] {
+  const held = new Set(doc.runs.map((r) => r.id));
+  return records.filter((r) => r.track.length > 0 || !held.has(r.id));
+}
+
+function withRecordedRuns(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'recordRuns' }>,
+): TrainingDocument {
+  const records = recordsToStore(doc, op.args.records);
+  return records.length === 0 ? doc : { ...doc, runs: withRuns(doc.runs, records) };
+}
+
+// What the run has by now stays, so the details of a second device change nothing
+function withRunDetails(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'addRunDetails' }>,
+): TrainingDocument {
+  const { runId, steps, track } = op.args;
+  const run = doc.runs.find((r) => r.id === runId);
+  if (run === undefined || run.hasTrack) return doc;
+  const addsSteps = run.steps === undefined && steps.length > 0;
+  if (track.length === 0 && !addsSteps) return doc;
+  const detailed = checkRunSummary(summarize({ ...run, ...(addsSteps && { steps }), track }));
+  return { ...doc, runs: doc.runs.map((r) => (r === run ? detailed : r)) };
+}
+
 // A record replaces the activity with its id in place
 function withActivities(
   activities: readonly ActivityRecord[],
@@ -353,6 +385,7 @@ type ChainOperation = Exclude<
       | 'setStartTime'
       | 'recordRuns'
       | 'deleteRuns'
+      | 'addRunDetails'
       | 'linkRun'
       | 'unlinkRun'
       | 'recordActivities'
@@ -449,9 +482,11 @@ function applied(
     case 'setStartTime':
       return { doc: withStartTime(doc, op), outcome: NONE };
     case 'recordRuns':
-      return { doc: { ...doc, runs: withRuns(doc.runs, op.args.records) }, outcome: NONE };
+      return { doc: withRecordedRuns(doc, op), outcome: NONE };
     case 'deleteRuns':
       return { doc: withoutRuns(doc, op), outcome: NONE };
+    case 'addRunDetails':
+      return { doc: withRunDetails(doc, op), outcome: NONE };
     case 'linkRun':
       return { doc: linked(doc, op), outcome: NONE };
     case 'unlinkRun':

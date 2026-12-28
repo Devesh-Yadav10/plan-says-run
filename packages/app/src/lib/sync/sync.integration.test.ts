@@ -313,7 +313,7 @@ async function phoneWith(
 async function change(phone: Phone, op: Operation): Promise<void> {
   const before = phone.store.doc();
   const saving =
-    op.op === 'recordRuns'
+    op.op === 'recordRuns' || op.op === 'addRunDetails'
       ? phone.store.dispatchRuns(op)
       : Promise.resolve(phone.store.dispatch(op));
   if (phone.store.doc() !== before) phone.sync?.changed(op);
@@ -598,6 +598,32 @@ describe('sync against the real server', () => {
     expect(await phone.tracks.read('run-other')).toBe(JSON.stringify(track));
     await expectSame(phone);
     await expectSame(other);
+  });
+
+  it('details opened on one phone reach the other, and those of a second one change nothing', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    const listed = { ...runRecord('run-listed'), track: [] };
+    await change(phone, make({ op: 'recordRuns', args: { records: [listed] } }));
+    await phone.sync.syncNow();
+    const other = await phoneWith(undefined);
+    const file = 'plansays.track.run-listed';
+    expect([phone, other].map((p) => p.entries.has(file))).toEqual([false, false]);
+
+    const details = (points: TrackPoint[]) =>
+      make({ op: 'addRunDetails', args: { runId: 'run-listed', steps: [], track: points } });
+    await change(phone, details(track));
+    await phone.sync.syncNow();
+    await other.sync.syncNow();
+    expect(other.entries.get(file)).toBe(JSON.stringify(track));
+
+    // Made elsewhere before these had arrived
+    const { generation, version } = await serverDoc(other.key);
+    const late = { id: 'late', base: version, operation: details(track.slice(0, 2)) };
+    const answer = await clientOf(other, () => other.key).send(late, generation, { version });
+    expect(answer.status).toBe('applied');
+    await phone.sync.syncNow();
+    expect(phone.entries.get(file)).toBe(JSON.stringify(track));
+    await expectSame(phone);
   });
 
   // Both phones start on the same plan; the other changes the goal time first

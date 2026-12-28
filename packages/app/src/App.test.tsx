@@ -697,7 +697,7 @@ describe('App', () => {
       distanceM: 5000,
       movingS: 1800,
       elapsedS: 1800,
-      track: [],
+      track: [{ t: 60, d: 200 }],
     };
     // Started in the Workout app, on a day without a planned run
     runImport.foundRuns.mockResolvedValue({
@@ -712,7 +712,7 @@ describe('App', () => {
           movingS: record.movingS,
           elapsedS: record.elapsedS,
           steps: [],
-          track: [],
+          track: record.track,
         },
       ],
       failed: 0,
@@ -727,7 +727,7 @@ describe('App', () => {
     render(<App />);
     await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
     await waitFor(() => expect(storedSummaries()).toEqual([summarize(record)]));
-    expect(JSON.parse(localStorage.getItem(trackKey('w1')) ?? 'null')).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(trackKey('w1')) ?? 'null')).toEqual(record.track);
   });
 
   it('removes a run deleted from Health and unlinks its log', async () => {
@@ -4934,7 +4934,7 @@ describe('App sync', () => {
       vi.fn(async (input: string, init: RequestInit) => {
         // The version check before the first request
         if (input === `${ADDRESS}/health`) {
-          return new Response(JSON.stringify({ app: 'plansays', server: '0.6.0' }));
+          return new Response(JSON.stringify({ app: 'plansays', server: '0.8.0' }));
         }
         const call: Call = {
           method: init.method ?? 'GET',
@@ -5171,7 +5171,7 @@ describe('App sync', () => {
     appSettings.setLanguage.mockResolvedValue(undefined);
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).endsWith('/health')
-        ? new Response(JSON.stringify({ app: 'plansays', server: '0.6.0' }))
+        ? new Response(JSON.stringify({ app: 'plansays', server: '0.8.0' }))
         : new Response(JSON.stringify({ operations: [], more: false })),
     );
     const languages = () =>

@@ -128,3 +128,33 @@ it('says where the runs of Garmin come from once it no longer shares them', () =
     sub: 'Mark your runs as done by hand for now.',
   });
 });
+
+it('says how adding the past runs goes', () => {
+  const { past } = garmin.runs;
+  expect(past.offer('2026-12-01')).toEqual({
+    title: 'Add your past runs',
+    sub: 'Runs from before 1 Dec 2026, without their laps and heart rate curve. Those come when you open a run.',
+  });
+  expect([past.progress(0), past.progress(1), past.progress(500, '2025-03-04')]).toEqual([
+    'No runs added so far.',
+    '1 run added so far.',
+    '500 runs added so far, back to 4 Mar 2025.',
+  ]);
+  expect([0, 1, 700].map(past.done)).toEqual([
+    'No past runs found',
+    '1 past run added',
+    '700 past runs added',
+  ]);
+  expect(past).toMatchObject({
+    reading: 'Adding your past runs…',
+    looking: 'Looking for runs…',
+    stop: 'Stop',
+    stopped: 'Go on adding your past runs',
+    failed: "Couldn't add all your past runs",
+    tryAgain: 'Tap to try again.',
+    again: 'Tap to try again. Plan Says Run also goes on the next time you open it.',
+    ended: { title: 'Access ended', sub: 'Connect again to go on adding your past runs.' },
+    lookAgain: 'Tap to look again.',
+    leftOut: 'Some Garmin activities were left out, as Garmin no longer shares them.',
+  });
+});

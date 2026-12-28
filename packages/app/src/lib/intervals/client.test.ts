@@ -252,6 +252,7 @@ describe('the finished runs', () => {
           distance: 10012.5,
           total_elevation_gain: 80,
           total_elevation_loss: 78.5,
+          average_heartrate: 151,
           trainer: false,
           analyzed: '2026-12-27T00:31:00.000+00:00',
         },
@@ -269,6 +270,7 @@ describe('the finished runs', () => {
         distanceM: 10012.5,
         ascentM: 80,
         descentM: 78.5,
+        avgHr: 151,
         indoor: false,
         analyzed: true,
       },
@@ -280,8 +282,32 @@ describe('the finished runs', () => {
       newest: '2026-12-28',
       fields:
         'id,start_date_local,start_date,type,source,elapsed_time,moving_time,distance,' +
-        'total_elevation_gain,total_elevation_loss,trainer,analyzed',
+        'total_elevation_gain,total_elevation_loss,average_heartrate,trainer,analyzed',
     });
+  });
+
+  it('are listed up to a limit, with the whole of the newest day', async () => {
+    const { client, sent } = withReply({ body: [] });
+    await client.activities('1970-01-01', '2026-11-30', 500);
+    const { searchParams } = new URL(sent().url as string);
+    expect(searchParams.get('oldest')).toBe('1970-01-01');
+    expect(searchParams.get('newest')).toBe('2026-11-30T23:59:59');
+    expect(searchParams.get('limit')).toBe('500');
+  });
+
+  it('have a whole average heart rate that a person can have', async () => {
+    const rates = [24, 25, 150.4, 250, 251, 0, null, '150'];
+    const found = await activities(rates.map((average_heartrate) => ({ average_heartrate })));
+    expect(found.map(({ avgHr }) => avgHr)).toEqual([
+      undefined,
+      25,
+      150,
+      250,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   it('are listed without what is missing or makes no sense', async () => {
@@ -417,10 +443,24 @@ describe('the finished runs', () => {
     ['the time is empty', { body: [{ type: 'time', data: [] }] }],
     ['the time can’t be read', { body: [{ type: 'time', data: [0, null, 2] }] }],
     ['there is none', { body: [] }],
-    ['intervals.icu doesn’t know the run', { status: 404 }],
   ])('have no curves when %s', async (_, reply) => {
     expect(await withReply(reply).client.curves('i1')).toBeUndefined();
   });
+
+  it('say when intervals.icu doesn’t know the run', async () => {
+    expect(await withReply({ status: 404 }).client.curves('i1')).toBe('unknownRun');
+  });
+
+  // An id can come from another device by sync
+  it.each(['../athlete/0/activities.csv?x=', 'i1/..', 'i1?x=1', 'i1#', '%2e%2e', ''])(
+    'are not asked for with an id that does not fit in the path: %s',
+    async (id) => {
+      const { client, fetchFn } = withReply({ body: [] });
+      expect(await reasonOf(client.laps(id))).toBe('failed');
+      expect(await reasonOf(client.curves(id))).toBe('failed');
+      expect(fetchFn).not.toHaveBeenCalled();
+    },
+  );
 
   // One run that never works must not look like a site that is down
   it.each([500, 503])('fail when only their details answer %i', async (status) => {

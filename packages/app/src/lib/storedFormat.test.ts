@@ -30,7 +30,7 @@ describe('checkStoredFormat', () => {
   it('marks an empty phone', () => {
     const { format, storage } = check({});
     expect(format).toBe('ok');
-    expect([...storage.data]).toEqual([[MARKER, '7']]);
+    expect([...storage.data]).toEqual([[MARKER, '8']]);
   });
 
   it('marks a phone that holds only preferences', () => {
@@ -45,7 +45,7 @@ describe('checkStoredFormat', () => {
       'plansays.calendar.removePending': '1',
     });
     expect(format).toBe('ok');
-    expect(storage.data.get(MARKER)).toBe('7');
+    expect(storage.data.get(MARKER)).toBe('8');
   });
 
   it.each([
@@ -69,19 +69,19 @@ describe('checkStoredFormat', () => {
 
   it('takes a marked phone as it is, also with a plan it cannot read', () => {
     for (const plan of [NEW_PLAN, OLD_PLAN, 'garbage']) {
-      const { format, storage } = check({ [MARKER]: '7', 'plansays.plan': plan });
+      const { format, storage } = check({ [MARKER]: '8', 'plansays.plan': plan });
       expect(format).toBe('ok');
       expect(storage.setItem).not.toHaveBeenCalled();
     }
   });
 
-  it.each(['5', '6'])(
-    'opens a phone marked %s, changes nothing in it, and marks it 7',
+  it.each(['5', '6', '7'])(
+    'opens a phone marked %s, changes nothing in it, and marks it 8',
     (marker) => {
       const { format, storage } = check({ [MARKER]: marker, 'plansays.plan': NEW_PLAN });
       expect(format).toBe('ok');
       expect(Object.fromEntries(storage.data)).toEqual({
-        [MARKER]: '7',
+        [MARKER]: '8',
         'plansays.plan': NEW_PLAN,
       });
     },
@@ -93,7 +93,7 @@ describe('checkStoredFormat', () => {
     expect(storage.setItem).not.toHaveBeenCalled();
   });
 
-  it.each(['5', '6', '7', '9'])(
+  it.each(['5', '6', '7', '8', '9'])(
     'opens data marked %s in a later app, and marks it again',
     (marker) => {
       const storage = storageOf({ [MARKER]: marker, 'plansays.plan': NEW_PLAN });
@@ -107,7 +107,7 @@ describe('checkStoredFormat', () => {
   it('writes a damaged marker again when there is no training', () => {
     const { format, storage } = check({ [MARKER]: '' });
     expect(format).toBe('ok');
-    expect(storage.data.get(MARKER)).toBe('7');
+    expect(storage.data.get(MARKER)).toBe('8');
   });
 
   it.each([undefined, '', 'x'])(
@@ -119,7 +119,7 @@ describe('checkStoredFormat', () => {
         'plansays.runSummaries': '[]',
       });
       expect(format).toBe('ok');
-      expect(storage.data.get(MARKER)).toBe('7');
+      expect(storage.data.get(MARKER)).toBe('8');
     },
   );
 
@@ -145,7 +145,7 @@ describe('checkStoredFormat', () => {
     for (const marker of [{}, { [MARKER]: 'x' }]) {
       const { format, storage } = check({ ...marker, ...entries });
       expect(format).toBe('ok');
-      expect(storage.data.get(MARKER)).toBe('7');
+      expect(storage.data.get(MARKER)).toBe('8');
     }
     expect(check({ [MARKER]: '4', ...entries }).format).toBe('old');
   });
@@ -162,12 +162,12 @@ describe('checkStoredFormat', () => {
   });
 
   it.each([true, false])('leaves a higher marker alone (all files read: %s)', (loaded) => {
-    const { format, storage } = check({ [MARKER]: '8', 'plansays.plan': NEW_PLAN }, loaded);
+    const { format, storage } = check({ [MARKER]: '9', 'plansays.plan': NEW_PLAN }, loaded);
     expect(format).toBe('newer');
     expect(storage.setItem).not.toHaveBeenCalled();
   });
 
-  it.each([{}, { 'plansays.plan': OLD_PLAN }, { [MARKER]: '5' }, { [MARKER]: '7' }])(
+  it.each([{}, { 'plansays.plan': OLD_PLAN }, { [MARKER]: '5' }, { [MARKER]: '8' }])(
     'decides nothing when a stored file could not be read: %j',
     (entries) => {
       const { format, storage } = check(entries, false);
@@ -229,7 +229,7 @@ describe('secureStoredFormat', () => {
     app.full.mockRestore();
     expect(await app.retryStoredFormat()).toBe('saved');
     expect(app.savingBlocked()).toBe(false);
-    expect(localStorage.getItem(MARKER)).toBe('7');
+    expect(localStorage.getItem(MARKER)).toBe('8');
     expect(app.writeStorage.setItem('plansays.hr', '{}')).toBe(true);
   });
 
@@ -240,15 +240,15 @@ describe('secureStoredFormat', () => {
     app.full.mockRestore();
     expect(await app.retryStoredFormat()).toBe('saved');
     expect({ ...localStorage }).toEqual({
-      [MARKER]: '7',
+      [MARKER]: '8',
       'plansays.plan': NEW_PLAN,
       'plansays.unit': 'mi',
     });
   });
 
   it.each([
-    ['this', { [MARKER]: '7', 'plansays.plan': NEW_PLAN }],
-    ['later', { [MARKER]: '8', 'plansays.plan': NEW_PLAN }],
+    ['this', { [MARKER]: '8', 'plansays.plan': NEW_PLAN }],
+    ['later', { [MARKER]: '9', 'plansays.plan': NEW_PLAN }],
     ['earlier', { 'plansays.plan': OLD_PLAN }],
   ])('writes nothing over what another tab saved (%s format)', async (_, saved) => {
     const app = await unmarked();
@@ -291,7 +291,7 @@ describe('secureStoredFormat', () => {
     app.full.mockRestore();
     const hold = app.holdStorage();
     await hold.commit({ set: new Map([['plansays.plan', NEW_PLAN]]), remove: ['plansays.hr'] });
-    expect({ ...localStorage }).toEqual({ [MARKER]: '7', 'plansays.plan': NEW_PLAN });
+    expect({ ...localStorage }).toEqual({ [MARKER]: '8', 'plansays.plan': NEW_PLAN });
   });
 
   it('leaves nothing without a marker when a restore fails', async () => {

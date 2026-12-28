@@ -50,3 +50,19 @@ it('says how the finished runs come in', () => {
   );
   expect(runs.closed('android').sub).toBe('Egyelőre te jelöld teljesítettként a futásaidat.');
 });
+
+it('says how adding the past runs goes', () => {
+  const { past } = garmin.runs;
+  expect(past.offer('2026-12-01').sub).toBe(
+    'A 2026. dec. 1. előtti futásaid, körök és pulzusgörbe nélkül. Azok akkor érkeznek meg, amikor megnyitsz egy futást.',
+  );
+  expect([past.progress(0), past.progress(1), past.progress(500, '2025-03-04')]).toEqual([
+    'Eddig nincs hozzáadott futás.',
+    'Eddig 1 futás hozzáadva.',
+    'Eddig 500 futás hozzáadva, visszamenőleg eddig: 2025. márc. 4.',
+  ]);
+  expect([0, 700].map(past.done)).toEqual([
+    'Nem találtunk korábbi futást',
+    '700 korábbi futás hozzáadva',
+  ]);
+});

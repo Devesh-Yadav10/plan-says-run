@@ -95,6 +95,23 @@ describe('RecordsSummary', () => {
     expect(screen.getByRole('link', { name: 'Records' })).toBeTruthy();
   });
 
+  it('says that past runs without their details only count whole', () => {
+    render(
+      <RecordsSummary
+        records={records({})}
+        pending={false}
+        runsWithoutDetails
+        date="2026-12-15"
+        today="2026-12-15"
+      />,
+    );
+    expect(
+      screen.getByText(
+        'Past runs from intervals.icu only count with their whole distance until you open them.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('shows the year of a run from an earlier year', () => {
     const old = { ...trial, date: '2024-11-14' } as const;
     render(

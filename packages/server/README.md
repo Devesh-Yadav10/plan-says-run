@@ -19,9 +19,10 @@ log and the assistants' connector show it. A build from `main` can add its commi
 `1.0.0+28247f5b`: Docker has no git history, so pass it in yourself with
 `COMMIT=$(git rev-parse HEAD) docker compose up -d --build`.
 
-Sync has its own version, which only goes up when what phone and server exchange changes. The server
-and the app must both speak sync version 0.6.0 or later. An older app can't sync with this server, and
-the app asks for an update of an older server.
+Sync has its own version, which only goes up when what phone and server exchange changes. An app
+older than sync version 0.6.0 can't sync with this server. One from 0.6.0 on can, but asks for its
+update once the data holds something it doesn't know. The app asks for an update of a server older
+than 0.8.0.
 
 ### Data from before 0.2.0
 

@@ -115,6 +115,16 @@ describe('runs read tools', () => {
     expect(d.zones.seconds).toHaveLength(5);
   });
 
+  it('gives the average heart rate a run came with when it has no curve', () => {
+    const detail = (run: RunRecord) =>
+      call(raceData({ runs: [run], hr: { maxHr: 190 } }), 'run_detail', { runId: run.id });
+    const bare = detail({ ...hrRun, track: [], avgHr: 150 });
+    expect(bare.text.split('\n')).toContain(`Heart rate: average ${text.format.heartRate(150)}`);
+    expect(bare.data).toMatchObject({ hr: { avg: 150, max: null }, zones: null });
+    const curve = detail({ ...hrRun, avgHr: 99 });
+    expect(curve.data).toMatchObject({ hr: { avg: 150, max: 180 } });
+  });
+
   it('rejects an unknown run id', () => {
     const r = call(raceData(), 'run_detail', { runId: 'nope' });
     expect(r).toMatchObject({ isError: true, text: 'runId: no run with this id' });

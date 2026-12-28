@@ -44,6 +44,7 @@ const LEFT_OUT = [
   'plansays.intervals',
   'plansays.intervals.removePending',
   'plansays.intervals.runs',
+  'plansays.intervals.past',
   'plansays.backfill',
   'plansays.import',
   'plansays.import.failed',

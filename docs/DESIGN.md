@@ -421,6 +421,7 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
 | A moved session | the title of its new page |
 | A week in Plan's chart, or its previous and next | nowhere: it stays on the bar or the button, also when the button goes off at the end of the plan |
 | Undo on Changes | the title of Changes. When undo asks first, the question; Keep goes back to Undo |
+| A row whose control changes, such as Stop | the new control, or the row when it has none |
 | Closing a sheet | what opened it, or the title of the page when that is gone |
 
 The keyboard's focus has a ring in ink, 2 wide and 2 away from the control. On a filled panel that is a
@@ -676,7 +677,9 @@ From top to bottom: header, Health history, volume, records, fitness, all time, 
   - The values stand over the bars up to 7 bars; over 16 bars the labels skip every second one.
   - The title row has the same height in every period, so the panel doesn't jump.
 - **Records:** 5K, 10K and Longest run with the date of each, and the panel title opens the Records
-  page. "–" where there is no run that long.
+  page. "–" where there is no run that long. While an outdoor run from intervals.icu is still without its
+  details, a note says "Past runs from intervals.icu only count with their whole distance until you open
+  them."
 - **If you raced today:** 5K, 10K, half and marathon from the plan's fitness, a small 10K trend and its
   change. The panel title opens Fitness. It is hidden until the plan has recorded a fitness.
 - **All time:** runs, distance and time, with the date of the first run.
@@ -687,7 +690,8 @@ From top to bottom: header, Health history, volume, records, fitness, all time, 
 - **No runs yet** shows in a panel; the volume, records and all time are hidden until there is a run.
 - **Records page:** a row per distance (1K, 1 mile, 5K, 10K, half marathon, marathon) and the longest
   run, with the time, the run and its date. A row opens that run. Treadmill runs don't count. Until
-  every run has been read it says so instead of the rows.
+  every run has been read it says so instead of the rows. It has the same note on past runs from
+  intervals.icu.
 - **All activities page:** every run and activity, newest first, in a panel per month titled with
   the month and year ("December 2026").
 - **Fitness page:** the same four estimates with a note on where they come from, the 10K trend as a line
@@ -703,14 +707,24 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
 - **Header:** a round back button, the planned session's name ("Tempo 2-1-1") or "Run", and under it the
   weekday, date and "Outdoor" or "Indoor". A run from another app has no session name.
 - **Figures:** distance, time, average pace, average heart rate, the effort you gave it, and climb and
-  descent when Health has them, then the planned shape under "Planned". Heart rate, effort, climb and
-  descent are left out when the run has none.
+  descent when the run has them, then the planned shape under "Planned". Heart rate, effort, climb and
+  descent are left out when the run has none. The average heart rate is that of the curve, or else the one
+  that came with the run.
 - **Plan vs actual,** for a run matched to a session with paced reps: a table with each rep's pace, its
   target and the result. A rep inside its target has a check mark and "in range"; a rep outside it just
   says "fast" or "slow", as the target is the point and not the colour. Hidden when no rep has a speed,
   such as for a linked run without recorded steps.
 - **Splits,** outdoors only: km or mile, pace, the change from the split before (a faster one is −) and
   heart rate. A last split that is not a full km or mile is labelled with its length.
+- **Without its details,** a past run from intervals.icu has one line in the place of the splits, until they
+  are there:
+  - Being fetched: "Getting the laps and heart rate…".
+  - It didn't work: "The details of this run couldn't be fetched from intervals.icu. Open it again later to
+    retry."
+  - It can't work, as intervals.icu isn't connected, finished runs aren't allowed or the access ended: the same
+    first sentence, then "Check the connection in Settings."
+  - In a browser: "The details of this run come when you open it on your phone."
+  - A run that has none at intervals.icu has no line, and that phone doesn't ask for it again.
 - **Best efforts:** the run's fastest time over each record distance it covers (1K, 1 mile, 5K, 10K,
   half marathon, marathon), shortest first, as rows like the Records page. A row says "Your record"
   when this run holds the record for that distance; nothing is marked while Records is still being
@@ -895,6 +909,18 @@ with a note under it, and once connected a second one, "Finished runs". Back goe
     Apple Health on the iPhone, marking runs by hand on Android.
   - The note says that new runs come in when the app is opened, and that this is experimental. It is left out
     when the access ended or Garmin stopped sharing. Connect again stays in the first group only.
+  - **Past runs,** a row under the status, left out when finished runs aren't allowed or their access ended. It
+    has no dot. A tap on the row starts it, goes on or tries again:
+
+    | State | Title | Under it |
+    | --- | --- | --- |
+    | Not asked yet | Add your past runs | From before which day, and that laps and the heart rate curve come when a run is opened |
+    | Reading | Adding your past runs… | "Looking for runs…", then "240 runs added so far, back to 3 Mar 2025.", with a Stop button at the end |
+    | Stopped | Go on adding your past runs | How far it came |
+    | Offline | Can't reach intervals.icu | How far it came, "Tap to try again.", and that it also goes on at the next opening |
+    | Failed | Couldn't add all your past runs | The same. When the start itself could not be saved, only "Tap to try again." |
+    | Access ended | Access ended | "Connect again to go on adding your past runs."; no tap |
+    | Done | 612 past runs added, or No past runs found | "Tap to look again.", after a sentence on Garmin activities that were left out, if any |
 - Today has a row that leads here when runs don't reach the watch, never for a lost connection or for
   finished runs.
 - Opening the page looks at intervals.icu again, for finished runs too. Coming back to the app does so too, but not within an hour

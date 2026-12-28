@@ -115,6 +115,36 @@ export const garminText = (f: Format): Text['garmin'] => ({
           ? 'Kapcsold be a Garmin Connect appban az Egészség appba való mentést, és a Plan Says Run onnan kapja meg őket.'
           : 'Egyelőre te jelöld teljesítettként a futásaidat.',
     }),
+    past: {
+      offer: (before) => ({
+        title: 'Korábbi futásaid hozzáadása',
+        sub: `A ${f.date(before, 'shortYear')} előtti futásaid, körök és pulzusgörbe nélkül. Azok akkor érkeznek meg, amikor megnyitsz egy futást.`,
+      }),
+      reading: 'Korábbi futásaid hozzáadása…',
+      looking: 'Futások keresése…',
+      stop: 'Leállítás',
+      stopped: 'Korábbi futásaid hozzáadásának folytatása',
+      progress: (added, oldest) => {
+        const runs =
+          added === 0 ? 'Eddig nincs hozzáadott futás' : `Eddig ${added} futás hozzáadva`;
+        // The date ends with a full stop
+        return oldest === undefined
+          ? `${runs}.`
+          : `${runs}, visszamenőleg eddig: ${f.date(oldest, 'shortYear')}`;
+      },
+      failed: 'Nem sikerült minden korábbi futásodat hozzáadni',
+      tryAgain: 'Koppints ide az újrapróbáláshoz.',
+      again:
+        'Koppints ide az újrapróbáláshoz. A Plan Says Run a következő megnyitáskor is folytatja.',
+      ended: {
+        title: 'Megszűnt a hozzáférés',
+        sub: 'Csatlakozz újra, hogy a többi korábbi futásod is megérkezzen.',
+      },
+      done: (added) =>
+        added === 0 ? 'Nem találtunk korábbi futást' : `${added} korábbi futás hozzáadva`,
+      lookAgain: 'Koppints ide, ha újra keresnéd őket.',
+      leftOut: 'Néhány Garmin-tevékenység kimaradt, mert a Garmin már nem adja tovább őket.',
+    },
   },
   stopped: 'A futásaid nem jutnak el az órádra. Koppints ide, és megtudod, miért.',
 });

@@ -47,3 +47,21 @@ it('says how the finished runs come in', () => {
   ]);
   expect(runs.closed('android').sub).toBe('Trag deine Läufe vorerst selbst als erledigt ein.');
 });
+
+it('says how adding the past runs goes', () => {
+  const { past } = garmin.runs;
+  expect(past.offer('2026-12-01').sub).toBe(
+    'Läufe vor dem 1. Dez. 2026, ohne Runden und Herzfrequenzkurve. Die kommen dazu, wenn du einen Lauf öffnest.',
+  );
+  expect([past.progress(0), past.progress(1), past.progress(500, '2025-03-04')]).toEqual([
+    'Bisher keine Läufe hinzugefügt.',
+    'Bisher 1 Lauf hinzugefügt.',
+    'Bisher 500 Läufe hinzugefügt, zurück bis zum 4. März 2025.',
+  ]);
+  expect([0, 1, 700].map(past.done)).toEqual([
+    'Keine früheren Läufe gefunden',
+    '1 früherer Lauf hinzugefügt',
+    '700 frühere Läufe hinzugefügt',
+  ]);
+  expect(past.stopped).toBe('Frühere Läufe weiter hinzufügen');
+});

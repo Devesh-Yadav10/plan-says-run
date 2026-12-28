@@ -104,6 +104,10 @@ describe('foundRun', () => {
     expect(run.workoutId).toBe(runIdOf('i1'));
   });
 
+  it('has the average heart rate the list says', () => {
+    expect(foundRun(listed({ ...activity, avgHr: 150 }), [], undefined).avgHr).toBe(150);
+  });
+
   it.each([
     ['GARMIN_CONNECT', 'Garmin'],
     ['COROS', 'COROS'],

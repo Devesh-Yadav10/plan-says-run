@@ -636,6 +636,19 @@ describe('mergeRestore: runs', () => {
     });
   });
 
+  it('fills the average heart rate of a run here that lacks it, and keeps the one it has', () => {
+    const { avgHr, ...bare } = fileRun('run-treadmill');
+    expect(avgHr).toBe(142);
+    const averageAfter = (own: RunSummary) => {
+      const storage = memoryStorage();
+      storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([own]));
+      apply(storage, merge(example, storage));
+      return loadRuns(storage).runs.find((r) => r.id === 'run-treadmill')?.avgHr;
+    };
+    expect(averageAfter(bare)).toBe(142);
+    expect(averageAfter({ ...bare, avgHr: 130 })).toBe(130);
+  });
+
   it('adds the track again when its file is gone here', () => {
     const storage = memoryStorage();
     storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([{ ...fileRun('run-outdoor'), bests: [] }]));

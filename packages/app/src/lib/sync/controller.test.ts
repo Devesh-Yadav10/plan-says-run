@@ -288,6 +288,116 @@ describe('sync controller', () => {
     expect(sync.connection()).toEqual(empty.connection);
   });
 
+  describe('the details of a run added on another device', () => {
+    const listed = make({
+      op: 'recordRuns',
+      args: { records: [{ ...recordOf('r1'), track: [] }] },
+    });
+    const details = (t: number) =>
+      make({ op: 'addRunDetails', args: { runId: 'r1', steps: [], track: [{ t, d: t * 3 }] } });
+    const known = { ...empty, confirmed: { version: 3, doc: after(doc, listed) } };
+
+    it('arrive with the track of a run this phone already shows, the first ones only', async () => {
+      const { sync, replaced } = setup(known, {
+        operations: () =>
+          page([
+            { version: 4, id: 'other-1', operation: details(60) },
+            { version: 5, id: 'other-2', operation: details(90) },
+          ]),
+      });
+      await sync.syncNow();
+      expect(replaced).toHaveLength(1);
+      expect(replaced[0]?.doc.runs).toMatchObject([{ id: 'r1', hasTrack: true }]);
+      expect(replaced[0]?.tracks).toEqual(new Map([['r1', '[{"t":60,"d":180}]']]));
+    });
+
+    it('keep their track when a later change lists the run again', async () => {
+      const { sync, replaced } = setup(empty, {
+        operations: () =>
+          page([
+            { version: 4, id: 'other-1', operation: listed },
+            { version: 5, id: 'other-2', operation: details(60) },
+            { version: 6, id: 'other-3', operation: listed },
+          ]),
+      });
+      await sync.syncNow();
+      expect(replaced[0]?.tracks).toEqual(new Map([['r1', '[{"t":60,"d":180}]']]));
+    });
+
+    it('bring no track for a run that has none', async () => {
+      const { sync, replaced } = setup(empty, {
+        operations: () => page([{ version: 4, id: 'other-1', operation: listed }]),
+      });
+      await sync.syncNow();
+      expect(replaced.map((r) => [r.doc.runs.length, r.tracks.size])).toEqual([[1, 0]]);
+    });
+
+    it('stay with their run when a download replaces everything while they wait', async () => {
+      const second = make({
+        op: 'recordRuns',
+        args: { records: [{ ...recordOf('r2'), track: [] }] },
+      });
+      const { sync, replaceAll } = setup(enqueue(known, details(60), doc, 'mine'), {
+        operations: () => Promise.resolve({ status: 'download' }),
+        document: () =>
+          Promise.resolve({
+            generation: 'gen-1',
+            version: 5,
+            doc: after(known.confirmed.doc, second),
+          }),
+      });
+      await sync.syncNow();
+      expect(replaceAll.mock.calls[0]?.[1]).toEqual(new Map([['r1', [{ t: 60, d: 180 }]]]));
+    });
+  });
+
+  // The queue is on disk before the track and the summary are, and the app can be killed in between
+  describe('a run only the waiting changes have', () => {
+    const offline = () => Promise.resolve<SendAnswer>({ status: 'offline' });
+    const listed = make({
+      op: 'recordRuns',
+      args: { records: [{ ...recordOf('r1'), track: [] }] },
+    });
+    const details = make({
+      op: 'addRunDetails',
+      args: { runId: 'r1', steps: [], track: [{ t: 60, d: 180 }] },
+    });
+
+    it.each([
+      ['details', after(doc, listed), details, '[{"t":60,"d":180}]'],
+      ['a recorded run', doc, runsOf('r1'), JSON.stringify(track)],
+    ])('is shown with its track: %s', async (_, confirmed, waiting, json) => {
+      const initial = enqueue(
+        { ...empty, confirmed: { version: 3, doc: confirmed } },
+        waiting,
+        doc,
+        'q',
+      );
+      const { sync, store, replaced } = setup(initial, { send: offline });
+      await store.replace(confirmed, new Map());
+      replaced.length = 0;
+      await sync.syncNow();
+      expect(replaced).toHaveLength(1);
+      expect(replaced[0]?.doc.runs).toMatchObject([{ id: 'r1', hasTrack: true }]);
+      expect(replaced[0]?.tracks).toEqual(new Map([['r1', json]]));
+    });
+
+    it('is shown with the track of the server when that has come in too', async () => {
+      const { sync, store, replaced } = setup(withQueue(runsOf('r1')), {
+        send: offline,
+        operations: () =>
+          page([
+            { version: 4, id: 'other-1', operation: listed },
+            { version: 5, id: 'other-2', operation: details },
+          ]),
+      });
+      await store.replace(doc, new Map());
+      replaced.length = 0;
+      await sync.syncNow();
+      expect(replaced[0]?.tracks).toEqual(new Map([['r1', '[{"t":60,"d":180}]']]));
+    });
+  });
+
   it('a start time set on another device is shown', async () => {
     const session = doc.chain?.current.plan.weeks
       .flatMap((w) => w.sessions)

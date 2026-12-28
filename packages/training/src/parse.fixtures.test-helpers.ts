@@ -155,6 +155,7 @@ const importInput: ImportInput = {
       movingS: 1800,
       elapsedS: 1800,
       track: [],
+      avgHr: 150,
       date: TODAY,
     },
   ],
@@ -187,6 +188,11 @@ const withRecords: TrainingDocument = applyOperation(
 const withRuns = applyOperation(
   withRecords,
   make({ op: 'recordRuns', args: { records: [record] } }),
+).doc;
+
+const withoutDetails = applyOperation(
+  doc,
+  make({ op: 'recordRuns', args: { records: [{ ...record, track: [] }] } }),
 ).doc;
 
 const indoorRun: RunRecord = {
@@ -331,6 +337,13 @@ export const parseFixtures: readonly { op: Operation; doc: TrainingDocument }[] 
   },
   { op: make({ op: 'recordRuns', args: { records: [record] } }), doc },
   { op: make({ op: 'deleteRuns', args: { ids: ['r1'] } }), doc: withRuns },
+  {
+    op: make({
+      op: 'addRunDetails',
+      args: { runId: 'r1', steps: [{ durationS: 5, distanceM: 15 }], track: record.track },
+    }),
+    doc: withoutDetails,
+  },
   { op: make({ op: 'recordActivities', args: { records: [hike] } }), doc },
   { op: make({ op: 'deleteActivities', args: { ids: ['a1'] } }), doc: withRecords },
   { op: linkRun, doc: withIndoorRun },

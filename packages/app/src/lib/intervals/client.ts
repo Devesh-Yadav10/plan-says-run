@@ -1,4 +1,4 @@
-import { isInstant } from '@plansays/engine';
+import { HR_SAMPLE_RANGE, isInstant } from '@plansays/engine';
 import type { IsoDate } from '@plansays/engine';
 import { isRecord } from '@plansays/training';
 import type { IntervalsEvent, IntervalsWorkout } from '@plansays/training';
@@ -20,6 +20,7 @@ const ACTIVITY_FIELDS = [
   'distance',
   'total_elevation_gain',
   'total_elevation_loss',
+  'average_heartrate',
   'trainer',
   'analyzed',
 ].join(',');
@@ -73,6 +74,7 @@ export type FoundActivity = {
   readonly distanceM?: number;
   readonly ascentM?: number;
   readonly descentM?: number;
+  readonly avgHr?: number; // whole bpm
   readonly indoor: boolean;
   readonly analyzed: boolean;
 };
@@ -99,11 +101,11 @@ export interface IntervalsClient {
   }>;
   connections(): Promise<Services>;
   setThreshold(mps: number): Promise<void>;
-  // Of every kind and source
-  activities(oldest: IsoDate, newest: IsoDate): Promise<readonly FoundActivity[]>;
+  // Of every kind and source, newest first. limit: at most this many; the newest day is then whole
+  activities(oldest: IsoDate, newest: IsoDate, limit?: number): Promise<readonly FoundActivity[]>;
   laps(id: string): Promise<readonly Lap[]>;
-  // Undefined when it has none
-  curves(id: string): Promise<Curves | undefined>;
+  // Undefined when it has none. unknownRun: such as one of another account
+  curves(id: string): Promise<Curves | 'unknownRun' | undefined>;
   // Ends the access
   disconnect(): Promise<void>;
 }
@@ -158,6 +160,11 @@ const amount = (v: unknown): number | undefined =>
 const word = (v: unknown): string | undefined =>
   typeof v === 'string' && v !== '' ? v : undefined;
 
+function heartRateOf(v: unknown): number | undefined {
+  const bpm = Math.round(amount(v) ?? 0);
+  return bpm >= HR_SAMPLE_RANGE.min && bpm <= HR_SAMPLE_RANGE.max ? bpm : undefined;
+}
+
 // A time without a zone is UTC
 function instantOf(v: unknown): string | undefined {
   if (typeof v !== 'string') return undefined;
@@ -177,6 +184,7 @@ function activityOf(a: unknown): FoundActivity {
   const distanceM = amount(a['distance']);
   const ascentM = amount(a['total_elevation_gain']);
   const descentM = amount(a['total_elevation_loss']);
+  const avgHr = heartRateOf(a['average_heartrate']);
   return {
     ...(id !== undefined && ACTIVITY_ID.test(id) && { id }),
     ...(date !== undefined && isValidIsoDate(date) && { date }),
@@ -188,6 +196,7 @@ function activityOf(a: unknown): FoundActivity {
     ...(distanceM !== undefined && { distanceM }),
     ...(ascentM !== undefined && { ascentM }),
     ...(descentM !== undefined && { descentM }),
+    ...(avgHr !== undefined && { avgHr }),
     indoor: a['trainer'] === true || type === 'VirtualRun',
     analyzed: word(a['analyzed']) !== undefined, // when it was
   };
@@ -297,8 +306,10 @@ export function intervalsClient(
   const read = async (url: string): Promise<unknown> => jsonOf(await ok('GET', url));
   // Undefined when intervals.icu doesn't know the run, or not any more. Failed when it is down as well:
   // one run that never works must not hold up the others
-  async function readOfRun(url: string): Promise<unknown> {
-    const answer = await call('GET', url);
+  async function readOfRun(id: string, part: string): Promise<unknown> {
+    // A run can come from another device, with any id
+    if (!ACTIVITY_ID.test(id)) throw new IntervalsError('failed');
+    const answer = await call('GET', `${ACTIVITY}/${id}/${part}`);
     if (answer.status === 404) return undefined;
     if (!answer.ok) throw new IntervalsError('failed', undefined, answer.status);
     return jsonOf(answer);
@@ -355,20 +366,22 @@ export function intervalsClient(
     async setThreshold(mps) {
       await ok('PUT', `${ATHLETE}/sport-settings/Run?recalcHrZones=false`, { threshold_pace: mps });
     },
-    async activities(oldest, newest) {
-      const query = `oldest=${oldest}&newest=${newest}&fields=${ACTIVITY_FIELDS}`;
+    async activities(oldest, newest, limit) {
+      const range =
+        limit === undefined ? `newest=${newest}` : `newest=${newest}T23:59:59&limit=${limit}`;
+      const query = `oldest=${oldest}&${range}&fields=${ACTIVITY_FIELDS}`;
       return listOf(await read(`${ATHLETE}/activities?${query}`)).map(activityOf);
     },
     async laps(id) {
-      const answer = await readOfRun(`${ACTIVITY}/${id}/intervals?fields=${LAP_FIELDS}`);
+      const answer = await readOfRun(id, `intervals?fields=${LAP_FIELDS}`);
       const laps = answer === undefined ? undefined : objectOf(answer)['icu_intervals'];
       return listOf(laps ?? [])
         .map(lapOf)
         .filter(({ durationS }) => durationS >= SHORTEST_LAP_S);
     },
     async curves(id) {
-      const answer = await readOfRun(`${ACTIVITY}/${id}/streams.json?types=${CURVE_TYPES}`);
-      return answer === undefined ? undefined : curvesOf(listOf(answer));
+      const answer = await readOfRun(id, `streams.json?types=${CURVE_TYPES}`);
+      return answer === undefined ? 'unknownRun' : curvesOf(listOf(answer));
     },
     async disconnect() {
       // A key belongs to the runner, not to the app

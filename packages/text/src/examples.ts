@@ -468,6 +468,7 @@ const OPERATIONS: Record<SyncedOperation, null> = {
   setStartTime: null,
   recordRuns: null,
   deleteRuns: null,
+  addRunDetails: null,
   linkRun: null,
   unlinkRun: null,
   recordActivities: null,
@@ -1365,6 +1366,11 @@ export const EXAMPLES: Examples<Shown> = {
       ],
       unread: [[1], [2]],
       closed: [['iPhone'], ['android']],
+      past: {
+        offer: [['2026-12-01']],
+        progress: [[0], [1], [500, '2025-03-04']],
+        done: [[0], [1], [700]],
+      },
     },
   },
   // Last, like their sections in the review list

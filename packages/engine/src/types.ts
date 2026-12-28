@@ -579,6 +579,7 @@ export interface RunRecord {
   readonly elapsedS: number;
   readonly ascentM?: number; // metres, from Health; absent when it has none
   readonly descentM?: number;
+  readonly avgHr?: number; // bpm, as its source has it; that of a heart-rate curve is shown instead
   readonly effort?: number;
   readonly steps?: readonly RecordedStep[];
   readonly planned?: RunPlanned;

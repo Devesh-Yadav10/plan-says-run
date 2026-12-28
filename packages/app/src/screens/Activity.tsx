@@ -62,6 +62,7 @@ export const Activity: FC<{
   view: ProgressView;
   onView: (view: ProgressView) => void;
   recordsPending: boolean;
+  runsWithoutDetails?: boolean;
 }> = ({
   runs,
   counted,
@@ -76,6 +77,7 @@ export const Activity: FC<{
   view,
   onView,
   recordsPending,
+  runsWithoutDetails = false,
 }) => {
   const unit = useUnit();
   const text = useText();
@@ -101,7 +103,13 @@ export const Activity: FC<{
       <div className="column">
         {hasRuns && <VolumeSection runs={counted} view={view} today={today} onView={onView} />}
         {hasRuns && (
-          <RecordsSummary records={records} pending={recordsPending} date={date} today={today} />
+          <RecordsSummary
+            records={records}
+            pending={recordsPending}
+            runsWithoutDetails={runsWithoutDetails}
+            date={date}
+            today={today}
+          />
         )}
       </div>
       <div className="column">

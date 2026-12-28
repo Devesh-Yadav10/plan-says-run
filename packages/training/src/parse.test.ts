@@ -65,9 +65,10 @@ describe('parseOperation', () => {
   // call the kind invalid. Change both here together
   it('raises the engine version with every new kind', () => {
     expect({ version: ENGINE_VERSION, kinds: [...OPERATION_KINDS].sort() }).toEqual({
-      version: '0.8.10',
+      version: '0.8.11',
       kinds: [
         'addActivity',
+        'addRunDetails',
         'addTuneUp',
         'advance',
         'atAltitude',
@@ -197,6 +198,30 @@ describe('parseOperation', () => {
     expect(outcome.kind === 'import' && outcome.warnings).toContain(
       'No sent workout for the run w1 (plan id constructor)',
     );
+  });
+
+  it('keeps the average heart rate of an imported run, up to its record', () => {
+    const { op, doc } = parseFixtures.find((f) => f.op.op === 'importRuns') as {
+      op: Extract<Operation, { op: 'importRuns' }>;
+      doc: TrainingDocument;
+    };
+    const withAverage = (avgHr: unknown) =>
+      parsed(
+        json({
+          ...op,
+          args: { ...op.args, unreadable: op.args.unreadable.map((r) => ({ ...r, avgHr })) },
+        }),
+      );
+    expect(op.args.unreadable.map((r) => r.workoutId)).toEqual(['w2']);
+    const averageOf = (avgHr: unknown) => {
+      const applied = applyOperation(doc, withAverage(avgHr));
+      const run = applied.doc.runs.find((r) => r.id === 'w2');
+      expect(run).toBeDefined();
+      return run?.avgHr;
+    };
+    expect(averageOf(150)).toBe(150);
+    expect(averageOf(999)).toBeUndefined();
+    expect(() => withAverage('x')).toThrow(/args\.unreadable\[0\]\.avgHr/);
   });
 
   it('refuses a shortening by both seconds and metres', () => {
@@ -349,6 +374,15 @@ describe('parseOperation', () => {
     const runs = fixture('recordRuns') as Extract<Operation, { op: 'recordRuns' }>;
     const records = [{ ...runs.args.records[0], distanceM: -1 }];
     expect(() => parsed({ ...runs, args: { records } })).toThrow(InvalidOperationError);
+    const details = fixture('addRunDetails');
+    const refused = (args: object) =>
+      expect(() => parsed({ ...details, args: { ...details.args, ...args } }));
+    const back = [
+      { t: 5, d: 15 },
+      { t: 4, d: 20 },
+    ];
+    refused({ track: back }).toThrow(/args\.track\[1\]\.t/);
+    refused({ steps: [{ durationS: 0, distanceM: 15 }] }).toThrow(/args\.steps\[0\]\.durationS/);
     const hr = fixture('setHr');
     // Two years old on the operation's day
     const setting = { birthDate: addDays(TODAY, -800) };

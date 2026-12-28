@@ -19,7 +19,7 @@ span several lines; in a real file each run is on one line.
 
 ## Versions
 
-The JSON has `"format": "plansays-export"` and a `"version"`, now `7`. Plan Says Run reads version 5 and newer
+The JSON has `"format": "plansays-export"` and a `"version"`, now `8`. Plan Says Run reads version 5 and newer
 versions up to its own; versions 1 to 4 were test versions.
 
 The rules for versions:
@@ -38,6 +38,7 @@ The rules for versions:
 | `5`     | The first version that later versions of Plan Says Run read.      |
 | `6`     | [`startTimes`](#starttimes), and the `missing` kind `startTimes`. |
 | `7`     | A run or strength session [moved](#plans) to another week.        |
+| `8`     | `avgHr` of a [run](#runs).                                        |
 
 ## Conventions
 
@@ -182,6 +183,7 @@ Each element of `runs` is one run and sits on one line.
 | `elapsedS`     | Elapsed time in seconds, pauses included.                                                                                                                                                                                                                                                                                                                                                               |
 | `ascentM`      | Optional. Total ascent in metres, from Apple Health or intervals.icu. Absent when they have none, which is usual for indoor runs.                                                                                                                                                                                                                                                                       |
 | `descentM`     | Optional. Total descent in metres, as above.                                                                                                                                                                                                                                                                                                                                                            |
+| `avgHr`        | Optional. Average heart rate in bpm, 25 to 250, as intervals.icu gives it. A run can have it without heart rate in its track; with both, the average of the track is what the app shows.                                                                                                                                                                                                                |
 | `effort`       | Optional. The Watch's effort rating, 1 to 10.                                                                                                                                                                                                                                                                                                                                                           |
 | `steps`        | Optional. The workout steps the Watch recorded, or the laps of a run from intervals.icu, each `{ durationS, distanceM }`.                                                                                                                                                                                                                                                                               |
 | `planned`      | Optional. The planned session this run was matched to: `nameId` (as in [Plans](#plans)), `where` (`"treadmill"` or `"outdoors"`), `reps` (each `{ band: { minKph, maxKph }, kph? }`, `kph` is the speed done), `repUnit` (optional, `"mi"`: the speeds were typed in mph), `shape` (optional: bars `{ weight, effort, rest }` of the workout's outline, with `effort` 1 to 5 unlike the run's 1 to 10). |
@@ -299,8 +301,9 @@ past plan, and none when they concern the current or next plan.
 These belong to one device or are working state, so they are left out: the unfinished plan setup
 (draft), the schedule of workouts on the Apple Watch and the record of what was sent, whether the Watch
 connection is on, whether the calendar on the iPhone is on or still has to be removed, whether intervals.icu is
-connected or the runs there still have to be removed, which finished runs from there were handled, the list of the
-entries in that calendar, the progress of importing and backfilling runs from Health, and which planned
+connected or the runs there still have to be removed, which finished runs from there were handled
+(`plansays.intervals.runs`), how far adding the past runs from there came, with the ids of those added and of
+runs that have no details there (`plansays.intervals.past`), the list of the entries in that calendar, the progress of importing and backfilling runs from Health, and which planned
 runs are set to the treadmill. Whether the welcome pages were seen is also left out, and so is the version of the format the data on the device is
 stored in (`plansays.format`). The state of syncing with a Plan Says Run server (its connection, the last
 confirmed copy and the changes waiting to be sent) is also left out: the server holds the data.
@@ -361,7 +364,8 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
   that follows are left out. The preview counts the times on the device, from today on, that are
   removed or changed.
 - **Runs:** merged by `id`; none that can be read is deleted. For a run in both, the device's copy is
-  kept. The file only fills in a missing `effort`, `steps`, `planned`, `ascentM`, `descentM` or track.
+  kept. The file only fills in a missing `effort`, `steps`, `planned`, `ascentM`, `descentM`,
+  `avgHr` or track.
 - **Activities:** merged by `id`; none that can be read is deleted. For an activity in both, the
   device's copy is kept. When the list of activities on the device can't be read, the file's
   activities replace it, and the preview says so. When the file has no activities, that list is left
@@ -405,7 +409,7 @@ spreadsheet and holds no tracks.
 | `moving_s`          | Moving seconds.                                                                                                             |
 | `elapsed_s`         | Elapsed seconds.                                                                                                            |
 | `avg_pace_s_per_km` | Average pace in whole seconds per kilometre. Empty for a run under 10 m.                                                    |
-| `avg_hr`            | Average heart rate in bpm, from the track.                                                                                  |
+| `avg_hr`            | Average heart rate in bpm, from the track, or else the run's `avgHr`.                                                       |
 | `max_hr`            | Highest heart rate in bpm, from the track.                                                                                  |
 | `effort`            | The effort typed in the log linked to the run, otherwise the Watch rating. 1 to 10.                                         |
 | `session_name`      | The name of the planned session the run was matched to, in the app's language. Use `planned.nameId` in the JSON for a code. |

@@ -121,6 +121,7 @@ const RUN_FIELDS = [
   'elapsedS',
   'ascentM',
   'descentM',
+  'avgHr',
   'effort',
   'steps',
   'planned',
@@ -164,6 +165,10 @@ function checkedRunFields(r: Record<string, unknown>, path: string): Omit<RunRec
     r.ascentM === undefined ? undefined : num(r.ascentM, `${path}.ascentM`, 0, MAX_CLIMB_M);
   const descentM =
     r.descentM === undefined ? undefined : num(r.descentM, `${path}.descentM`, 0, MAX_CLIMB_M);
+  const avgHr =
+    r.avgHr === undefined
+      ? undefined
+      : num(r.avgHr, `${path}.avgHr`, HR_SAMPLE_RANGE.min, HR_SAMPLE_RANGE.max);
   const effort =
     r.effort === undefined
       ? undefined
@@ -183,6 +188,7 @@ function checkedRunFields(r: Record<string, unknown>, path: string): Omit<RunRec
     elapsedS,
     ...(ascentM !== undefined && { ascentM }),
     ...(descentM !== undefined && { descentM }),
+    ...(avgHr !== undefined && { avgHr }),
     ...(effort !== undefined && { effort }),
     ...(steps !== undefined && { steps }),
     ...(planned !== undefined && { planned }),
@@ -286,6 +292,14 @@ export function hrSummary(track: readonly TrackPoint[]): { avg: number; max: num
     avg: Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length),
     max: Math.max(...hrs),
   };
+}
+
+// The average of the curve, or the one a run without a curve came with
+export function averageHr(
+  run: Pick<RunRecord, 'avgHr'>,
+  track: readonly TrackPoint[],
+): number | undefined {
+  return hrSummary(track)?.avg ?? (run.avgHr === undefined ? undefined : Math.round(run.avgHr));
 }
 
 export function timeInZones(

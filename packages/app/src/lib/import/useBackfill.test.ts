@@ -32,7 +32,7 @@ const historyRun = (id: string, end: string): NativeHistoryRun => ({
   distanceM: 5000,
   movingS: 1800,
   elapsedS: 1800,
-  track: [],
+  track: [{ t: 60, d: 200 }],
   source: { bundleId: 'com.apple.health.test', name: 'Watch' },
 });
 

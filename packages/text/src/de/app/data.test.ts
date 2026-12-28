@@ -26,6 +26,7 @@ it.each<[SyncedOperation, string]>([
   ['setStartTime', 'Startzeit'],
   ['recordRuns', 'Lauf eingetragen'],
   ['deleteRuns', 'Läufe gelöscht'],
+  ['addRunDetails', 'Details eines Laufs'],
   ['linkRun', 'Lauf verknüpft'],
   ['unlinkRun', 'Verknüpfung gelöst'],
   ['recordActivities', 'Aktivität eingetragen'],

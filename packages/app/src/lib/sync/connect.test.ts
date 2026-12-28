@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
+import { PAST_KEY } from '../intervals/past';
 import { createPause } from '../intervals/pause';
 import { RUNS_KEY, createRunsCheck } from '../intervals/runs';
 import type { PlanStorage } from '../planStore';
@@ -538,19 +539,24 @@ describe('first connect', () => {
   });
 
   it('keeping the server’s lets the runs only the phone had come again from intervals.icu', async () => {
-    const day = '2026-12-15';
     const phone = withRun(withRun(phoneDoc, 'icu-both'), 'icu-phone');
     const both: Server = { ...server, doc: withRun(serverDoc, 'icu-both') };
     const { storage, replaceAll, deps } = setup({ phone, server: both });
-    const handled = { both: day, phone: day, deleted: day };
+    const handled = ['both', 'phone', 'deleted'];
     storage.setItem(RUNS_KEY, JSON.stringify({ closed: false, handled, tries: {} }));
+    const past = { status: 'done', leftOut: false, added: ['both', 'phone', 'deleted'] };
+    storage.setItem(PAST_KEY, JSON.stringify(past));
     const kept = () =>
-      (JSON.parse(storage.getItem(RUNS_KEY) ?? '{}') as { handled: object }).handled;
+      (JSON.parse(storage.getItem(RUNS_KEY) ?? '{}') as { handled: string[] }).handled;
     await connect(address, deps);
     expect(kept()).toEqual(handled);
     // The app restarts at the end of it, so it is written before
     replaceAll.mockImplementationOnce(() => {
-      expect(kept()).toEqual({ both: day, deleted: day });
+      expect(kept()).toEqual(['both', 'deleted']);
+      expect(JSON.parse(storage.getItem(PAST_KEY) ?? '{}')).toMatchObject({
+        status: 'idle',
+        added: ['both', 'deleted'],
+      });
       return Promise.resolve();
     });
     expect((await finishChoice('server', deps)).kind).toBe('connected');
@@ -558,8 +564,8 @@ describe('first connect', () => {
   });
 
   it.each([
-    ['nothing more is noted of the runs from intervals.icu', 'connected', {}],
-    ['noting them goes on when that fails', 'failed', { 'only-here': '2026-12-26' }],
+    ['nothing more is noted of the runs from intervals.icu', 'connected', []],
+    ['noting them goes on when that fails', 'failed', ['only-here']],
   ] as const)('once the server’s takes over, %s', async (_, kind, handled) => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const phone = withRun(phoneDoc, 'icu-only-here');
@@ -584,8 +590,8 @@ describe('first connect', () => {
     await connect(address, deps);
     expect((await finishChoice('server', deps)).kind).toBe(kind);
     await runs.check('2026-12-01', () => true);
-    const noted = JSON.parse(storage.getItem(RUNS_KEY) ?? '{}') as { handled?: object };
-    expect(noted.handled ?? {}).toEqual(handled);
+    const noted = JSON.parse(storage.getItem(RUNS_KEY) ?? '{}') as { handled?: string[] };
+    expect(noted.handled ?? []).toEqual(handled);
   });
 
   it('cancelling the export cancels the connect and keeps the key', async () => {

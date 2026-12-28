@@ -145,6 +145,43 @@ export const garminText = (f: Format, plural: Plural) => ({
           ? 'Turn on saving to Apple Health in the Garmin Connect app, and Plan Says Run gets them from there.'
           : 'Mark your runs as done by hand for now.',
     }),
+    // The runs from before that day, without their details until one is opened
+    past: {
+      offer: (before: IsoDate) => ({
+        title: 'Add your past runs',
+        sub: `Runs from before ${f.date(before, 'shortYear')}, without their laps and heart rate curve. Those come when you open a run.`,
+      }),
+      reading: 'Adding your past runs…',
+      looking: 'Looking for runs…',
+      stop: 'Stop',
+      stopped: 'Go on adding your past runs',
+      // oldest: the day it has come to
+      progress: (added: number, oldest?: IsoDate): string => {
+        const runs =
+          added === 0
+            ? 'No runs added so far'
+            : plural(added, {
+                one: `${added} run added so far`,
+                other: `${added} runs added so far`,
+              });
+        return oldest === undefined
+          ? `${runs}.`
+          : `${runs}, back to ${f.date(oldest, 'shortYear')}.`;
+      },
+      failed: "Couldn't add all your past runs",
+      tryAgain: 'Tap to try again.',
+      again: 'Tap to try again. Plan Says Run also goes on the next time you open it.',
+      ended: { title: 'Access ended', sub: 'Connect again to go on adding your past runs.' },
+      done: (added: number): string =>
+        added === 0
+          ? 'No past runs found'
+          : plural(added, {
+              one: `${added} past run added`,
+              other: `${added} past runs added`,
+            }),
+      lookAgain: 'Tap to look again.',
+      leftOut: 'Some Garmin activities were left out, as Garmin no longer shares them.',
+    },
   },
   // On Today, when the runner has to do something
   stopped: "Your runs aren't reaching your watch. Tap to see why.",

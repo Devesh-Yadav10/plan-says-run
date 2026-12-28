@@ -357,6 +357,87 @@ describe('createTrainingStore', () => {
     expect(tracks.files.has('r1')).toBe(false);
   });
 
+  describe('the details of a stored run', () => {
+    const listed = { ...runRecord('r1', '2026-12-01T08:00:00.000Z'), track: [] };
+    const recordOnly = runsOp({ op: 'recordRuns', args: { records: [listed] } });
+    const details = (d: number) =>
+      runsOp({ op: 'addRunDetails', args: { runId: 'r1', steps: [], track: [{ t: 60, d }] } });
+
+    it('writes no track file for a new run without a track', async () => {
+      const { storage, tracks, store } = started();
+      expect((await store.dispatchRuns(recordOnly)).saved).toBe(true);
+      expect(storage.writes).toEqual([RUN_SUMMARIES_KEY]);
+      expect(tracks.files.size).toBe(0);
+    });
+
+    it('writes the track before the summary, and only the first one', async () => {
+      const { storage, tracks, store } = started();
+      await store.dispatchRuns(recordOnly);
+      storage.writes.length = 0;
+      expect((await store.dispatchRuns(details(200))).saved).toBe(true);
+      expect(storage.writes).toEqual(['track:r1', RUN_SUMMARIES_KEY]);
+      expect(tracks.files.get('r1')).toBe('[{"t":60,"d":200}]');
+      expect(JSON.parse(storage.data.get(RUN_SUMMARIES_KEY) ?? '')).toEqual(store.doc().runs);
+      expect(store.doc().runs).toMatchObject([{ id: 'r1', hasTrack: true }]);
+
+      storage.writes.length = 0;
+      expect((await store.dispatchRuns(details(300))).saved).toBe(true);
+      expect((await store.dispatchRuns(recordOnly)).saved).toBe(true);
+      expect(storage.writes).toEqual([]);
+    });
+
+    it('says that a track waits until it is on disk', async () => {
+      const { tracks, store } = started();
+      await store.dispatchRuns(recordOnly);
+      const seen: [boolean, boolean][] = [];
+      store.subscribe(() => seen.push([store.isTrackWaiting('r1'), tracks.files.has('r1')]));
+      const saving = store.dispatchRuns(details(200));
+      expect(store.isTrackWaiting('r1')).toBe(true);
+      expect(store.isTrackWaiting('r2')).toBe(false);
+      await saving;
+      expect(store.isTrackWaiting('r1')).toBe(false);
+      expect(seen).toContainEqual([false, true]);
+    });
+
+    it('no longer waits for a track that could not be saved, until it is tried again', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const { tracks, store } = started();
+      await store.dispatchRuns(recordOnly);
+      tracks.failing.add('r1');
+      const heard = vi.fn();
+      const saving = store.dispatchRuns(details(200));
+      store.subscribe(() => heard(store.isTrackWaiting('r1')));
+      expect((await saving).saved).toBe(false);
+      expect(heard).toHaveBeenLastCalledWith(false);
+      tracks.failing.clear();
+      const again = store.saveAll();
+      expect(heard).toHaveBeenLastCalledWith(true);
+      await again;
+      expect(heard).toHaveBeenLastCalledWith(false);
+    });
+
+    it('writes no track file when the last record of a new run has no track', async () => {
+      const { tracks, store } = started();
+      const records = [{ ...listed, track: [{ t: 60, d: 200 }] }, listed];
+      await store.dispatchRuns(runsOp({ op: 'recordRuns', args: { records } }));
+      expect(store.doc().runs).toMatchObject([{ id: 'r1', hasTrack: false }]);
+      expect(tracks.files.size).toBe(0);
+    });
+
+    it('writes no track for a run that is gone, or for details without one', async () => {
+      const { storage, tracks, store } = started();
+      await store.dispatchRuns(details(200));
+      expect(storage.writes).toEqual([]);
+      await store.dispatchRuns(recordOnly);
+      const steps = [{ durationS: 60, distanceM: 200 }];
+      await store.dispatchRuns(
+        runsOp({ op: 'addRunDetails', args: { runId: 'r1', steps, track: [] } }),
+      );
+      expect(store.doc().runs).toMatchObject([{ steps, hasTrack: false }]);
+      expect(tracks.files.size).toBe(0);
+    });
+  });
+
   it('a change made while runs are being saved waits for them before the chain', async () => {
     const { storage, store } = started();
     const saving = store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));

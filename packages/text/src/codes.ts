@@ -118,6 +118,7 @@ export type SyncedOperation =
   | 'setStartTime'
   | 'recordRuns'
   | 'deleteRuns'
+  | 'addRunDetails'
   | 'linkRun'
   | 'unlinkRun'
   | 'recordActivities'

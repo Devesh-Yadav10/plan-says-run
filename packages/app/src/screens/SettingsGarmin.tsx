@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { IsoDate } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
@@ -11,8 +11,10 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Row } from '../components/ui/Row';
 import { localToday } from '../lib/dates';
 import { garminRemovalText } from '../lib/intervals/removalText';
+import type { PastState, PastSync } from '../lib/intervals/usePastRuns';
 import type { RunsState, RunsSync } from '../lib/intervals/useIntervalsRuns';
 import type { GarminState, GarminSync } from '../lib/intervals/useIntervalsSync';
+import { focusOn } from '../lib/pageFocus';
 import { device } from '../lib/phone';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
@@ -82,6 +84,38 @@ function runsStatusOf(state: RunsState, words: Text['garmin']): Status {
   }
 }
 
+function pastStatusOf(
+  state: Exclude<PastState, { kind: 'off' }>,
+  words: Text['garmin'],
+): { title: string; sub: string } {
+  const { past } = words.runs;
+  const { kind, added, oldest, leftOut } = state;
+  const hasRead = added > 0 || oldest !== undefined;
+  const progress = past.progress(added, oldest);
+  const withProgress = (next: string) => (hasRead ? `${progress} ${next}` : next);
+  switch (kind) {
+    case 'idle':
+      return past.offer(state.before);
+    case 'reading':
+      return { title: past.reading, sub: hasRead ? progress : past.looking };
+    case 'stopped':
+      return { title: past.stopped, sub: progress };
+    case 'offline':
+      return { title: words.offline.title, sub: withProgress(past.again) };
+    case 'failed':
+      return { title: past.failed, sub: withProgress(past.again) };
+    case 'notStarted':
+      return { title: past.failed, sub: withProgress(past.tryAgain) };
+    case 'ended':
+      return past.ended;
+    case 'done':
+      return {
+        title: past.done(added),
+        sub: leftOut ? `${past.leftOut} ${past.lookAgain}` : past.lookAgain,
+      };
+  }
+}
+
 const StatusDot = ({ tone }: { tone: Status['tone'] | undefined }) =>
   tone !== undefined && <span className="status-dot" data-tone={tone} aria-hidden="true" />;
 
@@ -122,14 +156,60 @@ function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): v
   );
 }
 
+function PastRuns({ past }: { past: PastSync }) {
+  const { garmin: words } = useText();
+  const { state, start, stop } = past;
+  const container = useRef<HTMLDivElement>(null);
+  const hasFocus = useRef(false);
+  // The control that had it can be gone with the change
+  useLayoutEffect(() => {
+    // A row that is gone hears no blur
+    if (state.kind === 'off') hasFocus.current = false;
+    if (!hasFocus.current || !container.current) return;
+    const control = container.current.querySelector('button');
+    if (control === null) container.current.tabIndex = -1;
+    const next = control ?? container.current;
+    if (next !== document.activeElement) focusOn(next);
+  }, [state.kind]);
+  if (state.kind === 'off') return null;
+  const row = { ...pastStatusOf(state, words), ownWords: true };
+  return (
+    <div
+      ref={container}
+      className="rows"
+      role="status"
+      onFocus={() => (hasFocus.current = true)}
+      // Still inside when the whole window loses it
+      onBlur={(e) => (hasFocus.current = e.currentTarget.contains(document.activeElement))}
+    >
+      {state.kind === 'reading' || state.kind === 'ended' ? (
+        <Row
+          {...row}
+          end={
+            state.kind === 'reading' && (
+              <Button kind="quiet" onClick={stop}>
+                {words.runs.past.stop}
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <Row {...row} onClick={start} />
+      )}
+    </div>
+  );
+}
+
 // problem: of the sign-in that the offer started
 function FinishedRuns({
   garmin,
   state,
+  past,
   problem,
 }: {
   garmin: GarminSync;
   state: RunsState;
+  past: PastSync;
   problem: string | undefined;
 }) {
   const { garmin: words } = useText();
@@ -154,11 +234,22 @@ function FinishedRuns({
   return (
     <Group label={runs.label} note={isOver ? undefined : runs.note}>
       <Row title={title} ownWords sub={sub} end={<StatusDot tone={tone} />} />
+      {state.kind !== 'ended' && <PastRuns past={past} />}
     </Group>
   );
 }
 
-function Connected({ garmin, runs, name }: { garmin: GarminSync; runs: RunsState; name: string }) {
+function Connected({
+  garmin,
+  runs,
+  past,
+  name,
+}: {
+  garmin: GarminSync;
+  runs: RunsState;
+  past: PastSync;
+  name: string;
+}) {
   const { garmin: words } = useText();
   const [leaving, setLeaving] = useState(false);
   const problem = garmin.problem && words.problem[garmin.problem];
@@ -206,7 +297,12 @@ function Connected({ garmin, runs, name }: { garmin: GarminSync; runs: RunsState
           onClick={() => setLeaving(true)}
         />
       </Group>
-      <FinishedRuns garmin={garmin} state={runs} problem={isOfOffer ? problem : undefined} />
+      <FinishedRuns
+        garmin={garmin}
+        state={runs}
+        past={past}
+        problem={isOfOffer ? problem : undefined}
+      />
       {leaving && <DisconnectSheet garmin={garmin} onClose={() => setLeaving(false)} />}
     </>
   );
@@ -216,18 +312,27 @@ export function SettingsGarmin({
   date,
   garmin,
   runs,
+  past,
 }: {
   date: IsoDate;
   garmin: GarminSync;
   runs: RunsSync;
+  past: PastSync;
 }) {
   const { shared } = useText();
   const { check } = garmin;
   const { check: checkRuns } = runs;
+  const { check: checkPast } = past;
   useEffect(() => check(), [check]);
   useEffect(() => checkRuns(), [checkRuns]);
-  // Both use the same access, and only the sending part offers to connect again
-  const onlyRunsEnded = runs.state.kind === 'ended' && garmin.state.kind !== 'ended';
+  useEffect(() => checkPast(), [checkPast]);
+  const pastEnded = past.state.kind === 'ended';
+  // It may be that finished runs are no longer allowed, which that check finds out
+  useEffect(() => {
+    if (pastEnded) checkRuns();
+  }, [pastEnded, checkRuns]);
+  // All use the same access, and only the sending part offers to connect again
+  const onlyRunsEnded = (runs.state.kind === 'ended' || pastEnded) && garmin.state.kind !== 'ended';
   useEffect(() => {
     if (onlyRunsEnded) check();
   }, [onlyRunsEnded, check]);
@@ -244,7 +349,7 @@ export function SettingsGarmin({
       {garmin.name === undefined ? (
         <GarminConnectSteps garmin={garmin} />
       ) : (
-        <Connected garmin={garmin} runs={runs.state} name={garmin.name} />
+        <Connected garmin={garmin} runs={runs.state} past={past} name={garmin.name} />
       )}
     </div>
   );

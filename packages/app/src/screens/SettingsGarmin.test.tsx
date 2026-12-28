@@ -1,17 +1,26 @@
 import { Capacitor } from '@capacitor/core';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PastState } from '../lib/intervals/usePastRuns';
 import type { RunsState } from '../lib/intervals/useIntervalsRuns';
 import type { GarminState, GarminSync } from '../lib/intervals/useIntervalsSync';
 import { garminSync } from '../test/garminSync';
+import { pastSync } from '../test/pastSync';
 import { runsSync } from '../test/runsSync';
 import { SettingsGarmin } from './SettingsGarmin';
 
-const show = (overrides: Partial<GarminSync> = {}, state: RunsState = { kind: 'off' }) => {
+const show = (
+  overrides: Partial<GarminSync> = {},
+  state: RunsState = { kind: 'off' },
+  pastState: PastState = { kind: 'off' },
+) => {
   const garmin = garminSync(overrides);
   const runs = runsSync({ state });
-  const { container } = render(<SettingsGarmin date="2026-12-15" garmin={garmin} runs={runs} />);
-  return { garmin, runs, container };
+  const past = pastSync({ state: pastState });
+  const { container } = render(
+    <SettingsGarmin date="2026-12-15" garmin={garmin} runs={runs} past={past} />,
+  );
+  return { garmin, runs, past, container };
 };
 const on = (over: Partial<Extract<GarminState, { kind: 'on' }>> = {}): GarminState => ({
   kind: 'on',
@@ -37,18 +46,21 @@ describe('SettingsGarmin before connecting', () => {
     );
   });
 
-  it('checks both parts at once when it opens, and not at every change', () => {
+  it('checks every part at once when it opens, and not at every change', () => {
     const { check } = garminSync();
     const { check: checkRuns } = runsSync();
+    const { check: checkPast } = pastSync();
     const page = (name?: string) => (
       <SettingsGarmin
         date="2026-12-15"
         garmin={garminSync({ check, name })}
         runs={runsSync({ check: checkRuns })}
+        past={pastSync({ check: checkPast })}
       />
     );
     const { rerender } = render(page());
     rerender(page('Anna'));
+    expect(checkPast).toHaveBeenCalledOnce();
     expect(check).toHaveBeenCalledOnce();
     expect(checkRuns).toHaveBeenCalledOnce();
   });
@@ -286,6 +298,7 @@ describe('the finished runs on SettingsGarmin', () => {
         date="2026-12-15"
         garmin={garminSync({ name: 'Anna', state, check })}
         runs={runsSync({ state: runs })}
+        past={pastSync()}
       />
     );
     const { rerender } = render(page(on(), { kind: 'checking' }));
@@ -330,5 +343,166 @@ describe('the finished runs on SettingsGarmin', () => {
     expect(screen.getAllByRole('button', { name: 'Connect again' })).toHaveLength(1);
     expect(part().queryByText(/The sign-in didn't finish\./)).toBeNull();
     expect(screen.getByText(/The sign-in didn't finish\./)).toBeTruthy();
+  });
+});
+
+describe('the past runs on SettingsGarmin', () => {
+  const LEFT_OUT = 'Some Garmin activities were left out, as Garmin no longer shares them.';
+  const AGAIN = 'Tap to try again. Plan Says Run also goes on the next time you open it.';
+  const RUNS: RunsState = { kind: 'on', at: '2026-12-15T14:05:00', closed: false, unread: 0 };
+  type Kind = Exclude<PastState['kind'], 'off'>;
+  const at = (kind: Kind, over: { added?: number; oldest?: string; leftOut?: boolean } = {}) =>
+    ({ kind, added: 0, leftOut: false, before: '2026-12-01', ...over }) satisfies PastState;
+  const connected = { name: 'Anna', state: on() };
+  const part = () => within(screen.getByRole('region', { name: 'Finished runs' }));
+  const row = () => part().getByRole('status');
+
+  it.each<[PastState, string]>([
+    [
+      at('idle'),
+      'Add your past runs Runs from before 1 Dec 2026, without their laps and heart rate curve. Those come when you open a run.',
+    ],
+    [
+      at('stopped', { added: 500, oldest: '2025-03-04' }),
+      'Go on adding your past runs 500 runs added so far, back to 4 Mar 2025.',
+    ],
+    [at('stopped'), 'Go on adding your past runs No runs added so far.'],
+    [
+      at('offline', { added: 500, oldest: '2025-03-04' }),
+      `Can't reach intervals.icu 500 runs added so far, back to 4 Mar 2025. ${AGAIN}`,
+    ],
+    [at('offline'), `Can't reach intervals.icu ${AGAIN}`],
+    [
+      at('notStarted', { added: 1 }),
+      "Couldn't add all your past runs 1 run added so far. Tap to try again.",
+    ],
+    [at('notStarted'), "Couldn't add all your past runs Tap to try again."],
+    [at('failed', { added: 1 }), `Couldn't add all your past runs 1 run added so far. ${AGAIN}`],
+    [at('done', { added: 700 }), '700 past runs added Tap to look again.'],
+    [at('done', { added: 1 }), '1 past run added Tap to look again.'],
+    [at('done'), 'No past runs found Tap to look again.'],
+    [at('done', { leftOut: true }), `No past runs found ${LEFT_OUT} Tap to look again.`],
+  ])('says how it stands, and a tap starts it: %o', (state, said) => {
+    const { past } = show(connected, RUNS, state);
+    expect(
+      row()
+        .textContent?.trim()
+        .replace(/\u00a0/g, ' '),
+    ).toBe(said);
+    expect(past.start).not.toHaveBeenCalled();
+    fireEvent.click(within(row()).getByRole('button'));
+    expect(past.start).toHaveBeenCalledOnce();
+  });
+
+  it.each<[PastState, string]>([
+    [at('reading'), 'Looking for runs…'],
+    [at('reading', { added: 700 }), '700 runs added so far.'],
+    [at('reading', { oldest: '2025-03-04' }), 'No runs added so far, back to 4 Mar 2025.'],
+    [
+      at('reading', { added: 500, oldest: '2025-03-04' }),
+      '500 runs added so far, back to 4 Mar 2025.',
+    ],
+  ])('says how far it is, and can be stopped: %o', (state, sub) => {
+    const { past } = show(connected, RUNS, state);
+    expect(part().getByText('Adding your past runs…')).toBeTruthy();
+    expect(
+      row()
+        .querySelector('.row-sub')
+        ?.textContent?.replace(/\u00a0/g, ' '),
+    ).toBe(sub);
+    fireEvent.click(within(row()).getByRole('button', { name: 'Stop' }));
+    expect(past.stop).toHaveBeenCalledOnce();
+    expect(past.start).not.toHaveBeenCalled();
+  });
+
+  describe('with the focus', () => {
+    const page = (state: PastState) => (
+      <SettingsGarmin
+        date="2026-12-15"
+        garmin={garminSync(connected)}
+        runs={runsSync({ state: RUNS })}
+        past={pastSync({ state })}
+      />
+    );
+    const button = () => within(row()).getByRole('button');
+
+    it('keeps it in the row when its control changes, without a ring after a tap', () => {
+      const { rerender } = render(page(at('idle')));
+      button().focus();
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      rerender(page(at('reading')));
+      expect(document.activeElement).toBe(button());
+      expect(button().textContent).toBe('Stop');
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
+      rerender(page(at('reading', { added: 500 })));
+      expect(focus).toHaveBeenCalledOnce();
+      focus.mockRestore();
+      rerender(page(at('stopped')));
+      expect(document.activeElement).toBe(button());
+      rerender(page(at('reading')));
+      rerender(page(at('ended')));
+      expect(document.activeElement).toBe(row());
+      rerender(page(at('reading')));
+      expect(document.activeElement).toBe(button());
+    });
+
+    it('leaves it where it is outside the row', () => {
+      const { rerender } = render(page(at('reading')));
+      button().focus();
+      const elsewhere = screen.getByRole('button', { name: 'Disconnect' });
+      elsewhere.focus();
+      rerender(page(at('done')));
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.blur();
+      rerender(page(at('reading')));
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('does not take it back after the row was gone with it', () => {
+      const { rerender } = render(page(at('reading')));
+      button().focus();
+      rerender(page({ kind: 'off' }));
+      const elsewhere = screen.getByRole('button', { name: 'Disconnect' });
+      elsewhere.focus();
+      rerender(page(at('idle')));
+      expect(document.activeElement).toBe(elsewhere);
+    });
+  });
+
+  it('has nothing to tap once the access ended', () => {
+    show(connected, RUNS, at('ended'));
+    expect(part().getByText('Connect again to go on adding your past runs.')).toBeTruthy();
+    expect(part().queryByRole('button')).toBeNull();
+  });
+
+  it.each<[string, RunsState, PastState]>([
+    ['the past runs are off', RUNS, { kind: 'off' }],
+    ['finished runs are not allowed', { kind: 'notAllowed' }, at('ended')],
+    ['their access ended', { kind: 'ended' }, at('ended')],
+  ])('is left out when %s', (_, runs, state) => {
+    show(connected, runs, state);
+    expect(part().queryByText(/past runs/)).toBeNull();
+  });
+
+  it('checks both parts once more, and only once, when the access ended here', () => {
+    const { check } = garminSync();
+    const { check: checkRuns } = runsSync();
+    const page = (state: GarminState, runs: RunsState, past: PastState) => (
+      <SettingsGarmin
+        date="2026-12-15"
+        garmin={garminSync({ name: 'Anna', state, check })}
+        runs={runsSync({ state: runs, check: checkRuns })}
+        past={pastSync({ state: past })}
+      />
+    );
+    const { rerender } = render(page(on(), RUNS, at('reading')));
+    rerender(page(on(), RUNS, at('ended')));
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(checkRuns).toHaveBeenCalledTimes(2);
+    rerender(page(on(), { kind: 'checking' }, at('ended')));
+    rerender(page(on(), { kind: 'ended' }, at('ended')));
+    rerender(page({ kind: 'ended' }, { kind: 'ended' }, at('ended')));
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(checkRuns).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -22,6 +23,10 @@ vi.mock('./lib/storage', async (importOriginal) => ({
   },
 }));
 
+vi.mock('./lib/sync/serverConnect', () => ({
+  ServerConnect: { getKey: async () => ({ key: JSON.stringify({ kind: 'token', value: 't' }) }) },
+}));
+
 // A file of its own: the state of the storage outlives a test
 afterEach(() => {
   cleanup();
@@ -33,11 +38,14 @@ const throwFull = () => {
   throw new DOMException('full', 'QuotaExceededError');
 };
 
-// Launches with no room for the format; a mile setting is refused meanwhile
-async function openBlocked() {
+// Launches with no room for the format; a mile setting is refused meanwhile. stored: found at the launch
+async function openBlocked(stored: Record<string, unknown> = {}) {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.stubGlobal('localStorage', new Storage());
+  for (const [key, value] of Object.entries(stored)) {
+    localStorage.setItem(key, JSON.stringify(value));
+  }
   const full = vi.spyOn(localStorage, 'setItem').mockImplementation(throwFull);
   expect(checkStoredFormat(readWriteStorage)).toBe('ok');
   await secureStoredFormat();
@@ -53,7 +61,7 @@ async function openBlocked() {
   fireEvent.click(units.querySelector('button:last-child') as Element);
   // Changes add no second notice
   expect(screen.getAllByRole('status')).toHaveLength(1);
-  expect(localStorage.length).toBe(0);
+  expect(localStorage.length).toBe(Object.keys(stored).length);
   return full;
 }
 // The runner comes back to Plan Says Run
@@ -65,7 +73,7 @@ it('says at launch that nothing is saved without the format, and saves once it c
   await comeBack();
   await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
   expect(screen.queryAllByRole('status')).toHaveLength(0);
-  expect({ ...localStorage }).toMatchObject({ 'plansays.format': '7', 'plansays.unit': 'mi' });
+  expect({ ...localStorage }).toMatchObject({ 'plansays.format': '8', 'plansays.unit': 'mi' });
 });
 
 it('saves a language chosen meanwhile too, and leaves no notice', async () => {
@@ -99,7 +107,7 @@ it("keeps another tab's training and says how to see it", async () => {
   const full = await openBlocked();
   full.mockRestore();
   const saved = {
-    'plansays.format': '7',
+    'plansays.format': '8',
     'plansays.unit': 'km',
     'plansays.plan': 'of the other tab',
   };
@@ -108,4 +116,28 @@ it("keeps another tab's training and says how to see it", async () => {
   expect(await screen.findByText(CHANGED)).toBeTruthy();
   expect(screen.queryByText(NOTICE)).toBeNull();
   expect({ ...localStorage }).toEqual(saved);
+});
+
+it('goes on adding past runs once it can save again', async () => {
+  vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+  vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+  window.plansaysSkipWelcome = true;
+  const pages = vi.fn();
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.includes('limit=')) pages();
+    return new Response(url.includes('/athlete/0?') ? '{}' : '[]');
+  });
+  const of = { runsSince: '2026-12-01', id: 'i1' };
+  const full = await openBlocked({
+    'plansays.intervals': { name: 'Anna', settings: false, ...of },
+    'plansays.intervals.past': { of, status: 'reading' },
+  });
+  expect(pages).not.toHaveBeenCalled();
+  full.mockRestore();
+  await comeBack();
+  await waitFor(() =>
+    expect(localStorage.getItem('plansays.intervals.past')).toContain('"status":"done"'),
+  );
+  expect(pages).toHaveBeenCalledOnce();
+  delete window.plansaysSkipWelcome;
 });

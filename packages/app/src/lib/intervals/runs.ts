@@ -16,7 +16,6 @@ export const RUNS_KEY = 'plansays.intervals.runs';
 
 // A watch can send a run days late
 const WINDOW_DAYS = 14;
-const KEEP_DAYS = 28;
 const AGAIN_MS = 15 * 60_000;
 // How long a run may wait until intervals.icu has analysed it
 const ANALYSIS_MS = 60 * 60_000;
@@ -35,17 +34,17 @@ export type RunsResult =
       readonly unread: number;
     }
   | { readonly kind: 'offline' | 'failed' | 'ended' | 'notAllowed' };
-type Problem = Exclude<RunsResult['kind'], 'on'>;
+export type Problem = Exclude<RunsResult['kind'], 'on'>;
 
 // at: when the last one was counted
 type Tries = { readonly count: number; readonly at?: string };
 
-// By activity id. handled: the day of each run that needs nothing more. tries: of the runs that could
-// not be read
+// By activity id. handled: the runs that need nothing more, for good, so that a deleted one stays away.
+// tries: of the runs that could not be read
 type Noted = {
   readonly checkedAt?: string;
   readonly closed: boolean;
-  readonly handled: ReadonlyMap<string, IsoDate>;
+  readonly handled: ReadonlySet<string>;
   readonly tries: ReadonlyMap<string, Tries>;
 };
 
@@ -72,10 +71,13 @@ const entriesOf = <T>(v: unknown, read: (x: unknown) => T | undefined): Map<stri
       return entry === undefined ? [] : [[id, entry] as const];
     }),
   );
-const dayOf = (v: unknown): IsoDate | undefined =>
+export const dayOf = (v: unknown): IsoDate | undefined =>
   typeof v === 'string' && isValidIsoDate(v) ? v : undefined;
 const instantOf = (v: unknown): string | undefined =>
   typeof v === 'string' && isInstant(v) ? v : undefined;
+
+export const idsOf = (v: unknown): ReadonlySet<string> =>
+  new Set(Array.isArray(v) ? v.filter((id) => typeof id === 'string') : []);
 
 // Without a usable time the next failure counts
 function triesOf(v: unknown): Tries | undefined {
@@ -85,21 +87,31 @@ function triesOf(v: unknown): Tries | undefined {
   return { count: count as number, ...(counted !== undefined && { at: counted }) };
 }
 
-// What can't be read counts as empty: the runs the app holds are known anyway
-function readNoted(storage: Pick<Storage, 'getItem'>): Noted {
-  let read: unknown;
+// What can't be read counts as empty: the runs the app holds are known anyway. what: for the log
+export function readSaved(
+  storage: Pick<Storage, 'getItem'>,
+  key: string,
+  what: string,
+): Record<string, unknown> {
   try {
-    read = JSON.parse(storage.getItem(RUNS_KEY) ?? '{}');
+    const read: unknown = JSON.parse(storage.getItem(key) ?? '{}');
+    return isRecord(read) ? read : {};
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
-    console.warn('Ignoring the saved state of the runs from intervals.icu');
+    console.warn(`Ignoring the saved ${what} from intervals.icu`);
+    return {};
   }
-  const { closed, handled, tries, ...rest } = isRecord(read) ? read : {};
+}
+
+function readNoted(storage: Pick<Storage, 'getItem'>): Noted {
+  const saved = readSaved(storage, RUNS_KEY, 'state of the runs');
+  const { closed, handled, tries, ...rest } = saved;
   const checkedAt = instantOf(rest['checkedAt']);
   return {
     ...(checkedAt !== undefined && { checkedAt }),
     closed: closed === true,
-    handled: entriesOf(handled, dayOf),
+    // Older notes have the day of each run
+    handled: idsOf(isRecord(handled) ? Object.keys(handled) : handled),
     tries: entriesOf(tries, triesOf),
   };
 }
@@ -107,13 +119,14 @@ function readNoted(storage: Pick<Storage, 'getItem'>): Noted {
 // Other training takes the place of this one, until the restart that ends it. What is noted then could
 // be a run that is gone with it
 let replacing = false;
+export const isReplacing = (): boolean => replacing;
 
 function saveNoted(storage: Storage, { handled, tries, ...rest }: Noted): void {
   const saved = storage.setItem(
     RUNS_KEY,
     JSON.stringify({
       ...rest,
-      handled: Object.fromEntries(handled),
+      handled: [...handled],
       tries: Object.fromEntries(tries),
     }),
   );
@@ -121,7 +134,7 @@ function saveNoted(storage: Storage, { handled, tries, ...rest }: Noted): void {
 }
 
 // No other run could be read now either
-const stopsAll = (e: unknown): boolean =>
+export const stopsAll = (e: unknown): boolean =>
   e instanceof IntervalsError &&
   (e.reason === 'offline' || e.reason === 'busy' || e.reason === 'ended');
 
@@ -133,10 +146,10 @@ function isPast(at: string | undefined, ms: number, now: number): boolean {
 }
 
 // For logs: the name, and what intervals.icu answered
-const labelOf = (e: unknown): string =>
+export const labelOf = (e: unknown): string =>
   e instanceof IntervalsError && e.detail !== undefined ? `${e.name} ${e.detail}` : errorName(e);
 
-function warnUnclear(entries: readonly Entry[]): void {
+export function warnUnclear(entries: readonly Entry[]): void {
   const counts = new Map<string, number>();
   for (const entry of entries) {
     if (entry.kind === 'unclear') counts.set(entry.reason, (counts.get(entry.reason) ?? 0) + 1);
@@ -146,26 +159,32 @@ function warnUnclear(entries: readonly Entry[]): void {
   console.warn(`Left out entries of intervals.icu that make no sense: ${said}`);
 }
 
+// Requests that keep to the pause
+export function askingWith(pause: Pause) {
+  return {
+    // Starts the pause when intervals.icu is busy
+    problemOf(e: unknown): Problem {
+      if (!(e instanceof IntervalsError)) return 'failed';
+      if (e.reason === 'forbidden') return 'notAllowed';
+      if (e.reason !== 'busy') return e.reason;
+      pause.start(e.retryAfterMs);
+      return 'offline';
+    },
+    // Sending workouts can start the pause meanwhile
+    async ask<T>(request: () => Promise<T>): Promise<T> {
+      if (pause.isOn()) throw new IntervalsError('offline');
+      return request();
+    },
+  };
+}
+
 export function createRunsCheck(deps: Deps) {
   const { client, access, storage, pause, today, now, knownIds, importFound } = deps;
+  const { ask, problemOf } = askingWith(pause);
   replacing = false; // a new launch
   const note = (noted: Noted) => {
     if (!replacing) saveNoted(storage, noted);
   };
-
-  function problemOf(e: unknown): Problem {
-    if (!(e instanceof IntervalsError)) return 'failed';
-    if (e.reason === 'forbidden') return 'notAllowed';
-    if (e.reason !== 'busy') return e.reason;
-    pause.start(e.retryAfterMs);
-    return 'offline';
-  }
-
-  // Sending workouts can start the pause meanwhile
-  async function ask<T>(request: () => Promise<T>): Promise<T> {
-    if (pause.isOn()) throw new IntervalsError('offline');
-    return request();
-  }
 
   // Laps and curves apart, so that one is kept when the other fails. Throws what stops the check;
   // undefined: not current any more
@@ -190,7 +209,7 @@ export function createRunsCheck(deps: Deps) {
     const laps = await part(() => api.laps(run.id));
     if (!isCurrent()) return undefined;
     const curves = await part(() => api.curves(run.id));
-    return { laps: laps ?? [], curves, failed };
+    return { laps: laps ?? [], curves: curves === 'unknownRun' ? undefined : curves, failed };
   }
 
   async function runCheck(
@@ -222,8 +241,7 @@ export function createRunsCheck(deps: Deps) {
     const held = listed.filter((run) => known.has(runIdOf(run.id)));
     if (held.some((run) => !noted.handled.has(run.id))) {
       // At once: later the app may no longer hold them
-      const handled = new Map([...noted.handled, ...held.map((r) => [r.id, r.date] as const)]);
-      note({ ...noted, handled });
+      note({ ...noted, handled: new Set([...noted.handled, ...held.map((r) => r.id)]) });
     }
 
     const read: { readonly run: ListedRun; readonly found: FoundRun }[] = [];
@@ -268,12 +286,10 @@ export function createRunsCheck(deps: Deps) {
 
     // Read again, as runs can be forgotten while a check waits
     const stored = readNoted(storage);
-    const handled = new Map(
-      [...stored.handled].filter(([, date]) => date >= addDays(day, -KEEP_DAYS)),
-    );
+    const handled = new Set(stored.handled);
     if (saved) {
       for (const { run } of read) {
-        handled.set(run.id, run.date);
+        handled.add(run.id);
         tries.delete(run.id);
       }
     }
@@ -317,6 +333,10 @@ export function createRunsCheck(deps: Deps) {
   };
 }
 
+// The activity ids of the runs that need nothing more, also of those deleted since
+export const handledIds = (storage: Pick<Storage, 'getItem'>): ReadonlySet<string> =>
+  readNoted(storage).handled;
+
 // For a new connection, which has had no check yet
 export function forgetLast(storage: Storage): void {
   const { checkedAt, ...rest } = readNoted(storage);
@@ -327,7 +347,7 @@ export function forgetLast(storage: Storage): void {
 // noted from then on; the returned function lets it go on when the replacing failed
 export function forgetReplaced(storage: Storage, replaced: ReadonlySet<string>): () => void {
   const noted = readNoted(storage);
-  const handled = new Map([...noted.handled].filter(([id]) => !replaced.has(runIdOf(id))));
+  const handled = new Set([...noted.handled].filter((id) => !replaced.has(runIdOf(id))));
   if (handled.size < noted.handled.size) saveNoted(storage, { ...noted, handled });
   replacing = true;
   return () => void (replacing = false);

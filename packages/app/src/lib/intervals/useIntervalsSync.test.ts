@@ -557,7 +557,7 @@ describe('useIntervalsSync', () => {
   });
 
   it('forgets when finished runs were last asked for, as that was before the new access', async () => {
-    const handled = { i1: '2026-12-01' };
+    const handled = ['i1'];
     localStorage.setItem(
       RUNS_KEY,
       JSON.stringify({ checkedAt: new Date().toISOString(), closed: false, handled, tries: {} }),

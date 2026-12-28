@@ -2,6 +2,7 @@ import {
   InvalidRequestError,
   activityLoad,
   countedRuns,
+  averageHr,
   averagePaceS,
   hrSummary,
   paceCheck,
@@ -153,6 +154,8 @@ function runDetail(ctx: CoachContext, args: Record<string, unknown>): ToolResult
   const track = data.tracks.get(run.id) ?? [];
   const pace = averagePaceS(run, unit);
   const hr = hrSummary(track);
+  const average = averageHr(run, track);
+  const maxHr = hr ? `, max ${format.heartRate(hr.max)}` : '';
   const splits = run.location === 'outdoor' ? unitSplits(track, unit) : [];
   const zones = hr ? resolveZones(data.doc.hr, data.healthBirthDate, today) : undefined;
   const zoneSeconds = zones ? timeInZones(track, zones.limits) : undefined;
@@ -171,9 +174,7 @@ function runDetail(ctx: CoachContext, args: Record<string, unknown>): ToolResult
   const lines = [
     runLine(run, ctx),
     `${run.location === 'outdoor' ? 'Outdoor' : 'Indoor'} run`,
-    ...(hr
-      ? [`Heart rate: average ${format.heartRate(hr.avg)}, max ${format.heartRate(hr.max)}`]
-      : []),
+    ...(average !== undefined ? [`Heart rate: average ${format.heartRate(average)}${maxHr}`] : []),
     ...(run.ascentM !== undefined ? [`Ascent ${format.climb(run.ascentM, unit)}`] : []),
     ...(run.descentM !== undefined ? [`Descent ${format.climb(run.descentM, unit)}`] : []),
     ...effortText(loggedEffort ?? run.effort),
@@ -219,7 +220,7 @@ function runDetail(ctx: CoachContext, args: Record<string, unknown>): ToolResult
       nameId: nameId ?? null,
       ascentM: run.ascentM ?? null,
       descentM: run.descentM ?? null,
-      hr: hr ?? null,
+      hr: average === undefined ? null : { avg: average, max: hr?.max ?? null },
       zones: zones && zoneSeconds ? { limits: zones.limits, seconds: zoneSeconds } : null,
       splits: splits.map((s) => ({
         index: s.index,

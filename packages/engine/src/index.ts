@@ -121,6 +121,7 @@ export {
 } from './linkrun.js';
 export type { MatchRun } from './linkrun.js';
 export {
+  averageHr,
   averagePaceS,
   checkRunRecord,
   checkRunSummary,
@@ -139,7 +140,7 @@ export { ACTIVITY_TYPES, checkActivityRecord } from './activityrecord.js';
 export { activityLoad, effortLoad, runLoad, trimp } from './load.js';
 export type { LoadHr } from './load.js';
 export { bestEfforts } from './bests.js';
-export { matchRecording } from './recording.js';
+export { checkedSteps, matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export type { ExerciseId } from './strengthLibrary.js';

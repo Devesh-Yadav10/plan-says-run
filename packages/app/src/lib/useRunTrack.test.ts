@@ -49,6 +49,21 @@ describe('useRunTrack', () => {
     await waitFor(() => expect(result.current).toEqual({ kind: 'unreadable' }));
   });
 
+  it('reads a track that is still being written only once it is there', async () => {
+    tracks.read.mockResolvedValue(undefined);
+    const { result, rerender } = renderHook(
+      ({ run, waits }: { run: RunSummary; waits: boolean }) => useRunTrack(run, waits),
+      { initialProps: { run: { ...first, hasTrack: false }, waits: false } },
+    );
+    rerender({ run: first, waits: true });
+    await act(() => Promise.resolve());
+    expect(result.current).toEqual({ kind: 'loading' });
+    expect(tracks.read).not.toHaveBeenCalled();
+    tracks.read.mockResolvedValue(JSON.stringify(tempo.track));
+    rerender({ run: first, waits: false });
+    await waitFor(() => expect(result.current).toEqual({ kind: 'ready', track: tempo.track }));
+  });
+
   it('ignores a track read for a run the screen has left', async () => {
     let finishFirst: (data: string) => void = () => undefined;
     tracks.read.mockImplementation((id: string) =>

@@ -63,6 +63,11 @@ const recorded: Operation = makeOperation(
   now,
   [],
 );
+const detailed: Operation = makeOperation(
+  { op: 'addRunDetails', args: { runId: 'r5', steps: [], track: trackFrom(171) } },
+  now,
+  [],
+);
 const unit: Operation = makeOperation({ op: 'setUnit', args: { unit: 'mi' } }, now, []);
 
 const state: SyncState = {
@@ -72,6 +77,7 @@ const state: SyncState = {
     { id: 'e1', base: 3, operation: imported },
     { id: 'e2', base: 3, operation: unit },
     { id: 'e3', base: 3, operation: recorded },
+    { id: 'e4', base: 3, operation: detailed },
   ],
 };
 
@@ -91,10 +97,12 @@ function saved(files: Record<string, string> = {}) {
 const allFiles = {
   [recordingId('e1')]: JSON.stringify(recordingsOf(imported)),
   [recordingId('e3')]: JSON.stringify(recordingsOf(recorded)),
+  [recordingId('e4')]: JSON.stringify(recordingsOf(detailed)),
 };
 const tracksIn = ({ queue }: SyncState) =>
   queue.flatMap(({ operation: op }) => {
     if (op.op === 'recordRuns') return op.args.records.map((r) => r.track);
+    if (op.op === 'addRunDetails') return [op.args.track];
     if (op.op !== 'importRuns') return [];
     return [...op.args.runs, ...op.args.unreadable].map((r) => r.track);
   });
@@ -105,15 +113,17 @@ describe('the recordings of waiting changes', () => {
   it('are named by run, without the runs that have none', () => {
     expect(recordingsOf(imported)).toEqual({ r1: trackFrom(141), r3: trackFrom(151) });
     expect(recordingsOf(recorded)).toEqual({ r4: trackFrom(161) });
+    expect(recordingsOf(detailed)).toEqual({ r5: trackFrom(171) });
     expect(recordingsOf(unit)).toBeUndefined();
   });
 
   it('are not in the stored state, which names the runs that had one', () => {
     const { data } = saved();
     const text = data.get(SYNC_KEY) ?? '';
-    for (const hr of [141, 142, 151, 152, 161, 162]) expect(text).not.toContain(`"hr":${hr}`);
+    for (const hr of [141, 142, 151, 152, 161, 162, 171, 172])
+      expect(text).not.toContain(`"hr":${hr}`);
     const { queue } = JSON.parse(text) as { queue: { recordings?: string[] }[] };
-    expect(queue.map((e) => e.recordings)).toEqual([['r1', 'r3'], undefined, ['r4']]);
+    expect(queue.map((e) => e.recordings)).toEqual([['r1', 'r3'], undefined, ['r4'], ['r5']]);
   });
 
   it('come back whole when the state loads', async () => {
@@ -129,10 +139,11 @@ describe('the recordings of waiting changes', () => {
       'importRuns',
       'setUnit',
       'recordRuns',
+      'addRunDetails',
     ]);
-    expect(tracksIn(loaded)).toEqual([trackFrom(141), [], [], []]);
+    expect(tracksIn(loaded)).toEqual([trackFrom(141), [], [], [], []]);
     expect(warn.mock.calls).toEqual([
-      ['The recordings of changes waiting to sync were found nowhere, for 2 runs'],
+      ['The recordings of changes waiting to sync were found nowhere, for 3 runs'],
     ]);
   });
 
@@ -153,7 +164,7 @@ describe('the recordings of waiting changes', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { load, read } = saved();
     read.mockRejectedValue(new Error('io'));
-    expect(tracksIn(await load())).toEqual([[], [], [], []]);
+    expect(tracksIn(await load())).toEqual([[], [], [], [], []]);
     expect(warn).toHaveBeenCalled();
   });
 

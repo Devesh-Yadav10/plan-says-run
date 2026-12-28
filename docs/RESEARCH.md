@@ -103,7 +103,12 @@ Reference clone: `reference/openGym` (AGPL-3.0, which matters if you copy code f
 - **Finished runs from intervals.icu (2026-12-27):** the app reads them with `ACTIVITY:READ`. Not proven with
   a real account yet.
   - `GET /api/v1/athlete/0/activities` with `oldest`, `newest` and `fields`: the list, one request per check.
-    An entry names its `source`, such as `GARMIN_CONNECT`, `COROS`, `SUUNTO` or `STRAVA`.
+    An entry names its `source`, such as `GARMIN_CONNECT`, `COROS`, `SUUNTO` or `STRAVA`, and can have an
+    `average_heartrate`.
+  - The same list with `limit=500`, `oldest=1970-01-01` and `newest` as `<day>T23:59:59`: past runs, a page at a
+    time. The next page starts at the oldest day of the one before, as that day can go on there. A short
+    page doesn't prove the end, so reading ends when a page brings no older day: one small request more.
+    An answer with more than 500 entries means that `limit` was ignored and it is everything.
   - `GET /api/v1/activity/{id}/intervals`: the laps, in `icu_intervals`.
   - `GET /api/v1/activity/{id}/streams.json?types=time,distance,heartrate`: the curves. The position
     (`latlng`) is never asked for.
@@ -115,7 +120,11 @@ Reference clone: `reference/openGym` (AGPL-3.0, which matters if you copy code f
     - the shape of a run with laps, a treadmill run and one that isn't analysed yet;
     - how to tell laps from the intervals that intervals.icu works out itself;
     - whether the web view can read `Retry-After` (without it the app waits 15 minutes);
-    - what a Garmin entry looks like if Garmin stops sharing.
+    - what a Garmin entry looks like if Garmin stops sharing;
+    - whether `limit` and a range from 1970 work, and `newest` with a time;
+    - whether the list is sorted by local day, newest first, as reading page by page needs;
+    - whether `average_heartrate` is there, and close to the average of the curve;
+    - what old Garmin entries look like, from before the watch was linked: whole, or empty and so left out.
 - **Other ways with Garmin:**
   - FIT workout files.
   - `python-garminconnect`: unofficial and fragile.

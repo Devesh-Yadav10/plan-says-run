@@ -77,9 +77,9 @@ describe('readExport', () => {
     }
   });
 
-  it('refuses a version newer than 7', () => {
-    expect(() => readExport({ ...example(), version: 8 }, TODAY)).toThrow(
-      'Export version 8 is newer than this connector reads (7).',
+  it('refuses a version newer than 8', () => {
+    expect(() => readExport({ ...example(), version: 9 }, TODAY)).toThrow(
+      'Export version 9 is newer than this connector reads (8).',
     );
   });
 
@@ -120,6 +120,24 @@ describe('readExport', () => {
       plan: file.training.plan,
       history: file.training.history,
     });
+  });
+
+  it('reads the runs of the export of format 8 with nothing skipped', () => {
+    const url = new URL('../../training/src/fixtures/format8/export.json', import.meta.url);
+    const file = JSON.parse(readFileSync(url, 'utf8'));
+    const { data, skipped } = readExport(file, '2026-12-28');
+    expect(skipped).toEqual([]);
+    expect(data.doc.runs.map((r) => [r.id, r.avgHr, r.hasTrack])).toEqual([
+      ['icu-i103', 148.5, false],
+      ['icu-i102', 141, true],
+      ['icu-i101', 139, true],
+    ]);
+  });
+
+  it('reads the average heart rate of a run without a track', () => {
+    const { data, skipped } = readExport(example(), TODAY);
+    expect(skipped).toEqual([]);
+    expect(data.doc.runs.find((r) => r.id === 'run-treadmill')?.avgHr).toBe(142);
   });
 
   it('skips a run with a bad distance and names it without its values', () => {

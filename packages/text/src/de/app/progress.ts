@@ -97,6 +97,8 @@ export function progressText(f: Format, plan: PlanText, change: ChangeText): Tex
       note: 'Deine schnellste Zeit über jede Distanz, auch als Teil eines längeren Laufs draußen, aus Plan Says Run oder einer anderen App.',
       treadmillNote:
         'Läufe auf dem Laufband zählen nicht: Dort wird die Distanz am Handgelenk geschätzt.',
+      withoutDetails:
+        'Frühere Läufe aus intervals.icu zählen nur mit ihrer ganzen Distanz, bis du sie öffnest.',
       pending: 'Die Rekorde erscheinen, sobald alle Läufe gelesen sind.',
       distance: (metres) => DISTANCE_TITLES[recordDistance(metres)],
       noDistance: 'Noch kein Lauf, der so lang war.',

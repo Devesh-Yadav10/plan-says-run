@@ -1253,7 +1253,11 @@ describe('applyOperation: runs and activities', () => {
         summarize(recordOf('b', '2026-12-01T10:00:00.000Z')),
       ],
     };
-    const newer = { ...recordOf('b', '2026-12-05T10:00:00.000Z'), distanceM: 8000 };
+    const newer = {
+      ...recordOf('b', '2026-12-05T10:00:00.000Z'),
+      distanceM: 8000,
+      track: [{ t: 60, d: 200 }],
+    };
     const after = applyOperation(
       doc,
       make({
@@ -1325,6 +1329,104 @@ describe('applyOperation: runs and activities', () => {
     expect(after).toEqual(emptyDocument);
   });
 
+  describe('addRunDetails', () => {
+    const track = [
+      { t: 0, d: 0, hr: 120 },
+      { t: 300, d: 1000, hr: 150 },
+      { t: 540, d: 2000, hr: 160 },
+    ];
+    const steps = [
+      { durationS: 300, distanceM: 1000 },
+      { durationS: 240, distanceM: 1000 },
+    ];
+    const planned = {
+      nameId: first.nameId,
+      where: 'outdoors' as const,
+      reps: [{ band: { minKph: 10, maxKph: 12 } }],
+    };
+    const listed: RunRecord = { ...recordOf('w1', AT), avgHr: 148, effort: 6, planned };
+    const holding = (record: RunRecord): TrainingDocument => ({
+      ...docOf(plan),
+      runs: [summarize(recordOf('w2', AT)), summarize(record)],
+    });
+    const added = (
+      doc: TrainingDocument,
+      over: Partial<Extract<OperationBody, { op: 'addRunDetails' }>['args']> = {},
+    ) =>
+      applyOperation(
+        doc,
+        make({ op: 'addRunDetails', args: { runId: 'w1', steps, track, ...over } }),
+      ).doc;
+
+    it('gives a run its track, bests and steps, and keeps the rest', () => {
+      const doc = holding(listed);
+      const after = added(doc);
+      expect(after.runs).toEqual([doc.runs[0], summarize({ ...listed, steps, track })]);
+      expect(after.runs[1]).toMatchObject({
+        planned,
+        avgHr: 148,
+        effort: 6,
+        hasTrack: true,
+        bests: [
+          { distanceM: 1000, timeS: 240 },
+          { distanceM: 1609.344, timeS: expect.any(Number) },
+        ],
+      });
+      expect(after.chain).toBe(doc.chain);
+      expect(() => checkDocument(after)).not.toThrow();
+    });
+
+    it('changes nothing when the run is gone or has a track', () => {
+      const gone = docOf(plan);
+      expect(added(gone)).toBe(gone);
+      const tracked = holding({ ...listed, track: [{ t: 60, d: 200 }] });
+      expect(added(tracked)).toBe(tracked);
+    });
+
+    it('keeps the steps the run has', () => {
+      const own = [{ durationS: 540, distanceM: 2000 }];
+      expect(added(holding({ ...listed, steps: own })).runs[1]).toMatchObject({
+        steps: own,
+        hasTrack: true,
+      });
+    });
+
+    it('adds no steps from an empty list', () => {
+      const run = added(holding(listed), { steps: [] }).runs[1];
+      expect(run).toHaveProperty('hasTrack', true);
+      expect(run).not.toHaveProperty('steps');
+    });
+
+    it('adds the steps of a run without curves, and nothing when it brings nothing new', () => {
+      const doc = holding(listed);
+      const withSteps = added(doc, { track: [] });
+      expect(withSteps.runs[1]).toMatchObject({ steps, hasTrack: false, bests: [] });
+      expect(added(withSteps, { track: [] })).toBe(withSteps);
+      expect(added(doc, { steps: [], track: [] })).toBe(doc);
+    });
+
+    it('stay when another device lists the run again, in either order', () => {
+      const list = make({ op: 'recordRuns', args: { records: [recordOf('w1', AT)] } });
+      const detailed = added(holding(listed));
+      expect(applyOperation(detailed, list).doc).toBe(detailed);
+      const listedTwice = applyOperation(holding(listed), list).doc;
+      expect(added(listedTwice).runs).toEqual(detailed.runs);
+    });
+
+    it('stay when a list with the run also has a new one', () => {
+      const detailed = added(holding(listed));
+      const records = [recordOf('w1', AT), recordOf('w3', AT)];
+      const after = applyOperation(detailed, make({ op: 'recordRuns', args: { records } })).doc;
+      expect(after.runs.find((r) => r.id === 'w1')).toBe(detailed.runs[1]);
+      expect(after.runs.map((r) => r.id).sort()).toEqual(['w1', 'w2', 'w3']);
+    });
+
+    it('works out no bests for an indoor run', () => {
+      const run = added(holding({ ...listed, location: 'indoor' })).runs[1];
+      expect(run).toMatchObject({ hasTrack: true, bests: [] });
+    });
+  });
+
   it('records activities merged by id, newest first, and deletes them by id', () => {
     const doc = { ...emptyDocument, activities: [hike('a', '2026-12-03T10:00:00.000Z')] };
     const added = applyOperation(
@@ -1365,6 +1467,11 @@ describe('applyOperation: runs and activities', () => {
   const kinds: [string, TrainingDocument, OperationBody][] = [
     ['recordRuns', withRun, { op: 'recordRuns', args: { records: [recordOf('w2', AT)] } }],
     ['deleteRuns', withRun, { op: 'deleteRuns', args: { ids: ['w1'] } }],
+    [
+      'addRunDetails',
+      withRun,
+      { op: 'addRunDetails', args: { runId: 'w1', steps: [], track: [{ t: 60, d: 200 }] } },
+    ],
     ['recordActivities', withRun, { op: 'recordActivities', args: { records: [hike('b', AT)] } }],
     ['deleteActivities', withRun, { op: 'deleteActivities', args: { ids: ['a'] } }],
     [

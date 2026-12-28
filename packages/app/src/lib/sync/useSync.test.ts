@@ -69,7 +69,7 @@ describe('useSync', () => {
     const fetched = vi.fn(async (url: string, init: RequestInit) => {
       void init;
       const body = url.endsWith('/health')
-        ? { app: 'plansays', server: '0.6.0' }
+        ? { app: 'plansays', server: '0.8.0' }
         : { operations: [], more: false };
       return new Response(JSON.stringify(body));
     });
@@ -162,7 +162,7 @@ describe('useSync', () => {
       'fetch',
       vi.fn(async (input: string, init?: RequestInit) => {
         if (input.endsWith('/health')) {
-          return new Response(JSON.stringify({ app: 'plansays', server: '0.6.0' }));
+          return new Response(JSON.stringify({ app: 'plansays', server: '0.8.0' }));
         }
         sent.push(new Headers(init?.headers).get('PlanSays-Language'));
         return new Response(JSON.stringify({ operations: [], more: false }));

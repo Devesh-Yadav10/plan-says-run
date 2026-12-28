@@ -45,6 +45,20 @@ it('has the labels of the page', () => {
   });
 });
 
+it('says why the details of a run are missing', () => {
+  const { loading, failed, noAccess, onPhone } = run.details;
+  expect(loading).toBe('Runden und Puls werden geholt…');
+  expect(failed).toBe(
+    'Die Details dieses Laufs ließen sich nicht von intervals.icu holen. Öffne ihn später noch einmal, um es erneut zu versuchen.',
+  );
+  expect(noAccess).toBe(
+    'Die Details dieses Laufs ließen sich nicht von intervals.icu holen. Prüfe die Verbindung in den Einstellungen.',
+  );
+  expect(onPhone).toBe(
+    'Die Details dieses Laufs kommen dazu, wenn du ihn auf deinem Telefon öffnest.',
+  );
+});
+
 it('names a rep under its column', () => {
   expect([1, 5, 12].map(run.reps.name)).toEqual(['1.', '5.', '12.']);
 });

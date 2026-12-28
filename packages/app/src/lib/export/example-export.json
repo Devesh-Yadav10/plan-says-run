@@ -1,6 +1,6 @@
 {
   "format": "plansays-export",
-  "version": 7,
+  "version": 8,
   "exportedAt": "2026-12-16T09:30:00.000Z",
   "appVersion": "0.5.0",
   "settings": { "unit": "mi", "theme": "system", "language": null, "heartRate": { "maxHr": 190 } },
@@ -3535,6 +3535,7 @@
       "distanceM": 4800,
       "movingS": 1800,
       "elapsedS": 1800,
+      "avgHr": 142,
       "planned": {
         "nameId": "cruise-1mi",
         "where": "treadmill",

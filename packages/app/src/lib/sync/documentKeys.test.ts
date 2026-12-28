@@ -75,6 +75,7 @@ describe('trainingKeys', () => {
       'plansays.intervals',
       'plansays.intervals.removePending',
       'plansays.intervals.runs',
+      'plansays.intervals.past',
       'plansays.setupDraft',
       'plansays.import',
     ];

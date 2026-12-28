@@ -14,9 +14,11 @@ const NONE = '–';
 export const Records: FC<{
   records: PersonalRecords<RunSummary>;
   pending: boolean;
+  // Runs from intervals.icu that count only whole until they are opened
+  runsWithoutDetails?: boolean;
   date: IsoDate;
   today: IsoDate;
-}> = ({ records, pending, date, today }) => {
+}> = ({ records, pending, runsWithoutDetails = false, date, today }) => {
   const unit = useUnit();
   const text = useText();
   const { records: words } = text.progress;
@@ -63,6 +65,7 @@ export const Records: FC<{
             </ul>
           </Panel>
           <p className="activity-note">{words.treadmillNote}</p>
+          {runsWithoutDetails && <p className="activity-note">{words.withoutDetails}</p>}
         </>
       )}
     </div>

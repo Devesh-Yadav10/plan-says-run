@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import type { TrackPoint } from '@plansays/engine';
 import type { ConnectProblem } from '@plansays/text';
 import type { TrainingDocument } from '@plansays/training';
+import { PAST_KEY, forgetReplacedPast } from '../intervals/past';
 import { RUNS_KEY, forgetReplaced } from '../intervals/runs';
 import type { PlanStorage } from '../planStore';
 import { loadTrack } from '../runStore';
@@ -200,9 +201,11 @@ async function download(s: Session, deps: ConnectDeps, got: Download): Promise<C
   const kept = new Set(got.doc.runs.map((r) => r.id));
   const phoneRuns = deps.store.doc().runs.map((r) => r.id);
   // Before the replacing, which restarts the app. When that fails the phone still holds the runs
-  const goOnNoting = forgetReplaced(deps.storage, new Set(phoneRuns.filter((id) => !kept.has(id))));
+  const replaced = new Set(phoneRuns.filter((id) => !kept.has(id)));
+  const goOnNoting = forgetReplaced(deps.storage, replaced);
+  forgetReplacedPast(deps.storage, replaced);
   try {
-    await flushStorage([RUNS_KEY]);
+    await flushStorage([RUNS_KEY, PAST_KEY]);
     await deps.replaceAll(got.doc, tracks, () => state);
   } catch (e) {
     goOnNoting();
