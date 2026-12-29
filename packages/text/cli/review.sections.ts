@@ -30,6 +30,7 @@ export const SECTIONS = {
   setupStrength: ['setup.step.strength', 'setup.strength'],
   setupStyle: ['setup.step.style', 'shared.style'],
   setupPreview: ['setup.step.preview', 'setup.preview', 'setup.builtFrom'],
+  takeover: ['takeover'],
   buttons: ['shared', 'shell.tabs', 'shell.dismiss'],
   today: [
     'plan.today',

@@ -205,11 +205,14 @@ const OWN_WORDS: Record<Translated, readonly string[]> = {
 // Today speaks with it, before the day's own word
 const APP_NAME = /Plan[ -]Says[ -]Run|^Plan says:/g;
 
+// A button of Runna, whose app is in English
+const RUNNA_BUTTON = /Download your data/g;
+
 // A word before a dot and a letter is part of an address: "run.example.com"
 const hasEnglishWord = (language: Translated, line: string): boolean => {
   const words = ENGLISH_WORDS.filter((word) => !OWN_WORDS[language].includes(word));
   return new RegExp(`(?<!\\p{L})(?:${words.join('|')})(?!\\.?\\p{L})`, 'iu').test(
-    line.replace(APP_NAME, ''),
+    line.replace(APP_NAME, '').replace(RUNNA_BUTTON, ''),
   );
 };
 

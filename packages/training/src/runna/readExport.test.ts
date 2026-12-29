@@ -600,6 +600,19 @@ describe('the runs in an export', () => {
     expect(left.unreadable).toBe(0);
   });
 
+  it('takes no id that could lead to another file on a phone', async () => {
+    const good = activity({ id: 'a', start: at('2025-03-07') });
+    const { runs, left } = await read({
+      activities: [
+        good,
+        { ...good, id: 'x/../../plansays/plansays.plan' },
+        { ...good, id: 'x\\..\\y' },
+      ],
+    });
+    expect(runs.map((r) => r.id)).toEqual(['runna-a']);
+    expect(left.unreadable).toBe(2);
+  });
+
   it('counts what it can not read', async () => {
     const good = activity({ id: 'a', start: at('2025-03-07') });
     const { runs, left } = await read({

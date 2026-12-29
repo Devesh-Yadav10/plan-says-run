@@ -31,16 +31,21 @@ export const RecheckCard: FC<{
 
 export type Held =
   | { kind: 'proposal'; proposal: Proposal }
-  | { kind: 'start'; request: PlanRequest; unit: DistanceUnit }
+  | { kind: 'start'; request: PlanRequest; unit: DistanceUnit; isUpdate: boolean }
   | { kind: 'unknown' };
 
 // What Apply would make of the change on the server's plan: before it (the plan the phone caught up
 // to) and after it (the server's answer). Unknown when the phone's engine can't work it out there or
 // gets another plan than the server did
 export function heldOn(before: TrainingDocument, after: TrainingDocument, op: Operation): Held {
-  if (op.op === 'startPlan') return { kind: 'start', request: op.args.request, unit: op.args.unit };
+  if (op.op === 'startPlan') {
+    const { request, unit } = op.args;
+    return { kind: 'start', request, unit, isUpdate: false };
+  }
   if (op.op === 'takeOver') {
-    return { kind: 'start', request: op.args.input.request, unit: op.args.unit };
+    const { input, unit } = op.args;
+    const isUpdate = before.chain?.current.plan.takeover?.source === input.sourceId;
+    return { kind: 'start', request: input.request, unit, isUpdate };
   }
   if (!('entry' in op)) throw new Error(`A ${op.op} change is not re-checked`);
   try {
@@ -136,7 +141,9 @@ export const RecheckPreview: FC<{
       {held.kind === 'start' ? (
         <>
           <p className="preview-warnings">{preview.why}</p>
-          <p className="body">{unbroken(words.start(held.request, held.unit))}</p>
+          <p className="body">
+            {unbroken(words[held.isUpdate ? 'update' : 'start'](held.request, held.unit))}
+          </p>
         </>
       ) : (
         <p className="preview-warnings">{words.notShown}</p>

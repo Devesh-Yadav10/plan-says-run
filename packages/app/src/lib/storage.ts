@@ -140,6 +140,24 @@ const unheldStorage = {
   },
 };
 
+const ROOM_KEY = 'plansays.room';
+
+// Whether that many characters more would fit. Only a browser has a limit of its own, and says so
+// only when something is stored
+export function hasRoomFor(chars: number): boolean {
+  if (storageHeld()) return false;
+  if (fileStorage) return true;
+  try {
+    browser.setItem(ROOM_KEY, ' '.repeat(chars));
+    return true;
+  } catch (e) {
+    if (!isStorageDenied(e)) throw e;
+    return false;
+  } finally {
+    unheldStorage.removeItem(ROOM_KEY);
+  }
+}
+
 let held: StorageHold | undefined;
 
 // The key and value that mark the format of the stored data

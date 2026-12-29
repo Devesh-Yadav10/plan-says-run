@@ -10,6 +10,7 @@ import type {
   StrengthSession,
   Week,
 } from '@plansays/engine';
+import { isTakenOver } from '@plansays/engine';
 import { unbroken } from '@plansays/text';
 import type { SessionState, Text } from '@plansays/text';
 import { daysOf, findSession, weekEnd } from '../lib/dates';
@@ -338,7 +339,9 @@ export function WeekPanel({
   const text = useText();
   const error = errorIn(week);
   const words = text.plan.week;
-  const { index, startDate, phase, isCutback, adjustment } = week;
+  const { index, startDate, phase, isCutback, adjustment, sessions: all } = week;
+  // The week a taken-over plan goes on in is this plan's own, unless it has workouts from before
+  const isOwn = adjustment === 'takenOver' && all.length > 0 && !all.some(isTakenOver);
   const last = lastDay(week, until);
   const today = readOnly ? undefined : ctx.today;
   const dayCtx = { ...ctx, activities };
@@ -347,7 +350,7 @@ export function WeekPanel({
     text.format.dateRange(startDate, last),
     text.phaseName[phase],
     isCutback && words.cutback,
-    adjustment && words.adjustment[adjustment],
+    adjustment && !isOwn && words.adjustment[adjustment],
   ]
     .filter(Boolean)
     .join(' · ');

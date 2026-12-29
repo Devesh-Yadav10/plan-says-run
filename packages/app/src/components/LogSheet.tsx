@@ -3,6 +3,7 @@ import type { FC } from 'react';
 import {
   InvalidRequestError,
   countsForPaceCheck,
+  isTakenOver,
   kphPer,
   logFor,
   pacedReps,
@@ -197,7 +198,7 @@ export const LogSheet: FC<
         </>
       }
     >
-      {!onLink && (
+      {!onLink && !isTakenOver(run) && (
         <Segmented
           label={words.outcome}
           options={STATUSES.map((value) => ({ value, label: state[value] }))}

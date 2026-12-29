@@ -19,8 +19,9 @@ import {
   weekDays,
   you,
 } from '../e2e/helpers';
+import { choose, runnerOn } from '../e2e/runnaExport';
 import { demoGroup, marker, note, openExample, readExample, startPlan } from './helpers';
-import { TOMORROW, expect, setDay, test } from './test';
+import { TODAY, TOMORROW, expect, setDay, test } from './test';
 
 async function startOwn(page: Page) {
   await page.getByRole('button', { name: 'Start with your own plan' }).click();
@@ -113,6 +114,21 @@ test.describe('the first visit', () => {
     await expect(page.getByRole('img', { name: /^Heart rate over distance/ })).toBeVisible();
     const points = await page.locator('.hr-chart-line').getAttribute('points');
     expect(points?.split(' ').length).toBeGreaterThan(50);
+  });
+
+  test('the example takes in a file from Runna, and Reset brings it back', async ({ page }) => {
+    await openExample(page);
+    await page.goto('/#/settings/data');
+    await page.getByRole('link', { name: 'Bring your data from Runna' }).click();
+    await choose(page, runnerOn(TODAY));
+    await expectStep(page, 'review');
+    await page.getByRole('button', { name: 'Replace my plan' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Replace my plan' }).click();
+    await expect(page.getByText('15 runs came in from Runna.')).toBeVisible();
+    await tab(page, 'Plan').click();
+    await expect(page.getByText(/^Harbour Loop,/)).toBeVisible();
+    await page.goto('/#/settings');
+    await reset(page, '');
   });
 
   test.describe('from a region with miles', () => {

@@ -54,6 +54,9 @@ type Shown = Omit<Text, 'format'> & {
   readonly format: Omit<Format, 'unbroken' | `${string}Parts`>;
 };
 
+// One and more
+const COUNTS: Some<[number]> = [[1], [12]];
+
 const byCode = <C extends string, A extends readonly unknown[] | []>(
   codes: readonly C[],
   args: (code: C) => Some<A>,
@@ -845,6 +848,40 @@ export const EXAMPLES: Examples<Shown> = {
     },
   },
 
+  takeover: {
+    import: { privacy: [['nowhere'], ['ownServer']], progress: [[12, 340]] },
+    review: {
+      goesOn: [
+        [6, 9, '2027-01-24'],
+        [1, 12, '2027-02-20'],
+        [5, 5, '2027-01-03'],
+      ],
+      workouts: COUNTS,
+      runs: [
+        [1, '2024-03-02'],
+        [340, '2024-03-02'],
+      ],
+      activities: COUNTS,
+      alreadyHere: COUNTS,
+      left: {
+        strava: COUNTS,
+        unreadable: COUNTS,
+        tracks: COUNTS,
+        textNotUnderstood: COUNTS,
+      },
+      startsFrom: [[33.4, 'km']],
+      savingProgress: [[50, 340]],
+    },
+    brought: {
+      runs: COUNTS,
+      runsAndMore: [
+        [340, 41],
+        [1, 1],
+      ],
+      withoutTracks: COUNTS,
+    },
+  },
+
   plan: {
     session: {
       size: [
@@ -1309,6 +1346,7 @@ export const EXAMPLES: Examples<Shown> = {
           [PLANS.base, 'km'],
           [PLANS.recovery, 'km'],
         ],
+        update: [[PLANS.race, 'km']],
       },
     },
     restore: {

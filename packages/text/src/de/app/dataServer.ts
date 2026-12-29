@@ -244,6 +244,8 @@ export function serverText(
       },
       start: (request, unit) =>
         `Damit startet ein neuer Plan: ${planName(request, unit)}. Er ersetzt den Plan auf deinem Server.`,
+      update: (request, unit) =>
+        `Damit wird der Plan auf deinem Server aus Runna aktualisiert: ${planName(request, unit)}.`,
       notShown:
         'Seit dieser Änderung wurde dein Plan auf einem anderen Gerät geändert. Was sie am Plan auf deinem Server ändern würde, lässt sich nicht anzeigen.',
       failed: {

@@ -31,6 +31,12 @@ describe('loadDraft', () => {
     const stored = JSON.stringify({ v: 1, mode: 'first', ...fields });
     expect(loadDraft(storeOf(stored))).toBeUndefined();
   });
+  it('discards a damaged mark of a plan taken over', () => {
+    const draft = { v: 1, mode: 'first' };
+    expect(loadDraft(storeOf(JSON.stringify({ ...draft, takeover: {} })))).toBeUndefined();
+    const marked = { ...draft, takeover: { source: 'order-1', fromKm: 20 } };
+    expect(loadDraft(storeOf(JSON.stringify(marked)))).toEqual(marked);
+  });
   it('reads a next-plan draft', () => {
     expect(loadDraft(storeOf('{ "v": 1, "mode": "next" }'))).toEqual(emptyDraft('next'));
   });

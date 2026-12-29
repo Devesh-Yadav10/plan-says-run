@@ -70,6 +70,16 @@ export interface SetupDraft {
   readonly startDate?: IsoDate;
   readonly strength?: Partial<StrengthPrefs> & { readonly mode?: 'off' | 'checklist' };
   readonly style?: Style;
+  // The answers go on from a plan made in another app. Its file is not kept, so it is chosen again
+  // after a restart. source: the id of that plan; fromKm: the weekly distance the runner said to go
+  // on from; easeBack: after a pause, off only when the runner turned it off; answered: the steps the
+  // runner opened and changed, which a newer file leaves alone
+  readonly takeover?: {
+    readonly source: string;
+    readonly fromKm?: number;
+    readonly easeBack?: boolean;
+    readonly answered?: readonly SetupStep[];
+  };
 }
 
 export class IncompleteDraftError extends Error {

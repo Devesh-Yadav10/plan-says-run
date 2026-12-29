@@ -1,7 +1,10 @@
 import type { IsoDate } from '@plansays/engine';
 import { isValidIsoDate } from './dates';
 import { SETUP_STEPS } from './setup/draft';
-import type { SetupStep } from '@plansays/text';
+import type { SetupStep, TakeoverStep } from '@plansays/text';
+
+// A question of a new plan, or a page of one that goes on from another app
+export type SetupPage = SetupStep | TakeoverStep;
 
 export type Route =
   | { name: 'today' }
@@ -29,7 +32,7 @@ export type Route =
   | { name: 'past'; id: string }
   // plan: an archive id, or 'next' for the follower
   | { name: 'pastWorkout'; plan: string; id: string }
-  | { name: 'setup'; step: SetupStep };
+  | { name: 'setup'; step: SetupPage };
 
 const WORKOUT_PREFIX = '/workout/';
 const RUN_PREFIX = '/run/';
@@ -55,7 +58,9 @@ function parsePast(path: string): Route | undefined {
   return id === undefined ? undefined : { name: 'pastWorkout', plan: planId, id };
 }
 
-const isSetupStep = (s: string): s is SetupStep => (SETUP_STEPS as readonly string[]).includes(s);
+const TAKEOVER_STEPS: readonly TakeoverStep[] = ['import', 'review', 'distance'];
+const isSetupPage = (s: string): s is SetupPage =>
+  ([...SETUP_STEPS, ...TAKEOVER_STEPS] as readonly string[]).includes(s);
 
 function parseRoute(path: string): Route {
   if (path === '/plan') return { name: 'plan' };
@@ -81,7 +86,7 @@ function parseRoute(path: string): Route {
   if (path.startsWith(PAST_PREFIX)) return parsePast(path) ?? { name: 'today' };
   if (path === SETUP_PREFIX || path.startsWith(`${SETUP_PREFIX}/`)) {
     const step = path.slice(SETUP_PREFIX.length + 1);
-    return { name: 'setup', step: isSetupStep(step) ? step : 'kind' };
+    return { name: 'setup', step: isSetupPage(step) ? step : 'kind' };
   }
   for (const [prefix, name] of [
     [WORKOUT_PREFIX, 'workout'],
@@ -102,7 +107,7 @@ export function parseHash(hash: string): { route: Route; date?: IsoDate } {
   return date !== null && isValidIsoDate(date) ? { route, date } : { route };
 }
 
-export const setupHash = (step: SetupStep): string => `#/setup/${step}`;
+export const setupHash = (step: SetupPage): string => `#/setup/${step}`;
 
 function routePath(route: Exclude<Route, { name: 'setup' }>): string {
   switch (route.name) {

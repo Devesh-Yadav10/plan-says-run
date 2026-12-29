@@ -15,6 +15,8 @@ export type FrameProps = {
   total: number;
   onBack?: (() => void) | undefined;
   onClose?: (() => void) | undefined;
+  // While what the page made is stored: nothing on it can change, and Back does nothing
+  isBusy?: boolean;
 };
 
 export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNode }> = ({
@@ -26,21 +28,25 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
   total,
   onBack,
   onClose,
+  isBusy = false,
   footer,
   children,
 }) => {
   const { setup, shared } = useText();
   useEffect(() => {
+    if (isBusy) return showBack(() => true);
     if (!onBack) return;
     return showBack(() => {
       onBack();
       return true;
     });
-  }, [onBack]);
+  }, [onBack, isBusy]);
   return (
     <div className="setup">
       <div className="setup-bar">
-        {onBack && <IconButton icon="back" label={shared.back} onClick={onFirstClick(onBack)} />}
+        {onBack && !isBusy && (
+          <IconButton icon="back" label={shared.back} onClick={onFirstClick(onBack)} />
+        )}
         {total > 1 && (
           <div
             className="setup-progress"
@@ -53,14 +59,16 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
             <div style={{ width: `${(position / total) * 100}%` }} />
           </div>
         )}
-        {onClose && <IconButton icon="close" label={shared.close} onClick={onClose} />}
+        {onClose && !isBusy && <IconButton icon="close" label={shared.close} onClick={onClose} />}
       </div>
       <div className="setup-head">
         <p className="setup-eyebrow">{eyebrow}</p>
         <h1 className={ownWords ? `page-title ${OWN_WORDS}` : 'page-title'}>{unbroken(title)}</h1>
         {why !== undefined && <p className="setup-why">{unbroken(why)}</p>}
       </div>
-      <div className="setup-body">{children}</div>
+      <div className="setup-body" inert={isBusy}>
+        {children}
+      </div>
       <div className="setup-footer">{footer}</div>
     </div>
   );

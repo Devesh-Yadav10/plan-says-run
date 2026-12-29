@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, moveSession } from '@plansays/engine';
+import { generatePlan, isTakenOver, moveSession } from '@plansays/engine';
 import type { IsoDate, Plan } from '@plansays/engine';
 import { beforeEach, vi } from 'vitest';
 import { moveDays } from '../components/MoveSheet';
@@ -9,6 +9,7 @@ import { toHash } from '../lib/route';
 import { yogaOn } from '../test/activity';
 import { layOutRows } from '../test/layOutRows';
 import { fixturePlans } from '../test/plans';
+import { TODAY, takenDoc } from '../test/takeover';
 import { AllWeeks } from './AllWeeks';
 
 vi.mock('../components/MoveSheet', async (load) => {
@@ -152,5 +153,21 @@ describe('AllWeeks', () => {
     });
     // A drop swallows the click that follows it, until the next task
     await new Promise((resolve) => setTimeout(resolve));
+  });
+
+  it('names the weeks of the plan before, and this one only with a workout from it', () => {
+    const plan = takenDoc().chain?.current.plan;
+    if (!plan) throw new Error('No plan');
+    const { unmount } = show(plan, TODAY);
+    fireEvent.click(screen.getByRole('button', { name: /earlier week/ }));
+    expect(screen.getAllByText(/Earlier plan$/)).toHaveLength(6);
+    unmount();
+
+    const weeks = plan.weeks.map((w) =>
+      w.index === 6 ? { ...w, sessions: w.sessions.filter((s) => !isTakenOver(s)) } : w,
+    );
+    show({ ...plan, weeks }, TODAY);
+    // The earlier weeks are still open
+    expect(screen.getAllByText(/Earlier plan$/)).toHaveLength(5);
   });
 });

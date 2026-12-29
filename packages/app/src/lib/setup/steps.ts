@@ -54,7 +54,8 @@ function weekValid(w: SetupDraft['week']): boolean {
   );
 }
 
-function ownAnswerValid(d: SetupDraft, step: SetupStep): boolean {
+// Whether the step has a whole answer, whatever the others have
+export function answerGiven(d: SetupDraft, step: SetupStep): boolean {
   switch (step) {
     case 'kind':
       return d.kind !== undefined;
@@ -92,8 +93,8 @@ export function stepValid(d: SetupDraft, step: SetupStep): boolean {
   const path = stepsFor(d.kind);
   const at = path.indexOf(step);
   if (at === -1) return false;
-  if (step === 'preview') return path.slice(0, at).every((s) => ownAnswerValid(d, s));
-  return ownAnswerValid(d, step);
+  if (step === 'preview') return path.slice(0, at).every((s) => answerGiven(d, s));
+  return answerGiven(d, step);
 }
 
 export function firstIncomplete(d: SetupDraft): SetupStep {

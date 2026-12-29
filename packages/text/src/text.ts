@@ -11,6 +11,7 @@ import { settingsText as germanSettings } from './de/app/settings.js';
 import { setupText as germanSetup } from './de/app/setup.js';
 import { sharedText as germanShared } from './de/app/shared.js';
 import { SHELL as GERMAN_SHELL } from './de/app/shell.js';
+import { takeoverText as germanTakeover } from './de/app/takeover.js';
 import { WATCH as GERMAN_WATCH } from './de/app/watch.js';
 import { WELCOME as GERMAN_WELCOME } from './de/app/welcome.js';
 import { changeText as germanChange } from './de/changes.js';
@@ -36,6 +37,7 @@ import { settingsText } from './en/app/settings.js';
 import { setupText } from './en/app/setup.js';
 import { sharedText } from './en/app/shared.js';
 import { SHELL } from './en/app/shell.js';
+import { takeoverText } from './en/app/takeover.js';
 import { WATCH } from './en/app/watch.js';
 import { WELCOME } from './en/app/welcome.js';
 import { changeText } from './en/changes.js';
@@ -69,6 +71,7 @@ import { settingsText as hungarianSettings } from './hu/app/settings.js';
 import { setupText as hungarianSetup } from './hu/app/setup.js';
 import { sharedText as hungarianShared } from './hu/app/shared.js';
 import { SHELL as HUNGARIAN_SHELL } from './hu/app/shell.js';
+import { takeoverText as hungarianTakeover } from './hu/app/takeover.js';
 import { WATCH as HUNGARIAN_WATCH } from './hu/app/watch.js';
 import { WELCOME as HUNGARIAN_WELCOME } from './hu/app/welcome.js';
 import { changeText as hungarianChange } from './hu/changes.js';
@@ -126,6 +129,7 @@ function englishWith(format: Format) {
     shell: SHELL,
     sourceName,
     stepName: STEP_NAMES,
+    takeover: takeoverText(format, plural),
     tuneUpName,
     watch: WATCH,
     watchLimit,
@@ -177,6 +181,7 @@ export function hungarian(region?: string): Text {
     shell: HUNGARIAN_SHELL,
     sourceName: hungarianNames.sourceName,
     stepName: hungarianNames.STEP_NAMES,
+    takeover: hungarianTakeover(format),
     tuneUpName,
     watch: HUNGARIAN_WATCH,
     watchLimit: hungarianWatchLimit,
@@ -223,6 +228,7 @@ export function german(region?: string): Text {
     shell: GERMAN_SHELL,
     sourceName: germanNames.sourceName,
     stepName: germanNames.STEP_NAMES,
+    takeover: germanTakeover(format),
     tuneUpName,
     watch: GERMAN_WATCH,
     watchLimit: germanWatchLimit,

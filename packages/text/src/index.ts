@@ -4,6 +4,7 @@ export type { Text } from './text.js';
 export type {
   AccountProblem,
   Amount,
+  AnswerSource,
   ConnectProblem,
   Device,
   ExportNote,
@@ -25,6 +26,8 @@ export type {
   StartChoice,
   StepGroup,
   SyncedChange,
+  TakeoverProblem,
+  TakeoverStep,
   TrainingPlace,
   WatchErrorCode,
   WatchRefusal,

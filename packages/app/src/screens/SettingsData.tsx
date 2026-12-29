@@ -1,9 +1,12 @@
 import type { IsoDate } from '@plansays/engine';
 import { BackLink } from '../components/BackLink';
 import { ExportRows } from '../components/ExportRows';
+import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
-import { toHash } from '../lib/route';
+import { Row } from '../components/ui/Row';
+import { setupHash, toHash } from '../lib/route';
+import { readStorage } from '../lib/storage';
 import { useText } from '../lib/text';
 
 export function SettingsData({
@@ -17,7 +20,7 @@ export function SettingsData({
   serverAddress?: string | undefined;
   exportOnly?: boolean;
 }) {
-  const { shared } = useText();
+  const { shared, takeover } = useText();
   return (
     <div className="settings">
       <PageHeader
@@ -29,6 +32,11 @@ export function SettingsData({
         title={shared.place.data}
       />
       <ExportRows version={version} serverAddress={serverAddress} exportOnly={exportOnly} />
+      {readStorage.loaded() && (
+        <Group>
+          <Row title={takeover.dataRow} ownWords href={setupHash('import')} />
+        </Group>
+      )}
     </div>
   );
 }

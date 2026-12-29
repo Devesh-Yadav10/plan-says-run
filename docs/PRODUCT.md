@@ -299,6 +299,13 @@ also holds restore, export and delete.
    - The plan's whole timeline: phases, weekly volume, race at the end.
    - "Built from: …" in plain sentences, each one tappable to edit.
 
+**Coming from Runna.** The first step and Your data also take the zip that Runna sends for "Download your
+data". A race plan that is under way goes on in its week: the workouts done come in as done, the weeks
+ahead are ours, built from what was run. One page shows what comes in, what is missing and the coming
+weeks; an answer opens its setup step and comes back. Nothing is stored before Create. A plan here is
+replaced only after a question, or stays while only the runs come in. A plan that is over, ahead or
+without a race brings its runs, then prefills setup.
+
 Runna's "Setup from last time, still right?" summary is worth keeping. For a second plan,
 onboarding is one screen of prefilled answers.
 

@@ -50,6 +50,7 @@ const LEFT_OUT = [
   'plansays.import.failed',
   'plansays.sync',
   'plansays.restore.',
+  'plansays.room',
   'plansays.welcomed',
 ];
 

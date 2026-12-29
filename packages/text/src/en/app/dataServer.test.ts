@@ -192,6 +192,12 @@ describe('a change to check again', () => {
     );
   });
 
+  it('says that a held update brings the plan on the server up to date', () => {
+    expect(recheck.update(named, 'km')).toBe(
+      'This updates the plan on your server from Runna: Park run.',
+    );
+  });
+
   it.each([
     [{ customM: 8000 }, 'km', 'an 8 km race'],
     [{ customM: 8500 }, 'km', 'an 8.5 km race'],

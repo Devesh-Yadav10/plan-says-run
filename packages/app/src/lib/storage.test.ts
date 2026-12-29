@@ -682,3 +682,21 @@ describe('files of an app from before the new name', () => {
     expect([...files.keys()]).toEqual([]);
   });
 });
+
+describe('hasRoomFor', () => {
+  it('says whether that much more fits in the browser, and leaves nothing behind', async () => {
+    const small = new Storage();
+    vi.stubGlobal('localStorage', small);
+    const setItem = small.setItem.bind(small);
+    vi.spyOn(small, 'setItem').mockImplementation((key, value) => {
+      if (value.length > 100) throw new DOMException('full', 'QuotaExceededError');
+      setItem(key, value);
+    });
+    const { hasRoomFor } = await launch();
+    const before = small.length;
+    expect(hasRoomFor(100)).toBe(true);
+    expect(hasRoomFor(101)).toBe(false);
+    expect(small.length).toBe(before);
+    vi.unstubAllGlobals();
+  });
+});

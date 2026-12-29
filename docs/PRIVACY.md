@@ -4,7 +4,7 @@ Plan Says Run is an open-source running coach without accounts, ads or tracking.
 receives none of your data: there is no Plan Says Run service that the app reports to. This page says
 what the app keeps, and where it goes when you connect something.
 
-Last changed on 28 December 2026.
+Last changed on 29 December 2026.
 
 ## On your device
 
@@ -12,6 +12,11 @@ Last changed on 28 December 2026.
   results), your logs, and the runs and activities you bring in, with their heart rate. It keeps no map
   or route.
 - **Where.** On your phone, or in your browser if you use the app there.
+- **An export from Runna, only if you choose one.** The file is read on your device and sent nowhere. The app
+  takes your race and the answers behind your plan there, your workouts, runs and other activities with
+  their heart rate, your date of birth and your unit. It leaves out your name, your email address, positions
+  and everything that came from Strava, and keeps no copy of the file. What it took is kept like your other
+  training: on your device, and on your own server if you connect one.
 - **Backups of an iPhone.** If you back up your iPhone, the backup can include it.
 - **Backups of an Android phone.** If you back up your Android phone, the backup can include what the app
   keeps, but only when Android encrypts it so that nobody else can read it. That includes health data:

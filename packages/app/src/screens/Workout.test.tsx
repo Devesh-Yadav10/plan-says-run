@@ -4,6 +4,7 @@ import {
   easeOff,
   removeActivity,
   generatePlan,
+  isTakenOver,
   logFor,
   logSession,
   strengthChecklist,
@@ -40,6 +41,7 @@ import {
   withTreadmillLogs,
   withTuneUp,
 } from '../test/plans';
+import { takenDoc } from '../test/takeover';
 import { Workout } from './Workout';
 
 const text = textFor('en');
@@ -1653,5 +1655,45 @@ describe('Workout with a start time', () => {
   it('keeps the time of a missed run on the page', () => {
     open({ today: '2026-12-13', startTimes: { [RUN]: '18:00' } });
     expect(within(hero()).getByText('Sat 12 Dec 2026 · 18:00')).toBeTruthy();
+  });
+});
+
+describe('a workout of the plan before', () => {
+  const { chain, runs } = takenDoc();
+  if (!chain) throw new Error('No plan');
+  const { plan } = chain.current;
+  const run = plan.weeks
+    .flatMap((w) => w.sessions)
+    .filter((s) => s.kind === 'run' && isTakenOver(s))
+    .at(-1);
+  if (!run) throw new Error('No workout of the plan before');
+  const page = (of: Plan) =>
+    render(
+      <WithIndoor
+        {...props}
+        watch={{ kind: 'off' }}
+        plan={of}
+        date={run.date}
+        id={run.id}
+        today={run.date}
+        runs={runs}
+      />,
+    );
+
+  it('is done as it was, with nothing to change or to run', () => {
+    page(plan);
+    expect(moveButton()).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Where you run' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.queryByRole('button', { name: 'Skipped' })).toBeNull();
+    expect(sheet.queryByRole('radio', { name: 'Skipped' })).toBeNull();
+    sheet.getByRole('button', { name: /^Save/ });
+  });
+
+  it('is never sent to the watch, also without its run', () => {
+    page({ ...plan, log: [] });
+    expect(screen.queryByText(/[Ww]atch/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Log run' }));
   });
 });

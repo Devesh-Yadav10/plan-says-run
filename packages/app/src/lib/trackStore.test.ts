@@ -105,6 +105,15 @@ describe('capacitor track store', () => {
     await expect(capacitorTrackStore().list()).rejects.toThrow('io');
   });
 
+  it('takes no id that leads out of the tracks folder', async () => {
+    for (const id of ['../plansays/plansays.plan', 'a/b', 'a\\b', '..']) {
+      await expect(capacitorTrackStore().write(id, '[]')).rejects.toThrow('Not a track id');
+      await expect(capacitorTrackStore().remove(id)).rejects.toThrow('Not a track id');
+    }
+    expect(fs.writeFile).not.toHaveBeenCalled();
+    expect(fs.deleteFile).not.toHaveBeenCalled();
+  });
+
   it('treats removing a missing track as success', async () => {
     fs.deleteFile.mockRejectedValueOnce(codedError('OS-PLUG-FILE-0008'));
     await expect(capacitorTrackStore().remove('a')).resolves.toBeUndefined();

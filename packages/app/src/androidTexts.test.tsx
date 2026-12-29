@@ -5,6 +5,8 @@ import type { Language } from '@plansays/text';
 import { applyOperation, makeOperation } from '@plansays/training';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { runnerOn } from '../e2e/runnaExport';
+import { makeExport } from '../../training/src/runna/makeExport.test-helpers';
 import { namesIPhone } from '../../text/src/iPhoneWords.test-helpers';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -118,6 +120,11 @@ vi.mock('./lib/sync/appSync', async (importOriginal) => {
 });
 
 const TODAY = '2026-12-11';
+const runner = runnerOn(TODAY);
+const runnaExport = new File(
+  [makeExport({ orders: [runner.order()], activities: runner.runs })],
+  'export.zip',
+);
 const EASY = '2026-12-11-run-1';
 const TEMPO = '2026-12-13-run-1';
 const RACE = '2027-01-10-race-1';
@@ -197,7 +204,8 @@ type Stop = {
   now?: string; // the day, when it is not TODAY
   app?: Partial<ComponentProps<typeof App>>;
   page?: ReactNode; // in place of the app
-  file?: unknown; // picked for a restore
+  file?: unknown; // picked for a restore, or as it is when it is a file
+  afterFile?: string; // the button to press once the file is read
   address?: string; // typed into the sheet of a server
 };
 
@@ -226,9 +234,13 @@ async function visit(hash: string, stop: Stop) {
   if (stop.file !== undefined) {
     const input = document.querySelector('input[type=file]');
     if (input === null) throw new Error('No field for a file');
-    const file = new File([JSON.stringify(stop.file)], 'plansays.json');
+    const file =
+      stop.file instanceof File
+        ? stop.file
+        : new File([JSON.stringify(stop.file)], 'plansays.json');
     fireEvent.change(input, { target: { files: [file] } });
   }
+  if (stop.afterFile !== undefined) await press(stop.afterFile);
   await waitFor(() => {
     const shown = screen.queryByRole('dialog') ?? document.body;
     expect(saidBy(shown).join(' ')).toMatch(stop.shows);
@@ -535,6 +547,7 @@ const PAGES: Record<Route['name'], Record<string, Stop>> = {
     '/setup/strength': setup(race, 'Strength'),
     '/setup/style': setup(race, 'style'),
     '/setup/preview': setup(race, 'Create plan'),
+    '/setup/import': { shows: 'Choose the zip' },
   },
 };
 
@@ -653,6 +666,13 @@ const SHEETS: Record<string, Record<string, Stop>> = {
   },
   RecheckCard: {
     [at('/today')]: { seed: waitsForCheck, press: ['Check a change again'], shows: 'Drop it' },
+  },
+  TakeoverSheet: {
+    '/setup/import': {
+      file: runnaExport,
+      afterFile: 'Replace my plan',
+      shows: 'It moves to Past plans',
+    },
   },
   RestoreSheet: { [at('/settings/data')]: { file: exampleExport, shows: /\d added/ } },
   DeleteSheet: {

@@ -1,4 +1,10 @@
-import { InvalidRequestError, moveDays, moveSession, plannedId } from '@plansays/engine';
+import {
+  InvalidRequestError,
+  isTakenOver,
+  moveDays,
+  moveSession,
+  plannedId,
+} from '@plansays/engine';
 import type { IsoDate, Plan, RunSession, Session } from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { rebuildNext } from './chain.js';
@@ -9,6 +15,7 @@ import type { OperationBody, PlanChangeBody } from './operation.js';
 import { newChainState } from './plan.js';
 import { fixturePlans } from './plans.test-helpers.js';
 import { canSetStartTime, isStartTime, startTimeOf } from './startTimes.js';
+import { takenOver } from './takeovers.test-helpers.js';
 
 // Week 3 of the benchmark plan runs Mon 7 Dec to Sun 13 Dec 2026
 const TODAY: IsoDate = '2026-12-09';
@@ -178,6 +185,15 @@ describe('setting a start time', () => {
         expect.objectContaining({ problem: { code: 'start-time-logged' } }),
       );
     }
+  });
+
+  it('is off for a workout of the plan before, which was done', () => {
+    const { plan: taken } = takenOver.chain?.current ?? {};
+    const session = taken?.weeks.flatMap((w) => w.sessions).find((s) => s.date === '2026-12-28');
+    if (!taken || !session) throw new Error('No workout');
+    const unlogged = { ...taken, log: [] };
+    expect(isTakenOver(session)).toBe(true);
+    expect(canSetStartTime(unlogged, session, session.date)).toBe(false);
   });
 
   it('is refused without a plan', () => {

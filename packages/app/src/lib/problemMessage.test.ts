@@ -69,6 +69,7 @@ describe('useProblem', () => {
 const READS_A_MESSAGE: Record<string, string> = {
   '../screens/setup/steps/PreviewStep.tsx': 'made by setupMessage',
   '../screens/setup/steps/StartStep.tsx': 'made by setupMessage',
+  '../screens/setup/takeover/ReviewStep.tsx': 'made by setupMessage',
   '../screens/Picker.tsx': 'the developer view',
   './planSource.ts': 'the developer view',
   './planStore.ts': 'kept beside an unreadable plan and never shown',

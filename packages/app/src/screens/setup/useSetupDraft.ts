@@ -16,10 +16,15 @@ export function applyPatch(draft: SetupDraft, patch: DraftPatch): SetupDraft {
 // clear leaves the answers on screen until setup is left
 export function useSetupDraft(
   initial: () => SetupDraft,
-): [SetupDraft, (patch: DraftPatch) => void, () => void] {
+): [
+  SetupDraft,
+  (patch: DraftPatch) => void,
+  clear: () => void,
+  replace: (draft: SetupDraft) => void,
+] {
   const [draft, setDraft] = useState(initial);
   useEffect(() => saveDraft(writeStorage, draft), [draft]);
   const update = useCallback((patch: DraftPatch) => setDraft((d) => applyPatch(d, patch)), []);
   const clear = useCallback(() => clearDraft(writeStorage), []);
-  return [draft, update, clear];
+  return [draft, update, clear, setDraft];
 }

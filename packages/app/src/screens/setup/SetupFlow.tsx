@@ -110,6 +110,8 @@ export const SetupFlow: FC<{
         <Button
           disabled={!canContinue}
           onClick={onFirstClick(() => {
+            // Going on from here is a new plan, not one taken over
+            if (draft.takeover !== undefined) update({ takeover: undefined });
             if (next !== undefined) pushHash(setupHash(next));
           })}
         >

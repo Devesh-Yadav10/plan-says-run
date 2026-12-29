@@ -838,6 +838,20 @@ week, fitness, start date, strength, style, then the preview.
   Create plan asks first when it replaces a plan.
   - A plan that can't be built says why in a notice, with a button to the answer to change.
   - The weeks of the chart open nothing here.
+- **Coming from Runna:** a row in its own panel below the plan kinds, and one in Your data. Its pages have
+  no progress line, as each has one way back.
+  - **Choosing the file:** three numbered steps, a line with a lock on where the file goes, and the button.
+    The button counts while the file is read. A problem is a notice above the steps.
+  - **Review:** the race as the title and the week you go on in. Then the open question about injuries with
+    its chips, other open questions as rows, the weekly chart, the distance the plan goes on from, warnings,
+    the coming four weeks, what comes in, what stays out, and "Built from" with where each answer comes from
+    in the second line. A row opens its setup step, with Done instead of Continue.
+  - **Buttons:** Create plan, Replace my plan or Update my plan, off while a question is open, and the quiet
+    "Only add my runs" below it. Replacing asks in a sheet that offers the export first.
+  - **After it:** Today, with a notice of what came in until it is closed.
+  - A workout done in the plan before shows as done, with "You did this workout in your plan before Plan Says
+    Run." as its reason. It can't move, be shortened or be marked as skipped, and has no choice of where to
+    run. Its weeks say "Earlier plan".
 - **Second plan:** the same steps with your last answers filled in. A plan after the current one shows
   its start date instead of asking for it.
 - **Not built yet:**
@@ -1038,7 +1052,7 @@ here. Back goes to Settings.
 
 **Your data page** (T5): the round back button and the title, then Export everything (JSON) and
 Export runs (CSV), through the share sheet on iPhone and a dialog that asks where to save on Android,
-Restore from a file with a preview, and Delete my data.
+Bring your data from Runna, Restore from a file with a preview, and Delete my data.
 Their sheets open from here. Delete's sheet lists what is deleted and what isn't, and offers the export
 first. While one runs, the others are off. A note says what the files hold, and a message how it
 ended. Back goes to Settings. After a restore or a delete the page is replaced by Today, so Back

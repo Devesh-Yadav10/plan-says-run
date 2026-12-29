@@ -1,6 +1,7 @@
 import type { IsoDate } from '@plansays/engine';
 import type { Browser, Page } from '@playwright/test';
 import { tab } from '../e2e/helpers';
+import { choose, runnerOn } from '../e2e/runnaExport';
 import { expect, skipSplash, test } from '../e2e/test';
 import { buildExample } from '../src/demo/example';
 import { ACCOUNT } from './account';
@@ -120,4 +121,22 @@ test('says so when a change cannot be sent, and sends it once the server is back
   await page.getByRole('button', { name: 'Try again' }).first().click();
   expect((await sent).status()).toBe(200);
   await expect(page.getByText(/isn't saved yet/)).toHaveCount(0);
+});
+
+test('a plan from Runna reaches the server and another browser', async ({ page, browser }) => {
+  await page.goto('/#/settings/data');
+  await page.getByRole('link', { name: 'Bring your data from Runna' }).click();
+  await expect(page.getByText(/goes to your own server/)).toBeVisible();
+  await choose(page, runnerOn(today));
+  await page.getByRole('button', { name: 'Replace my plan' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Replace my plan' }).click();
+  await expect(page.getByText('15 runs came in from Runna.')).toBeVisible();
+  await expect(page.getByText(/saved yet/)).toHaveCount(0);
+
+  const other = await secondBrowser(browser);
+  await tab(other, 'Plan').click();
+  await expect(other.getByText(/^Harbour Loop,/)).toBeVisible();
+  await expect(other.getByRole('list', { name: 'Week 6 days' })).toBeVisible();
+  await other.context().close();
+  expect((await stored(page)).local).not.toContain('plansays.plan');
 });

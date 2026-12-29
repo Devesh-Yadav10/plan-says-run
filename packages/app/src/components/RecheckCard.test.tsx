@@ -1,6 +1,6 @@
 import { textFor } from '@plansays/text';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import type { IsoDate } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import {
   applyOperation,
   changeNote,
@@ -227,7 +227,18 @@ describe('RecheckPreview', () => {
       { today, at: '2026-12-20T09:00:00.000Z' },
       [],
     );
-    expect(heldOn(server, server, op)).toEqual({ kind: 'start', request, unit: 'km' });
+    expect(heldOn(server, server, op)).toEqual({
+      kind: 'start',
+      request,
+      unit: 'km',
+      isUpdate: false,
+    });
+    const { chain } = server;
+    if (!chain) throw new Error('No plan');
+    const { current } = chain;
+    const plan = { ...current.plan, takeover: { source: 'plan-w' } } as Plan;
+    const again = { ...server, chain: { ...chain, current: { ...current, plan } } };
+    expect(heldOn(again, again, op)).toMatchObject({ kind: 'start', isUpdate: true });
   });
 
   it('a held new plan says what it starts and offers Apply and Drop it', async () => {

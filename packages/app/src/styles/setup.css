@@ -11,6 +11,11 @@
   align-items: center;
   gap: 14px;
   min-height: 44px;
+
+  /* Also without a progress line between them */
+  & > :last-child:not(:first-child) {
+    margin-left: auto;
+  }
 }
 
 .setup-progress {
@@ -534,6 +539,69 @@ legend.setup-label {
   gap: 10px;
 
   & .welcome-note {
+    text-align: center;
+  }
+
+  & .button-quiet {
+    background: none;
+  }
+}
+
+/* Coming from another app */
+.takeover-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+
+  & > li {
+    display: flex;
+    gap: var(--space-3);
+    font-size: calc(16 * var(--u));
+    line-height: calc(22 * var(--u));
+    counter-increment: step;
+  }
+
+  & > li::before {
+    flex: none;
+    min-width: calc(12 * var(--u));
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+    color: var(--ink-2);
+    content: counter(step);
+  }
+}
+
+.takeover-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
+  list-style: none;
+}
+
+.takeover-question {
+  font-size: calc(17 * var(--u));
+  line-height: calc(24 * var(--u));
+  font-weight: 600;
+
+  & + .setup-why-inline {
+    margin: 2px 0 var(--space-3);
+  }
+}
+
+.takeover-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  & .setup-hint {
     text-align: center;
   }
 

@@ -55,13 +55,16 @@ export const isStravaCopy = (a: Json): boolean =>
 
 export const isRun = (a: Json): boolean => /(?:^|_)RUN$/.test(textOf(a.type) ?? '');
 
+// A phone names the file of a recording after the id, so nothing that could lead elsewhere
+const ID = /^[\w.:-]+$/;
+
 // undefined without an id, a type or its times, or when it is still to come
 export function timedOf(a: Json, today: IsoDate): Timed | undefined {
   const id = textOf(a.id);
   const startMs = numberIn(a.createdOn, 1, LAST_MS);
   const { movingTime, totalTime } = objectOf(a.summary);
   const total = positive(totalTime) ?? positive(movingTime);
-  if (id === undefined || textOf(a.type) === undefined) return undefined;
+  if (id === undefined || !ID.test(id) || textOf(a.type) === undefined) return undefined;
   if (startMs === undefined || total === undefined || total > LAST_MS) return undefined;
   const moving = Math.min(positive(movingTime) ?? total, total);
   const offsetMs = numberIn(a.tzOffset, -MAX_OFFSET_MS, MAX_OFFSET_MS) ?? 0;

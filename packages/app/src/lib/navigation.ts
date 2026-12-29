@@ -1,8 +1,8 @@
 import { isChangingPage } from './pageTransition';
 import { parseHash } from './route';
 import { followSheets, isSheetOpen } from './sheets';
-import type { Route } from './route';
-import type { Place as NamedPlace, SetupStep } from '@plansays/text';
+import type { Route, SetupPage } from './route';
+import type { Place as NamedPlace } from '@plansays/text';
 
 export type NavKind = 'push' | 'pop' | 'tab' | 'replace';
 
@@ -440,7 +440,7 @@ export function followPlace(listener: (place: Place) => void): () => void {
 
 // The Back of the setup step on screen, which depends on its answers. Every other page with a Back
 // goes to the page it came from
-let setupBack: { step: SetupStep; parent: string; options: BackOptions } | undefined;
+let setupBack: { step: SetupPage; parent: string; options: BackOptions } | undefined;
 let onSwipe: ((allowed: boolean) => void) | undefined;
 let told: boolean | undefined;
 
@@ -463,7 +463,7 @@ function tellSwipe() {
 
 // The Back of a setup step calls goBack(parent, options), until the returned function is called
 export function showSetupBack(
-  step: SetupStep,
+  step: SetupPage,
   parent: string,
   options: BackOptions = {},
 ): () => void {

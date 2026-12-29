@@ -205,6 +205,8 @@ export function serverText(
       },
       start: (request, unit) =>
         `Ezzel új terv indul: ${planName(request, unit)}. Ez a szervereden lévő terv helyébe lép.`,
+      update: (request, unit) =>
+        `Ez a Runnából frissíti a szervereden lévő tervet: ${planName(request, unit)}.`,
       notShown:
         'A terved egy másik eszközön megváltozott, mióta ezt a módosítást megadtad. A szervereden lévő tervhez nem tudjuk megmutatni, mit változtatna.',
       failed: {

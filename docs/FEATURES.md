@@ -32,6 +32,25 @@ you [build it yourself](SELF_HOSTING.md#build-the-iphone-app).
 - **What comes next.** After a race, recovery weeks follow by themselves, then easy running until you
   pick a new goal. You can also set up the next plan while the current one is still going.
 
+## Coming from Runna
+
+This is experimental: it hasn't been tried with many exports yet.
+
+- **Go on where you are.** Ask Runna for your data, in its app under your profile, "Download your data",
+  and choose the zip here, when you start a plan or under Settings, Your data. If your race plan there is
+  still going, you go on in the same week, with the same race and running days.
+- **What comes along.** Your runs with their distance, time, climb and average heart rate, and with their pace and
+  heart rate curves where the file has a recording. Your other activities, and the workouts you have done,
+  which count as done in your plan.
+- **What is new.** The workouts still ahead are planned anew, from what you have run in the last weeks.
+  After a week or more off, it offers to ease you back in.
+- **You see it first.** What comes in, what stays out, what is still asked and the coming weeks. Nothing is
+  added before you tap Create plan.
+- **With a plan here already.** Replace it, and it moves to your past plans, or add only your runs. A newer
+  export of the same plan brings yours up to date, and no run comes in twice.
+- **What stays out.** Activities that Runna got from Strava. A plan without a race, or one that is over,
+  brings its runs, and its answers fill in the setup of a new plan.
+
 ## Your training week
 
 - **Today.** The day's session with its time and pace, its steps a tap away, and any other day of the

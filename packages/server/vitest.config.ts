@@ -10,5 +10,6 @@ export default defineConfig({
       '@plansays/training': fileURLToPath(new URL('../training/src/index.ts', import.meta.url)),
     },
   },
-  test: { globals: true },
+  // The long tests take up to 6 seconds on a slow CI machine
+  test: { globals: true, testTimeout: 20_000 },
 });

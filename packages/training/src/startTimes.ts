@@ -1,4 +1,10 @@
-import { InvalidRequestError, logFor, plannedId, renamedSessions } from '@plansays/engine';
+import {
+  InvalidRequestError,
+  isTakenOver,
+  logFor,
+  plannedId,
+  renamedSessions,
+} from '@plansays/engine';
 import type { IsoDate, Plan, Session } from '@plansays/engine';
 import type { advance } from './chain.js';
 import type { TrainingDocument } from './document.js';
@@ -26,7 +32,7 @@ export const startTimeOf = (
 };
 
 export const canSetStartTime = (plan: Plan, session: Session, today: IsoDate): boolean =>
-  session.date >= today && logFor(plan, session.id) === undefined;
+  session.date >= today && !isTakenOver(session) && logFor(plan, session.id) === undefined;
 
 function withStartTimes(doc: TrainingDocument, times: StartTimes): TrainingDocument {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

@@ -20,6 +20,7 @@ import {
   InvalidRequestError,
   STANDARD_DISTANCES,
   distanceMetres,
+  isTakenOver,
   linkableRuns,
   logFor,
   plannedId,
@@ -307,6 +308,8 @@ function RunPage({
   const pending = pendingTreadmill.find((t) => t.sessionId === run.id);
   const log = logFor(plan, run.id);
   const record = runs.find((r) => r.id === log?.runId);
+  // A workout of the plan before was done, also when its run is gone
+  const isDone = isTakenOver(run);
   const ctx = { plan, today, pendingIds };
   const hero = useSessionHero(run, ctx, record, mode);
   // An open session can be linked before its day, to a run made earlier
@@ -318,7 +321,7 @@ function RunPage({
   return (
     <Page {...page} session={run} ctx={ctx} hero={hero}>
       {/* Kept on the device that sends the workout to a watch, so not in the web view */}
-      {!readOnly && !__SERVED__ && (
+      {!readOnly && !__SERVED__ && !isDone && (
         <Segmented
           label={labels.whereYouRun}
           options={MODES.map((value) => ({ value, label: labels.where[value] }))}
@@ -329,7 +332,7 @@ function RunPage({
       <Panel label={labels.steps}>
         <StepList session={run} mode={mode} />
       </Panel>
-      {!readOnly && !log && !pending && (
+      {!readOnly && !log && !pending && !isDone && (
         <Panel>
           <WatchStatus state={watch} session={run} today={today} onTurnOn={onTurnOn} />
         </Panel>

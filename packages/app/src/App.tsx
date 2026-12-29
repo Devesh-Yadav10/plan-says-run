@@ -65,6 +65,7 @@ import type {
   OperationBody,
   PlanChangeBody,
   StartTime,
+  Takeover,
   TrainingDocument,
 } from '@plansays/training';
 import { isStopped, useCalendarSync } from './lib/calendar/useCalendarSync';
@@ -97,6 +98,7 @@ import { requestToDraft } from './lib/setup/draft';
 import { saveDraft } from './lib/setup/storage';
 import {
   flushStorage,
+  hasRoomFor,
   onStorageWriteError,
   readStorage,
   readWriteStorage,
@@ -109,6 +111,8 @@ import { retryStoredFormat } from './lib/storedFormat';
 import { appConnectFlow } from './lib/sync/appSync';
 import type { RefusedChange } from './lib/sync/queue';
 import { useSync } from './lib/sync/useSync';
+import { broughtText, saveTakeover } from './lib/takeover/save';
+import type { TakeoverSaved } from './lib/takeover/save';
 import { useLanguageSetting, useText } from './lib/text';
 import { createTrainingStore, loadTrainingDocument } from './lib/trainingStore';
 import type { Saved, TrainingStore } from './lib/trainingStore';
@@ -140,6 +144,7 @@ import type { HealthPast } from './screens/SettingsHealth';
 import { SettingsServer } from './screens/SettingsServer';
 import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
+import type { SaveTakeover } from './screens/setup/takeover/TakeoverFlow';
 import { Today } from './screens/Today';
 import { TodayNoPlan } from './screens/TodayNoPlan';
 import { Welcome } from './screens/Welcome';
@@ -267,6 +272,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const [resultUnarchived, setResultUnarchived] = useState<string>();
   // Cleared once the runner lines up a plan again
   const [linedDropped, setLinedDropped] = useState(loaded.linedDropped);
+  // What came in from another app, until the runner has seen it
+  const [brought, setBrought] = useState<Extract<TakeoverSaved, { kind: 'saved' }>>();
+  // The training before the first try to store it, for the count
+  const firstTry = useRef<{ takeover: Takeover; doc: TrainingDocument }>(undefined);
   // Changed to start setup again from the stored draft
   const [setupKey, setSetupKey] = useState(0);
   // Without a plan the watch is asked about only once the runner turns it on in Settings
@@ -795,6 +804,28 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     leaveSetup(toHash({ name: 'today' }, defaultDate(next.plan, localToday(now))));
   };
 
+  // Stored in portions, each sent to a server as it is stored; the plan comes last
+  const takeOver: SaveTakeover = async (takeover, taken, onProgress) => {
+    if (firstTry.current?.takeover !== takeover) firstTry.current = { takeover, doc: store.doc() };
+    const result = await saveTakeover(
+      takeover,
+      taken,
+      {
+        doc: store.doc,
+        since: firstTry.current.doc,
+        dispatch: dispatchOp,
+        dispatchRuns,
+        saveAll: store.saveAll,
+        operation,
+        hasRoomFor,
+      },
+      new Date(),
+      onProgress,
+    );
+    if (result.kind === 'saved') setBrought(result);
+    return result;
+  };
+
   if (noPage) return null;
 
   if (welcoming) {
@@ -1074,6 +1105,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   })();
   const notices: AppNotice[] = [
     ...(serverNotice ? [serverNotice] : []),
+    // About what Today now shows, so not on every page until it is closed
+    ...(brought && route.name === 'today'
+      ? [
+          {
+            ...notice('brought', broughtText(brought, text)),
+            action: { label: text.shared.done, onPress: () => setBrought(undefined) },
+          },
+        ]
+      : []),
     ...(unreadable ? [notice('unreadable', words.unreadable)] : []),
     ...(blocked !== undefined ? [notice('notSaving', words.notSaving[blocked])] : []),
     ...(!unreadable && !loadedPlan && noPlanNotice !== undefined
@@ -1497,6 +1537,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             currentPlan={plan}
             onCreate={selectRequest}
             onLineUp={lineUpNext}
+            takeover={{
+              doc,
+              waiting: pendingIds,
+              hasServer: __SERVED__ || server.sync?.connection() !== undefined,
+              onTakeOver: takeOver,
+            }}
           />
         )}
       </main>

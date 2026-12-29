@@ -83,11 +83,11 @@ const withoutRepeats = (results: readonly RaceResult[]): RaceResult[] =>
   });
 
 // What a Runna export holds, read on the device: only the plans, the workouts, the birth date and the
-// unit. Throws NotRunnaExportError for another zip, and ZipError for no zip or one it can't read
+// unit. onProgress is waited for, so a host can show it. Throws NotRunnaExportError for another zip, and ZipError for no zip or one it can't read
 export async function readRunnaExport(
   file: Blob,
   today: IsoDate,
-  onProgress?: (done: number, of: number) => void,
+  onProgress?: (done: number, of: number) => unknown,
 ): Promise<Takeover> {
   const zip = await openZip(file);
   const orders = ordersOf(await list(zip, 'orders.json', MAX_JSON_BYTES));
@@ -157,7 +157,7 @@ export async function readRunnaExport(
 
   for (const [i, a] of found.entries()) {
     if (!(await take(a))) left.unreadable += 1;
-    onProgress?.(i + 1, found.length);
+    await onProgress?.(i + 1, found.length);
   }
 
   const answers = order && answersOf(order, today);

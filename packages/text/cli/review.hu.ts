@@ -27,6 +27,7 @@ export const HUNGARIAN: ReviewWords = {
     setupStrength: 'Új terv: erősítés',
     setupStyle: 'Új terv: edzésstílus',
     setupPreview: 'Új terv: előnézet és a válaszaid',
+    takeover: 'Új terv: áthozás a Runnából',
     buttons: 'Fülek, vissza gombok, közös gombok',
     today: 'Ma',
     suggestions: 'Ma: javaslatok',

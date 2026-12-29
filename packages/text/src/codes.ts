@@ -49,6 +49,16 @@ export type SetupStep =
   | 'style'
   | 'preview';
 
+// A page for a plan that goes on from another app
+export type TakeoverStep = 'import' | 'review' | 'distance';
+
+// Why a file from another app could not be taken over
+export type TakeoverProblem =
+  'notRunna' | 'damaged' | 'tooLarge' | 'unsupported' | 'failed' | 'noRoom' | 'notSaved';
+
+// Where an answer for that plan comes from
+export type AnswerSource = 'file' | 'suggestion' | 'planHere';
+
 // A day a new plan can start on; earliest: the first that fits a race far away
 export type StartChoice = 'today' | 'tomorrow' | 'nextMonday' | 'earliest';
 

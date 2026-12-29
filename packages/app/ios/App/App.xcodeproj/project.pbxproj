@@ -28,6 +28,7 @@
 		5F0A1D00000000000000A6F2 /* LaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A6F1 /* LaunchTests.swift */; };
 		5F0A1D00000000000000A5F2 /* ExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A5F1 /* ExportTests.swift */; };
 		5F0A1D00000000000000A5F4 /* RestoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A5F3 /* RestoreTests.swift */; };
+		5F0A1D00000000000000A7F6 /* RunnaImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A7F5 /* RunnaImportTests.swift */; };
 		5F0A1D00000000000000A5F6 /* DeleteDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A5F5 /* DeleteDataTests.swift */; };
 		5F0A1D00000000000000A5F8 /* ServerConnectUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A5F7 /* ServerConnectUITests.swift */; };
 		5F0A1D00000000000000A7F2 /* ActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A7F1 /* ActivityTests.swift */; };
@@ -82,6 +83,7 @@
 		5F0A1D00000000000000A6F1 /* LaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A5F1 /* ExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A5F3 /* RestoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestoreTests.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000A7F5 /* RunnaImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnaImportTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A5F5 /* DeleteDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteDataTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A5F7 /* ServerConnectUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectUITests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A7F1 /* ActivityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityTests.swift; sourceTree = "<group>"; };
@@ -185,6 +187,7 @@
 				5F0A1D00000000000000A6F1 /* LaunchTests.swift */,
 				5F0A1D00000000000000A5F1 /* ExportTests.swift */,
 				5F0A1D00000000000000A5F3 /* RestoreTests.swift */,
+				5F0A1D00000000000000A7F5 /* RunnaImportTests.swift */,
 				5F0A1D00000000000000A5F5 /* DeleteDataTests.swift */,
 				5F0A1D00000000000000A5F7 /* ServerConnectUITests.swift */,
 				5F0A1D00000000000000A7F1 /* ActivityTests.swift */,
@@ -403,6 +406,7 @@
 				5F0A1D00000000000000A6F2 /* LaunchTests.swift in Sources */,
 				5F0A1D00000000000000A5F2 /* ExportTests.swift in Sources */,
 				5F0A1D00000000000000A5F4 /* RestoreTests.swift in Sources */,
+				5F0A1D00000000000000A7F6 /* RunnaImportTests.swift in Sources */,
 				5F0A1D00000000000000A5F6 /* DeleteDataTests.swift in Sources */,
 				5F0A1D00000000000000A5F8 /* ServerConnectUITests.swift in Sources */,
 				5F0A1D00000000000000A7F2 /* ActivityTests.swift in Sources */,

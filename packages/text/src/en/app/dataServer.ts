@@ -263,6 +263,9 @@ export function serverText(
       // Applying the change would start this plan
       start: (request: PlanRequest, unit: DistanceUnit) =>
         `This starts ${newPlan(request, unit)} in place of the plan on your server.`,
+      // Applying the change would bring a plan taken over before up to date
+      update: (request: PlanRequest, unit: DistanceUnit) =>
+        `This updates the plan on your server from Runna: ${planName(request, unit)}.`,
       notShown:
         "Your plan changed on another device since you made this. This change can't be shown on your server's plan.",
       failed: {

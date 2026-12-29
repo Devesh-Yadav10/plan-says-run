@@ -33,7 +33,7 @@ type Translated = (typeof TRANSLATED)[number];
 const SAME: Record<Translated, Record<string, readonly string[]>> = {
   hu: {
     units: ['km', 'mi', 'bpm'],
-    names: ['openGym', 'VDOT', 'MPL', 'JSON', 'CSV'],
+    names: ['openGym', 'VDOT', 'MPL', 'JSON', 'CSV', 'Runna'],
     // Runners use the English word
     'terms of runners': ['taper', 'fartlek'],
     months: ['jan', 'nov', 'dec', 'december'],
@@ -42,7 +42,7 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
   },
   de: {
     units: ['km', 'min', 'bpm'],
-    names: ['openGym', 'VDOT', 'MPL', 'JSON', 'CSV'],
+    names: ['openGym', 'VDOT', 'MPL', 'JSON', 'CSV', 'Runna'],
     // Runners use the English word
     'terms of runners': ['Pace', 'Paces', 'Pace-Check', 'Tempo'],
     distances: ['Marathon'],
@@ -52,6 +52,7 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
     'spelled the same': [
       'an',
       'App',
+      'Bring', // of bringen
       'Browser',
       'Details',
       'in',

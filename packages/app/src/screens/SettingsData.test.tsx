@@ -68,6 +68,13 @@ describe('SettingsData', () => {
     ]);
   });
 
+  it('leads to the import of a plan from another app, also in the view of a server', () => {
+    render(<SettingsData date="2026-12-15" version="1.0.0" exportOnly />);
+    expect(
+      screen.getByRole('link', { name: 'Bring your data from Runna' }).getAttribute('href'),
+    ).toBe('#/setup/import');
+  });
+
   it('starts the export of the row that is tapped', () => {
     render(<SettingsData date="2026-12-15" version="1.0.0" />);
     fireEvent.click(screen.getByRole('button', { name: /^Export everything/ }));

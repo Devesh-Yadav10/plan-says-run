@@ -20,7 +20,11 @@ export class TrackRefusedError extends Error {
 export const TRACKS_FOLDER = 'plansays-tracks';
 
 export function capacitorTrackStore(): TrackStore {
-  const path = (id: string) => `${TRACKS_FOLDER}/${id}.json`;
+  // Ids come from imported files too
+  const path = (id: string) => {
+    if (/[/\\]|\.\./.test(id)) throw new Error('Not a track id');
+    return `${TRACKS_FOLDER}/${id}.json`;
+  };
   return {
     async read(id) {
       try {

@@ -12,6 +12,7 @@ type NoticeCode =
   | 'resultUnarchived'
   | 'nextNotRestored'
   | 'archiveFailed'
+  | 'brought'
   | 'server'
   | `refused-${number}`;
 export type AppNotice = {

@@ -27,6 +27,7 @@ export const GERMAN: ReviewWords = {
     setupStrength: 'Neuer Plan: Krafttraining',
     setupStyle: 'Neuer Plan: Trainingsstil',
     setupPreview: 'Neuer Plan: Vorschau und deine Antworten',
+    takeover: 'Neuer Plan: Umzug von Runna',
     buttons: 'Tabs, Zurück-Buttons und gemeinsame Buttons',
     today: 'Heute',
     suggestions: 'Heute: Vorschläge',
