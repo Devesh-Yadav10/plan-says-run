@@ -70,6 +70,8 @@ export function problemText(f: Format): ProblemText {
       }
       case 'plan-too-long':
         return `Der Wettkampf ist noch zu weit weg. Sinnvoll ist ein Start frühestens am ${f.date(problem.params.start, 'long')}.`;
+      case 'plan-not-begun':
+        return 'Dieser Plan hat noch nicht begonnen. Übernimm ihn ab seinem ersten Tag.';
       case 'race-before-start':
         return 'Das Wettkampfdatum muss nach dem Startdatum liegen.';
       case 'recovery-before-race':
@@ -158,6 +160,8 @@ export function problemText(f: Format): ProblemText {
         return `Einen Testlauf kannst du nicht ${DO[problem.params.action]}.`;
       case 'session-logged':
         return `Eine eingetragene Einheit kannst du nicht ${DO[problem.params.action]}.`;
+      case 'taken-over':
+        return 'Diese Einheit hast du in deinem früheren Plan gemacht, deshalb bleibt sie, wie sie ist.';
       case 'cannot-shorten':
         return 'Diese Einheit lässt sich nicht kürzen.';
       case 'shorten-not-positive':

@@ -75,6 +75,8 @@ export function nearestStandard(distance: Distance): StandardDistance {
 export function racePhases(
   req: RaceRequest,
   runWalkWeeksNeeded: number,
+  // The weeks of a plan made elsewhere count from its own start, however long ago that is
+  takenOver = false,
 ): {
   phases: { name: PhaseName; startWeek: number; endWeek: number }[];
   warnings: Reason[];
@@ -84,7 +86,8 @@ export function racePhases(
   const n = daysBetween(mondayOf(addDays(req.startDate, 6)), mondayOf(req.race.date)) / 7 + 1;
   const { floor, min, max } = PLAN_WEEKS[key];
   if (n < floor) throw new PlanTooShortError(n, floor);
-  if (n > max) throw new PlanTooLongError(addDays(mondayOf(req.race.date), -(max - 1) * 7));
+  if (n > max && !takenOver)
+    throw new PlanTooLongError(addDays(mondayOf(req.race.date), -(max - 1) * 7));
 
   const warnings: Reason[] = [];
   const taper = TAPER_WEEKS[key];

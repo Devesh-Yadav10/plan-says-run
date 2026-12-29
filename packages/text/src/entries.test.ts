@@ -107,6 +107,7 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
       'progress.run.reps.column.pace',
       'progress.run.splits.pace',
       'progress.run.zones.name',
+      'runName.taken-tempo',
       'server.connect.assistant.category.plan',
       'sessionName.race[3]',
       'settings.theme.option.system',

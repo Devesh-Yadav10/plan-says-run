@@ -26,6 +26,7 @@ const WEEK_SCOPED: Record<WeekScopedCode, true> = {
   MOVED_STRENGTH_AFTER_LONG: true,
   MOVED_STRENGTH_BEFORE_HARD: true,
   MOVED_RUN_UNAVAILABLE: true,
+  TAKEOVER_LIGHTER_WEEK: true,
 };
 
 export const isWeekScoped = (reason: Reason): reason is WeekScopedReason =>

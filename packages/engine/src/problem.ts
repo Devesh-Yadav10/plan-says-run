@@ -23,6 +23,7 @@ export interface ProblemParams {
 
   readonly 'plan-too-short': { readonly minWeeks: number; readonly availableWeeks: number };
   readonly 'plan-too-long': { readonly start: IsoDate };
+  readonly 'plan-not-begun': undefined;
   readonly 'race-before-start': undefined;
   readonly 'recovery-before-race': undefined;
   readonly 'race-distance-range': { readonly maxM: number };
@@ -49,6 +50,7 @@ export interface ProblemParams {
 
   readonly 'session-not-in-plan': undefined;
   readonly 'session-past': undefined;
+  readonly 'taken-over': undefined;
   readonly 'start-time-logged': undefined;
   readonly 'move-after-plan': { readonly until: IsoDate };
   readonly 'move-race': undefined;
@@ -194,6 +196,7 @@ const CHECKS: {
   'date-outside-plan': { date },
   'plan-too-short': { minWeeks: number, availableWeeks: number },
   'plan-too-long': { start: day },
+  'plan-not-begun': null,
   'race-before-start': null,
   'recovery-before-race': null,
   'race-distance-range': { maxM: number },
@@ -217,6 +220,7 @@ const CHECKS: {
   'no-week-left': { after: among('result', 'today') },
   'session-not-in-plan': null,
   'session-past': null,
+  'taken-over': null,
   'start-time-logged': null,
   'move-after-plan': { until: day },
   'move-race': null,

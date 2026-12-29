@@ -266,6 +266,14 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
           ? `After this long off, the plan may need rethinking. ${advice}`
           : `This leaves little time before race day. ${advice}`;
       }
+      case 'TAKEN_OVER':
+        return 'You did this workout in your plan before Plan Says Run.';
+      case 'TAKEOVER_FEW_RUNS':
+        return 'There are few runs from the last weeks, so check the weekly distance the plan goes on from.';
+      case 'TAKEOVER_PAUSE':
+        return `You haven't run for ${reason.params.daysOff} days.`;
+      case 'TAKEOVER_LIGHTER_WEEK':
+        return `The plan makes week ${reason.params.week} lighter, because the weeks before it were all full ones.`;
       case 'HOT_DAY': {
         const { celsius, pct, paces } = reason.params;
         const heat = measures.heat(celsius, unit);

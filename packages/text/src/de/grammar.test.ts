@@ -214,6 +214,10 @@ describe('session names in a sentence', () => {
       'deinen lockeren Spaziergang',
       'deinem lockeren Spaziergang',
     ],
+    'taken-tempo': ['das Tempo', 'dein Tempo', 'deinem Tempo'],
+    'taken-intervals': ['die Intervalle', 'deine Intervalle', 'deinen Intervallen'],
+    'taken-race': ['der Wettkampf', 'deinen Wettkampf', 'deinem Wettkampf'],
+    'taken-run': ['der Lauf', 'deinen Lauf', 'deinem Lauf'],
   };
 
   it.each(RUN_NAME_IDS)('%s', (id) => {

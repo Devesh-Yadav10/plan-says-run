@@ -136,6 +136,7 @@ describe('weeks', () => {
       shortened: 'Rövidítve',
       away: 'Távollét',
       easing: 'Kímélő hét',
+      takenOver: 'Korábbi terv',
       tuneUp: 'Felkészülési verseny',
       return: 'Fokozatos visszatérés',
     });

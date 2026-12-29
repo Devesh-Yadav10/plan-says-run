@@ -112,6 +112,10 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   },
   REALIGN_LATE: { code: 'REALIGN_LATE', params: { daysOff: 14, goal: true } },
   HOT_DAY: { code: 'HOT_DAY', params: { celsius: 27, pct: 3.1, paces: true } },
+  TAKEN_OVER: { code: 'TAKEN_OVER' },
+  TAKEOVER_FEW_RUNS: { code: 'TAKEOVER_FEW_RUNS' },
+  TAKEOVER_PAUSE: { code: 'TAKEOVER_PAUSE', params: { daysOff: 12 } },
+  TAKEOVER_LIGHTER_WEEK: { code: 'TAKEOVER_LIGHTER_WEEK', params: { week: 6 } },
   ALTITUDE: {
     code: 'ALTITUDE',
     params: { metres: 2000, pct: 6, paces: true, reps: true },
@@ -119,6 +123,20 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
 };
 
 describe('explain', () => {
+  it('says where a finished workout comes from and what a takeover noticed', () => {
+    const text = (
+      code: 'TAKEN_OVER' | 'TAKEOVER_FEW_RUNS' | 'TAKEOVER_PAUSE' | 'TAKEOVER_LIGHTER_WEEK',
+    ) => explain(SAMPLES[code], 'km');
+    expect(text('TAKEN_OVER')).toBe('You did this workout in your plan before Plan Says Run.');
+    expect(text('TAKEOVER_FEW_RUNS')).toBe(
+      'There are few runs from the last weeks, so check the weekly distance the plan goes on from.',
+    );
+    expect(text('TAKEOVER_PAUSE')).toBe("You haven't run for 12 days.");
+    expect(text('TAKEOVER_LIGHTER_WEEK')).toBe(
+      'The plan makes week 6 lighter, because the weeks before it were all full ones.',
+    );
+  });
+
   it.each(Object.values(SAMPLES))('renders $code as filled-in English', (reason) => {
     const text = explain(reason, 'km');
     expect(text.trim().length).toBeGreaterThan(0);

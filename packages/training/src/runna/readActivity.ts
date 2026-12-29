@@ -8,10 +8,10 @@ import type {
   RunRecord,
   RunSteps,
   Step,
+  TakenKind,
 } from '@plansays/engine';
 import { recordOf } from '../runImport.js';
 import type { FoundTrackPoint } from '../runImport.js';
-import type { TakenKind } from '../takeover.js';
 import { raceDistance } from './readPlan.js';
 import { checked, lookUp, numberIn, numberOf, objectOf, positive, textOf } from './values.js';
 import type { Json } from './values.js';

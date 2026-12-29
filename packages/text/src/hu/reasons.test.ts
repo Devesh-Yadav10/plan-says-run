@@ -356,6 +356,17 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
       'Túl meleg van a céltempókhoz (91 °F). Fuss intenzitás és pulzus alapján.',
     ],
   ],
+  TAKEN_OVER: [[NONE, 'Ezt az edzést a Plan Says Run előtti tervedben végezted el.']],
+  TAKEOVER_FEW_RUNS: [
+    [
+      NONE,
+      'Az utóbbi hetekből kevés futásod van, ezért nézd meg, mekkora heti távból indul ki a terv.',
+    ],
+  ],
+  TAKEOVER_PAUSE: [[{ daysOff: 12 }, '12 napja nem futottál.']],
+  TAKEOVER_LIGHTER_WEEK: [
+    [{ week: 6 }, 'A 6. hét könnyebb, mert az előtte lévő hetek mind teljesek voltak.'],
+  ],
   ALTITUDE: [
     [
       { metres: 2000, pct: 6, paces: true, reps: true },

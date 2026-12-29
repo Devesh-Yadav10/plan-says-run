@@ -123,6 +123,7 @@ describe('weeks', () => {
       shortened: 'Gekürzt',
       away: 'Unterwegs',
       easing: 'Schonung',
+      takenOver: 'Früherer Plan',
       tuneUp: 'Testwettkampf',
       return: 'Wiederaufbau',
     });

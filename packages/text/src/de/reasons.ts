@@ -263,6 +263,14 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
           ? `Nach einer so langen Pause solltest du den Plan vielleicht überdenken. ${advice}`
           : `Damit bleibt wenig Zeit bis zum Wettkampf. ${advice}`;
       }
+      case 'TAKEN_OVER':
+        return 'Diese Einheit hast du in deinem Plan vor Plan Says Run gemacht.';
+      case 'TAKEOVER_FEW_RUNS':
+        return 'Aus den letzten Wochen gibt es nur wenige Läufe. Prüf deshalb, von wie viel Distanz pro Woche der Plan ausgeht.';
+      case 'TAKEOVER_PAUSE':
+        return `Du bist seit ${reason.params.daysOff} Tagen nicht gelaufen.`;
+      case 'TAKEOVER_LIGHTER_WEEK':
+        return `Woche ${reason.params.week} ist leichter, weil die Wochen davor alle voll waren.`;
       case 'HOT_DAY': {
         const { celsius, pct, paces } = reason.params;
         const heat = measures.heat(celsius, unit);

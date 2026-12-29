@@ -6,26 +6,16 @@ import type {
   Level,
   RaceResult,
   RunRecord,
-  RunSteps,
   StrengthPrefs,
+  TakenWorkout,
   Weekday,
 } from '@plansays/engine';
 
 // What a runner brings from another app, in our own terms: nothing here or after it knows which app
 // it was. A fact that is absent is asked
 
-export type TakenKind =
-  'easy' | 'long' | 'tempo' | 'intervals' | 'sharpener' | 'timeTrial' | 'race' | 'other';
-
-export type FinishedWorkout = {
-  readonly runId: string; // of the run in Takeover.runs
-  readonly date: IsoDate;
-  readonly kind: TakenKind;
-  readonly steps?: RunSteps; // absent when the app's text wasn't understood
-  readonly distanceM: number;
-  readonly movingS: number;
-  readonly indoor: boolean;
-};
+// runId: of the run in Takeover.runs; steps: absent when the app's text wasn't understood
+export type FinishedWorkout = TakenWorkout;
 
 export type TakeoverPlan = {
   readonly sourceId: string;

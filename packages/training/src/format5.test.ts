@@ -1,7 +1,15 @@
 /// <reference types="node" />
 import { readFileSync, readdirSync } from 'node:fs';
 import { CHANGE_NOTE_KINDS, PROBLEM_CODES, RUN_NAME_IDS, readProblem } from '@plansays/engine';
-import type { Plan, PlanKind, PlanRecord, Problem, Reason, ReasonCode } from '@plansays/engine';
+import type {
+  Plan,
+  PlanKind,
+  PlanRecord,
+  Problem,
+  Reason,
+  ReasonCode,
+  RunNameId,
+} from '@plansays/engine';
 import { checkDocument } from './check.js';
 import type { Operation } from './operation.js';
 import { OPERATION_KINDS, parseOperation } from './parse.js';
@@ -77,6 +85,10 @@ const REASON_CODES: Kinds<ReasonCode> = {
   REALIGN_LATE: true,
   HOT_DAY: true,
   ALTITUDE: true,
+  TAKEN_OVER: true,
+  TAKEOVER_FEW_RUNS: true,
+  TAKEOVER_PAUSE: true,
+  TAKEOVER_LIGHTER_WEEK: true,
 };
 
 // Every object in the files; a phone keeps its values as JSON in texts
@@ -91,13 +103,28 @@ function* objectsIn(v: unknown): Generator<Record<string, unknown>> {
 
 // Added after format 5, so its files can't hold one. Those of format 6 hold the start time ones, those
 // of format 7 the ones for moves to another week, and those of format 8 the details of a run (see
-// format6.test.ts, format7.test.ts and format8.test.ts)
+// format6.test.ts, format7.test.ts and format8.test.ts). A plan made elsewhere can't be stored yet: the
+// format that can has to hold its names, codes and reasons
 const LATER_OPERATIONS: readonly Operation['op'][] = ['setStartTime', 'addRunDetails'];
 const LATER_PROBLEMS: readonly Problem['code'][] = [
   'start-time-logged',
   'move-race-week',
   'days-moved-runs',
+  'plan-not-begun',
+  'taken-over',
 ];
+const LATER_NAMES: readonly RunNameId[] = [
+  'taken-tempo',
+  'taken-intervals',
+  'taken-race',
+  'taken-run',
+];
+const LATER_REASONS: readonly string[] = [
+  'TAKEN_OVER',
+  'TAKEOVER_FEW_RUNS',
+  'TAKEOVER_PAUSE',
+  'TAKEOVER_LIGHTER_WEEK',
+] satisfies ReasonCode[];
 
 const NAMES = readdirSync(new URL('./fixtures/format5/', import.meta.url));
 
@@ -155,7 +182,11 @@ describe('the files of format 5 together', () => {
     kinds.filter((kind) => !found.has(kind));
 
   it.each([
-    ['name of a run', RUN_NAME_IDS, () => valuesOf('nameId')],
+    [
+      'name of a run',
+      RUN_NAME_IDS.filter((name) => !LATER_NAMES.includes(name)),
+      () => valuesOf('nameId'),
+    ],
     ['kind of plan', Object.keys(PLAN_KINDS), () => valuesOf('kind', recordsIn('request'))],
     [
       'kind of plan record',
@@ -173,7 +204,11 @@ describe('the files of format 5 together', () => {
       PROBLEM_CODES.filter((code) => !LATER_PROBLEMS.includes(code)),
       () => valuesOf('code'),
     ],
-    ['code of a reason', Object.keys(REASON_CODES), reasonCodes],
+    [
+      'code of a reason',
+      Object.keys(REASON_CODES).filter((code) => !LATER_REASONS.includes(code)),
+      reasonCodes,
+    ],
     ['dismissal', Object.keys(DISMISSALS), () => new Set(objects.flatMap((o) => Object.keys(o)))],
   ])('hold every %s', (_, kinds, found) => {
     expect(missing(kinds, found())).toEqual([]);

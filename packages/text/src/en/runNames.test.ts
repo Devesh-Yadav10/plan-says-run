@@ -39,6 +39,10 @@ const NAMES: Record<RunNameId, string> = {
   sharpener: 'Race-week sharpener',
   'run-walk': 'Run/walk',
   'easy-walk': 'Easy walk',
+  'taken-tempo': 'Tempo',
+  'taken-intervals': 'Intervals',
+  'taken-race': 'Race',
+  'taken-run': 'Run',
 };
 
 describe('session names', () => {

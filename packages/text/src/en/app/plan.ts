@@ -30,6 +30,7 @@ const ADJUSTMENTS: Record<NonNullable<Week['adjustment']>, string> = {
   shortened: 'Shortened',
   away: 'Away',
   easing: 'Easing off',
+  takenOver: 'Earlier plan',
   tuneUp: 'Tune-up race',
   return: 'Building back',
 };

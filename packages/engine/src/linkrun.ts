@@ -6,6 +6,7 @@ import { inMoveRange, isoDate } from './operations.js';
 import type { Problem } from './problem.js';
 import { matchRecording } from './recording.js';
 import { logDay, onRunDay } from './runimport.js';
+import { isTakenOver } from './takenover.js';
 import type { IsoDate, Plan, RunLink, RunSession, RunSummary, TreadmillEntry } from './types.js';
 
 function fail(field: string, message: string, problem?: Problem): never {
@@ -13,9 +14,11 @@ function fail(field: string, message: string, problem?: Problem): never {
 }
 
 // A plan can start mid-week: a run from earlier in that week can be linked too, though no session
-// can move to its day
+// can move to its day. A workout of the plan before takes only a run of its own day
 const inLinkRange = (plan: Plan, session: RunSession, runDate: IsoDate): boolean =>
-  sameWeek(session.date, runDate) || inMoveRange(plan, session, runDate);
+  isTakenOver(session)
+    ? session.date === runDate
+    : sameWeek(session.date, runDate) || inMoveRange(plan, session, runDate);
 
 const isLinked = (plan: Plan, runId: string): boolean =>
   plan.log?.some((l) => l.runId === runId) ?? false;
@@ -214,6 +217,9 @@ export function unlinkLog(plan: Plan, runId: string): Plan {
   const entry = plan.log?.find((l) => l.runId === runId);
   if (!entry) return plan;
   if (entry.runAttached) return unlinkRun(plan, runId);
+  const session = runById(plan, entry.sessionId);
+  if (session && isTakenOver(session))
+    fail('runId', 'belongs to a workout of the plan before', { code: 'taken-over' });
   const log = plan.log?.filter((l) => l !== entry) ?? [];
   // An open run follows the heat and altitude records of its day, also ones made since the log
   return withConditions(pruneLog({ ...plan, log }));

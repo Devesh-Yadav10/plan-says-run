@@ -63,6 +63,7 @@ import type {
   RunSession,
   Session,
   Style,
+  TakeoverResume,
   TemplateId,
   Week,
   Weekday,
@@ -73,7 +74,7 @@ import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
 // Also raised when an operation gives another result, so an older server asks for its update
-export const ENGINE_VERSION = '0.8.11';
+export const ENGINE_VERSION = '0.8.12';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;
@@ -94,6 +95,8 @@ export interface GenerateOptions {
   // Only some of the weeks are kept, so the caller checks the plan it puts them in. The others need
   // not fit them: previousSunday can stand for another week than the one made here
   readonly partial?: boolean;
+  // The weeks go on from a plan made elsewhere
+  readonly resume?: TakeoverResume;
 }
 
 export interface WeekFrame {
@@ -357,13 +360,14 @@ export function timeTrialWeek(
   frames: readonly WeekFrame[],
   profile: Profile,
   fits: (frame: WeekFrame) => boolean,
+  fromWeek = 1, // by week index
 ): TimeTrialPlacement | undefined {
-  const candidates: { frame: WeekFrame; reason: Reason }[] = [];
+  const possible: { frame: WeekFrame; reason: Reason }[] = [];
   if (profile.vdotEstimated) {
     for (const n of ESTIMATED_TIME_TRIAL_WEEKS) {
       const frame = frames[n - 1];
       if (frame && hasQualitySlot(frame)) {
-        candidates.push({ frame, reason: { code: 'TIME_TRIAL_ESTIMATED_FITNESS' } });
+        possible.push({ frame, reason: { code: 'TIME_TRIAL_ESTIMATED_FITNESS' } });
       }
     }
   }
@@ -376,10 +380,11 @@ export function timeTrialWeek(
       frames[i + 1]?.phase === 'build' &&
       hasQualitySlot(frame)
     ) {
-      candidates.push({ frame, reason: { code: 'TIME_TRIAL_RECALIBRATE' } });
+      possible.push({ frame, reason: { code: 'TIME_TRIAL_RECALIBRATE' } });
     }
     if (LOADED_PHASES.includes(frame.phase) && !cutback) loaded++;
   }
+  const candidates = possible.filter((c) => c.frame.index >= fromWeek);
   if (candidates.length === 0) return undefined;
   const placed = candidates.find((c) => fits(c.frame));
   return placed
@@ -924,6 +929,7 @@ function trialFitter(
 
 function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
   const unitAt = (weekIndex: number) => unitFor(req, options.unitOn, weekIndex);
+  const { resume } = options;
   const { profile, warnings: profileWarnings } = buildProfile(req);
   const conversionPace = requireConversionPace(profile);
   const canRun = req.runner.canRunContinuouslyMinutes;
@@ -932,7 +938,11 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
       ? runWalkWeeksNeeded(canRun, RACE_PLAN_CONTINUOUS_MIN)
       : 0;
   // racePhases rejects a plan of the wrong length before the calendar is built
-  const { phases: calendarPhases, warnings: phaseWarnings } = racePhases(req, runWalkWeeks);
+  const { phases: calendarPhases, warnings: phaseWarnings } = racePhases(
+    req,
+    runWalkWeeks,
+    resume !== undefined,
+  );
   const { leadIn, weekStarts } = planCalendar(req.startDate, req.race.date);
   const earlyRace = isEarlyWeekRace(req.race.date);
   const phases = earlyRace ? taperOneWeekEarlier(calendarPhases) : calendarPhases;
@@ -984,9 +994,10 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
     );
   } else {
     const stated = statedStartVolume(req.runner, startKm(req), conversionPace, givenKm(req));
-    layoutReasons.push(...stated.reasons);
+    if (!resume) layoutReasons.push(...stated.reasons);
     startVolumeS = stated.startS;
   }
+  const positionOf = (week: number): number => week - offset - 1;
   const curve = volumeCurve({
     phases: runningPhases,
     distance: nearestStandard(req.race.distance),
@@ -1000,8 +1011,17 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
     otherRunsCapS: otherRunsCapS(req.runner, LEVEL_LIMITS[req.runner.level].maxQuality),
     weekCeilingS: (i) => options.ceilingS?.(i + offset + 1),
     styleAt: (i) => styleFor(req, options.styleOn, i + offset + 1),
+    ...(resume && {
+      resume: {
+        at: positionOf(resume.week),
+        volumeS: resume.volumeS,
+        longRunS: resume.longRunS,
+        ...(resume.lighterWeek !== undefined && { lighterAt: positionOf(resume.lighterWeek) }),
+      },
+    }),
   });
-  if (curve.some((w) => w.limitedByRuns)) {
+  const ahead = curve.slice(resume ? Math.max(0, positionOf(resume.week)) : 0);
+  if (ahead.some((w) => w.limitedByRuns)) {
     layoutReasons.push({
       code: 'VOLUME_LIMITED_BY_RUNS',
       params: { runsPerWeek: req.runner.runsPerWeek },
@@ -1015,11 +1035,15 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
     else throw new PlanInvariantError('phaseTiling', i + 1, 'week has no volume');
   }
 
-  const placement = timeTrialWeek(
-    frames,
-    profile,
-    trialFitter(profile, req.runner, req.startDate, unitAt),
-  );
+  const placement =
+    resume && resume.timeTrialFrom === undefined
+      ? undefined
+      : timeTrialWeek(
+          frames,
+          profile,
+          trialFitter(profile, req.runner, req.startDate, unitAt),
+          resume?.timeTrialFrom,
+        );
   const timeTrials = new Map<number, Reason>();
   if (placement && 'index' in placement) timeTrials.set(placement.index, placement.reason);
   if (placement && 'skipped' in placement) layoutReasons.push(placement.skipped);
@@ -1054,7 +1078,12 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
       // The recovery and the base after it are sized from the volume the plan built up to
       fitness: {
         ...req.fitness,
-        weeklyVolumeKm: preRaceKm(weeks, req.runner.level, profile.conversionPace),
+        weeklyVolumeKm: preRaceKm(
+          weeks.filter((w) => !resume || w.index >= resume.week),
+          req.runner.level,
+          profile.conversionPace,
+          resume && resume.volumeS / conversionPace,
+        ),
       },
       style: req.style,
       strength: req.strength,

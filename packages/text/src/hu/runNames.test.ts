@@ -36,6 +36,10 @@ const NAMES: Record<RunNameId, string> = {
   sharpener: 'Versenyheti ráhangoló',
   'run-walk': 'Futás-séta',
   'easy-walk': 'Könnyű séta',
+  'taken-tempo': 'Tempó',
+  'taken-intervals': 'Intervallok',
+  'taken-race': 'Verseny',
+  'taken-run': 'Futás',
 };
 
 describe('Hungarian session names', () => {

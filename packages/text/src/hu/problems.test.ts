@@ -59,6 +59,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
       'A verseny túl messze van. A tervet legkorábban ekkor érdemes kezdeni: 2027. nov. 1., hétfő.',
     ],
   ],
+  'plan-not-begun': [[NONE, 'Ez a terv még nem kezdődött el. Az első napjától tudod áthozni.']],
   'race-before-start': [[NONE, 'A verseny dátuma a kezdés dátuma után legyen.']],
   'recovery-before-race': [
     [NONE, 'A terv nem kezdődhet korábban, mint a verseny, amely után regenerálódsz.'],
@@ -177,6 +178,9 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'session-logged': [
     [{ action: 'shorten' }, 'A naplózott edzést nem lehet lerövidíteni.'],
     [{ action: 'ease' }, 'A naplózott edzést nem lehet könnyebbé tenni.'],
+  ],
+  'taken-over': [
+    [NONE, 'Ezt az edzést a korábbi tervedben végezted el, ezért úgy marad, ahogy van.'],
   ],
   'cannot-shorten': [[NONE, 'Ezt az edzést nem lehet lerövidíteni.']],
   'shorten-not-positive': [[NONE, '0-nál nagyobb számot adj meg.']],

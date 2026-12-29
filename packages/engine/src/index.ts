@@ -24,6 +24,9 @@ export {
   windowEnd,
 } from './dates.js';
 export { RUN_NAME_IDS, runNameId } from './library.js';
+export { takeOver } from './takeover.js';
+export type { DoneRun, RaceRequest, TakeoverInput, TakeoverResult } from './takeover.js';
+export { isTakenOver } from './takenover.js';
 export { STANDARD_DISTANCES } from './phases.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';

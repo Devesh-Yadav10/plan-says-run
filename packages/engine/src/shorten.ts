@@ -19,6 +19,7 @@ import { unitOn } from './records.js';
 import { runWalkDurationS } from './runwalk.js';
 import { buildRunSession, easyPaceS, easyStepS, mainSetS, sizedByTarget } from './steps.js';
 import type { SessionInput } from './steps.js';
+import { isTakenOver } from './takenover.js';
 import { GOAL_ROUNDING, MIN_EASY_RUN_S, MIN_SIZED_QUALITY_S } from './tables.js';
 import type {
   IsoDate,
@@ -57,6 +58,11 @@ function shortenable(
   }
   if (session.kind !== 'run') {
     return refused(`only a run can be ${DONE[action]}`, { code: 'only-run', params });
+  }
+  if (isTakenOver(session)) {
+    return refused(`a workout of the plan before cannot be ${DONE[action]}`, {
+      code: 'taken-over',
+    });
   }
   if (session.templateId === 'time-trial-5k') {
     return refused(`a time trial cannot be ${DONE[action]}`, { code: 'time-trial', params });

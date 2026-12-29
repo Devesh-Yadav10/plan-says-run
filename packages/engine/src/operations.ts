@@ -37,6 +37,7 @@ import { checkRecords, checkRunDays, runDaysOn, styleOn, unitOn } from './record
 import { isHardRole } from './skeleton.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
+import { isTakenOver } from './takenover.js';
 import { BASE_EXTEND_WEEKS, LEVEL_LIMITS, LOADED_PHASES, MAX_BASE_WEEKS } from './tables.js';
 import { easeBesideTuneUps, placeTuneUp } from './tuneup.js';
 import type {
@@ -246,7 +247,7 @@ function sundayRole(w: Week, planned: Week): Role {
 // A plan on `days` that continues from the weeks `before` it. It is told the Sunday before its
 // first week. Once any days record is in effect, it grows from the last loaded week by at most the
 // level's growth per loaded week, so more runs never jump the volume.
-function continued(
+export function continued(
   plan: Plan,
   before: readonly Week[],
   request: PlanRequest,
@@ -273,10 +274,17 @@ function continued(
     (plan.weeks.find((w) => w.index === index) ?? (plan.weeks.at(-1) as Week)).startDate;
   const options: GenerateOptions = {
     partial: true,
+    ...(plan.takeover && { resume: plan.takeover.resume }),
     styleOn: (i) => styleOn(plan, startOf(i)),
     unitOn: (i) => unitOn(plan, startOf(i)),
     ...(last && {
-      previousSunday: (i) => (i === last.index + 1 ? sundayRole(last, lastPlanned) : undefined),
+      previousSunday: (i) => {
+        if (i !== last.index + 1) return undefined;
+        const { longSunday } = plan.takeover?.resume ?? {};
+        return longSunday === addDays(mondayOf(last.startDate), 6)
+          ? 'long'
+          : sundayRole(last, lastPlanned);
+      },
     }),
   };
   // The uncapped plan has the same phases and cutbacks, also past the end of the stored plan
@@ -507,6 +515,7 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
     weeks: carryAcross(plan, weeks, monday, removed),
     warnings: [...wide, ...scoped],
     ...(plan.adjustments && { adjustments: plan.adjustments }),
+    ...(plan.takeover && { takeover: plan.takeover }),
   };
   const replayed = withoutDoubleAdjustments(plan, withRecords(plan, regenerated, monday), monday);
   // After the logs are carried: a logged run keeps the paces it was run at
@@ -856,6 +865,11 @@ function movableSession(
   }
   if (!isMovable(session))
     return new InvalidRequestError('sessionId', 'a race cannot move', { code: 'move-race' });
+  if (isTakenOver(session)) {
+    return new InvalidRequestError('sessionId', 'a workout of the plan before cannot move', {
+      code: 'taken-over',
+    });
+  }
   if (isDone(plan, sessionId, waiting)) {
     return new InvalidRequestError('sessionId', 'a logged session cannot move', {
       code: 'move-logged',
@@ -900,7 +914,7 @@ function dayRefusal(
     return new InvalidRequestError('toDate', 'is a tune-up race day', { code: 'move-on-tune-up' });
   }
   const { going, returning } = movers(plan, session, toDate, recorded);
-  if (returning.some((s) => isDone(plan, s.id, waiting))) {
+  if (returning.some((s) => isTakenOver(s) || isDone(plan, s.id, waiting))) {
     return new InvalidRequestError('toDate', 'holds a logged session', { code: 'move-on-logged' });
   }
   if (

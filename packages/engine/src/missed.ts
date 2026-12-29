@@ -1,7 +1,7 @@
 import { applyRealign, realignReach } from './adjust.js';
 import { addDays, daysBetween, mondayOf } from './dates.js';
 import { EngineFaultError, InvalidRequestError } from './errors.js';
-import { doneDays } from './log.js';
+import { doneDays, runById } from './log.js';
 import { checkedInput, checkedProposal, isoDate } from './operations.js';
 import { adjusted, skipSuggestion } from './skip.js';
 import {
@@ -13,16 +13,16 @@ import {
 } from './tables.js';
 import type { IsoDate, MissedSuggestion, Plan, Proposal, Session } from './types.js';
 
-// The date of the newest run that is done, also one of `waiting` (see doneDays); with none, the day before the plan starts
+// The date of the newest run that is done, also one of `waiting`; with none, the day before the plan
+// starts, or the last day of the plan before this one
 function lastDone(plan: Plan, waiting: readonly string[]): IsoDate {
   const first = plan.weeks[0]?.startDate;
   if (!first) throw new InvalidRequestError('plan', 'has no weeks');
-  const skipped = new Set(
-    (plan.log ?? []).filter((l) => l.status === 'skipped').map((l) => l.date),
-  );
-  return [...doneDays(plan, waiting)]
-    .filter((day) => !skipped.has(day))
-    .reduce((last, day) => (day > last ? day : last), addDays(first, -1));
+  const done = [
+    ...(plan.log ?? []).filter((l) => l.status === 'done').map((l) => l.date),
+    ...waiting.flatMap((id) => runById(plan, id)?.date ?? []),
+  ];
+  return done.sort().at(-1) ?? plan.takeover?.until ?? addDays(first, -1);
 }
 
 // Days from the last done run up to and including yesterday; with none, from the plan's start
@@ -50,7 +50,16 @@ export function easeBackIn(plan: Plan, today: IsoDate, waiting: readonly string[
       code: 'ease-back-kind',
     });
   }
-  const days = daysOff(plan, from, waiting);
+  return easedBack(plan, from, daysOff(plan, from, waiting), waiting);
+}
+
+// Eases back in from `from`, the first day back, after `days` days off
+export function easedBack(
+  plan: Plan,
+  from: IsoDate,
+  days: number,
+  waiting: readonly string[] = [],
+): Proposal {
   if (days < MISSED_MIN_DAYS_OFF) {
     throw new InvalidRequestError('plan', `needs at least ${MISSED_MIN_DAYS_OFF} days off`, {
       code: 'ease-back-too-soon',

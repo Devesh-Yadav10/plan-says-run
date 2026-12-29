@@ -60,6 +60,8 @@ export function problemText(f: Format): ProblemText {
       }
       case 'plan-too-long':
         return `A verseny túl messze van. A tervet legkorábban ekkor érdemes kezdeni: ${f.date(problem.params.start, 'long')}.`;
+      case 'plan-not-begun':
+        return 'Ez a terv még nem kezdődött el. Az első napjától tudod áthozni.';
       case 'race-before-start':
         return 'A verseny dátuma a kezdés dátuma után legyen.';
       case 'recovery-before-race':
@@ -145,6 +147,8 @@ export function problemText(f: Format): ProblemText {
         return `A felmérő futást nem lehet ${DO[problem.params.action]}.`;
       case 'session-logged':
         return `A naplózott edzést nem lehet ${DO[problem.params.action]}.`;
+      case 'taken-over':
+        return 'Ezt az edzést a korábbi tervedben végezted el, ezért úgy marad, ahogy van.';
       case 'cannot-shorten':
         return 'Ezt az edzést nem lehet lerövidíteni.';
       case 'shorten-not-positive':

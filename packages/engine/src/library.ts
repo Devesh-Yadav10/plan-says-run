@@ -1,5 +1,10 @@
 import { InvalidRequestError } from './errors.js';
-import { EARLY_LONG_RUN_WEEKS, HILLY_QUALITY_EVERY, QUALITY_PURPOSE_ROTATION } from './tables.js';
+import {
+  EARLY_LONG_RUN_WEEKS,
+  HILLY_QUALITY_EVERY,
+  QUALITY_PURPOSE_ROTATION,
+  TAKEN_NAME_IDS,
+} from './tables.js';
 import type { DayRole } from './skeleton.js';
 import { MILE_M } from './units.js';
 import type {
@@ -455,6 +460,7 @@ export const RUN_NAME_IDS: readonly RunNameId[] = [
   ...LIBRARY.map((t) => t.id),
   ...Object.values(MILE_VARIANTS).map((v) => v.nameId),
   'easy-walk',
+  ...TAKEN_NAME_IDS,
 ];
 
 const mileVariant = (id: TemplateId, unit: DistanceUnit) =>

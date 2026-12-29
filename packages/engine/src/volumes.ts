@@ -32,6 +32,15 @@ export interface VolumeInput {
   otherRunsCapS?: number; // most the runs besides the long run can hold in a week
   weekCeilingS?: (week: number) => number | undefined; // caps a loaded week, by position
   styleAt?: (week: number) => Style; // the style in effect for a week, by position; default `style`
+  resume?: Resume;
+}
+
+// The curve goes on from what was run instead of the weeks it made before `at`, a position
+export interface Resume {
+  at: number;
+  volumeS: number;
+  longRunS: number;
+  lighterAt?: number; // a loaded week made as light as a cutback, on top of the cutbacks
 }
 
 export interface WeekVolume {
@@ -67,18 +76,54 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
       LONG_RUN_PEAK_FACTOR[distance] * (distanceMetres(distance) / 1000) * conversionPace,
     );
   }
-  const volumeCap = Math.min(...volumeCaps.filter((c) => c !== undefined));
+  // A runner who is past the peak of the level stays there: a plan made elsewhere took them to it
+  const volumeCap = Math.max(
+    Math.min(...volumeCaps.filter((c) => c !== undefined)),
+    input.resume?.volumeS ?? 0,
+  );
   const longRunCap = Math.min(...longRunCaps);
 
   const loadedCount = phases.filter((p) => LOADED_PHASES.includes(p)).length;
   const taperLength = phases.filter((p) => p === 'taper').length;
 
+  const loadedWeek = (targetS: number, longRunShare: number, longCapS: number): WeekVolume => {
+    const longRunS = Math.min(longRunShare * targetS, longCapS);
+    const otherCap = input.otherRunsCapS;
+    if (otherCap === undefined || targetS - longRunS <= otherCap) {
+      return { targetS, longRunS, isCutback: false };
+    }
+    // Largest week whose runs besides the long run fit the cap, the long run keeping its share
+    const byShare = otherCap / (1 - longRunShare);
+    const capped =
+      longRunShare * byShare <= longCapS
+        ? { targetS: byShare, longRunS: longRunShare * byShare }
+        : { targetS: longCapS + otherCap, longRunS: longCapS };
+    return { ...capped, isCutback: false, limitedByRuns: true };
+  };
+
+  const cutbackWeek = (last: WeekVolume, factor: number): WeekVolume => ({
+    targetS: factor * last.targetS,
+    longRunS: CUTBACK_LONG_FACTOR * last.longRunS,
+    isCutback: true,
+  });
+
   let lastLoaded: WeekVolume | undefined;
   let consecutiveLoaded = 0;
   let loadedIndex = 0;
   let taperIndex = 0;
+  const { resume } = input;
+  // From the resumed week on the long run grows no faster than the week
+  let longCeilingS = Infinity;
 
   return phases.map((phase, i): WeekVolume => {
+    if (resume && i === resume.at) {
+      lastLoaded = loadedWeek(
+        resume.volumeS,
+        limits.longRunShareCap,
+        Math.min(resume.longRunS, longRunCap),
+      );
+      longCeilingS = resume.longRunS;
+    }
     if (phase === 'recovery') {
       // No long run: the whole week is the other runs
       const targetS = RECOVERY_FACTOR * startVolumeS;
@@ -113,14 +158,12 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
     if (lastLoaded && consecutiveLoaded === LOADED_WEEKS_BEFORE_CUTBACK) {
       consecutiveLoaded = 0;
       const factor = phases[i + 1] === 'taper' ? PRE_TAPER_CUTBACK_FACTOR : CUTBACK_FACTOR;
-      return {
-        targetS: factor * lastLoaded.targetS,
-        longRunS: CUTBACK_LONG_FACTOR * lastLoaded.longRunS,
-        isCutback: true,
-      };
+      return cutbackWeek(lastLoaded, factor);
     }
 
     consecutiveLoaded++;
+    if (lastLoaded && i === resume?.lighterAt) return cutbackWeek(lastLoaded, CUTBACK_FACTOR);
+    longCeilingS *= 1 + limits.maxGrowth;
     const targetS = Math.min(
       lastLoaded ? lastLoaded.targetS * (1 + growthAt(i)) : startVolumeS,
       volumeCap,
@@ -128,23 +171,11 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
     );
     const longRunShare =
       LONG_RUN_SHARE_START + (limits.longRunShareCap - LONG_RUN_SHARE_START) * share;
-    const longRunLimits = [longRunCap];
+    const longRunLimits = [longRunCap, longCeilingS];
     if (lastLoaded) longRunLimits.push(lastLoaded.longRunS + LONG_RUN_STEP_MAX_S);
     else if (input.longestRunS !== undefined) longRunLimits.push(input.longestRunS);
     const longCapS = Math.min(...longRunLimits);
-    const longRunS = Math.min(longRunShare * targetS, longCapS);
-    const otherCap = input.otherRunsCapS;
-    if (otherCap !== undefined && targetS - longRunS > otherCap) {
-      // Largest week whose runs besides the long run fit the cap, the long run keeping its share
-      const byShare = otherCap / (1 - longRunShare);
-      const capped =
-        longRunShare * byShare <= longCapS
-          ? { targetS: byShare, longRunS: longRunShare * byShare }
-          : { targetS: longCapS + otherCap, longRunS: longCapS };
-      lastLoaded = { ...capped, isCutback: false, limitedByRuns: true };
-    } else {
-      lastLoaded = { targetS, longRunS, isCutback: false };
-    }
+    lastLoaded = loadedWeek(targetS, longRunShare, longCapS);
     return lastLoaded;
   });
 }
@@ -162,6 +193,8 @@ export function preRaceKm(
   weeks: readonly Week[],
   level: Level,
   conversionPace: number | undefined,
+  // The volume when no week was built up
+  otherwiseKm = 0,
 ): number {
   const loaded = weeks.filter(
     (w) =>
@@ -171,6 +204,6 @@ export function preRaceKm(
   );
   const last = loaded.at(-1);
   const floor = LEVEL_LIMITS[level].defaultStartKm;
-  if (!last) return floor;
-  return Math.max(Math.round(weekKm(last, conversionPace)), floor);
+  const km = last ? weekKm(last, conversionPace) : otherwiseKm;
+  return Math.max(Math.round(km), floor);
 }

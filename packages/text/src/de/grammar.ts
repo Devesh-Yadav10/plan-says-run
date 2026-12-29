@@ -143,6 +143,10 @@ const RUN_NOUNS: Record<RunNameId, Noun> = {
   sharpener: { gender: 'feminine', adjectives: ['kurz'], noun: 'Einheit in der Wettkampfwoche' },
   'run-walk': { gender: 'neuter', noun: 'Geh-Lauf-Training' },
   'easy-walk': { gender: 'masculine', adjectives: ['locker'], noun: 'Spaziergang' },
+  'taken-tempo': { gender: 'neuter', noun: 'Tempo' },
+  'taken-intervals': { gender: 'plural', noun: 'Intervalle', dative: 'Intervallen' },
+  'taken-race': { gender: 'masculine', noun: 'Wettkampf' },
+  'taken-run': { gender: 'masculine', noun: 'Lauf' },
 };
 
 export const runNoun = (id: RunNameId): Noun => runNameFor(RUN_NOUNS, id);

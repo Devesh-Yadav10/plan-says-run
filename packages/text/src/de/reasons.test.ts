@@ -386,6 +386,17 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
       'Bei 91 °F ist es zu heiß für Pace-Vorgaben. Lauf nach Intensität und Puls.',
     ],
   ],
+  TAKEN_OVER: [[NONE, 'Diese Einheit hast du in deinem Plan vor Plan Says Run gemacht.']],
+  TAKEOVER_FEW_RUNS: [
+    [
+      NONE,
+      'Aus den letzten Wochen gibt es nur wenige Läufe. Prüf deshalb, von wie viel Distanz pro Woche der Plan ausgeht.',
+    ],
+  ],
+  TAKEOVER_PAUSE: [[{ daysOff: 12 }, 'Du bist seit 12 Tagen nicht gelaufen.']],
+  TAKEOVER_LIGHTER_WEEK: [
+    [{ week: 6 }, 'Woche 6 ist leichter, weil die Wochen davor alle voll waren.'],
+  ],
   ALTITUDE: [
     [
       { metres: 2000, pct: 6, paces: true, reps: true },

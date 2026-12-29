@@ -2,6 +2,7 @@ import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { checkedInput, isoDate, plannedId } from './operations.js';
 import type { Problem } from './problem.js';
+import { isTakenOver } from './takenover.js';
 import { EFFORT_RANGE, MAX_RUN_ID_LENGTH, PACE_CHECK_EXCLUDED } from './tables.js';
 import type {
   ActivityDismissal,
@@ -81,6 +82,7 @@ export function pacedReps(session: RunSession, unit: DistanceUnit): PacedRep[] {
 export function countsForPaceCheck(session: RunSession): boolean {
   const { role } = getTemplate(session.templateId);
   return (
+    !isTakenOver(session) &&
     (role === 'quality' || role === 'long') &&
     !PACE_CHECK_EXCLUDED.includes(session.templateId) &&
     pacedBands(session).length > 0
@@ -172,6 +174,8 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
   if (e.date !== session.date)
     fail(`${path}.date`, 'must be the date of the session', { code: 'log-other-date' });
   const status = oneOf(e.status, `${path}.status`, ['done', 'skipped'] as const);
+  if (status === 'skipped' && isTakenOver(session))
+    fail(`${path}.status`, 'a workout of the plan before was done', { code: 'taken-over' });
   let skipReason: SkipReason | undefined;
   let where: SessionLog['where'];
   if (status === 'skipped') {
@@ -302,10 +306,15 @@ export function unlinkRun(plan: Plan, runId: string): Plan {
 }
 
 // The days with a logged run, or with a run of `waiting`: ids of runs that are done but not logged
-// yet. A plan change leaves them as they are, as a log belongs to the run that was planned
+// yet. A plan change leaves them as they are, as a log belongs to the run that was planned. So it does
+// the days of the plan before this one
 export function doneDays(plan: Plan, waiting: readonly string[] = []): ReadonlySet<IsoDate> {
   return new Set([
     ...(plan.log ?? []).map((l) => l.date),
+    ...runsOf(plan)
+      .filter(isTakenOver)
+      .map((s) => s.date),
+    ...(plan.takeover ? [plan.takeover.until] : []),
     ...waiting.flatMap((id) => runById(plan, id)?.date ?? []),
   ]);
 }

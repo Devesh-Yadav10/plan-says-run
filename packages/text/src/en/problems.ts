@@ -56,6 +56,8 @@ export function problemText(f: Format, plural: Plural) {
       }
       case 'plan-too-long':
         return `The race is too far away. The earliest start that makes sense is ${f.date(problem.params.start, 'long')}.`;
+      case 'plan-not-begun':
+        return "This plan hasn't started yet. Bring it in from its first day on.";
       case 'race-before-start':
         return 'The race date must be after the start date.';
       case 'recovery-before-race':
@@ -144,6 +146,8 @@ export function problemText(f: Format, plural: Plural) {
         return `A time trial can't be ${DONE[problem.params.action]}.`;
       case 'session-logged':
         return `A logged session can't be ${DONE[problem.params.action]}.`;
+      case 'taken-over':
+        return 'You did this workout in your plan before, so it stays as it is.';
       case 'cannot-shorten':
         return "This session can't be shortened.";
       case 'shorten-not-positive':

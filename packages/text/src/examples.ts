@@ -358,6 +358,10 @@ const REASONS: {
   MOVED_HARD_ADJACENT: [{ week: 5, first: '2026-12-08', second: '2026-12-09' }],
   MOVED_STRENGTH_AFTER_LONG: [{ week: 5, date: '2026-12-13' }],
   MOVED_STRENGTH_BEFORE_HARD: [{ week: 5, date: '2026-12-07' }],
+  TAKEN_OVER: null,
+  TAKEOVER_FEW_RUNS: null,
+  TAKEOVER_PAUSE: [{ daysOff: 7 }, { daysOff: 12 }],
+  TAKEOVER_LIGHTER_WEEK: [{ week: 5 }, { week: 6 }],
   MOVED_RUN_UNAVAILABLE: [{ week: 5, date: '2026-12-09' }],
   START_VOLUME_RAISED: [
     { fromKm: 10, toKm: 16, stated: true },

@@ -4,6 +4,7 @@ import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { logFor } from './log.js';
 import { checkedInput, checkedProposal, deepEqual, isoDate, lastDay } from './operations.js';
+import { isTakenOver } from './takenover.js';
 import {
   ALTITUDE_MAX_DAYS,
   ALTITUDE_MAX_M,
@@ -191,7 +192,7 @@ function easing(plan: Plan, s: RunSession, base: RunSteps): Easing | undefined {
 
 // The heat and altitude reasons an unlogged run gets from the records of its day
 export const conditionReasons = (plan: Plan, s: RunSession): readonly Reason[] =>
-  easing(plan, s, s.baseSteps ?? s)?.reasons ?? [];
+  isTakenOver(s) ? [] : (easing(plan, s, s.baseSteps ?? s)?.reasons ?? []);
 
 function conditioned(plan: Plan, s: RunSession): RunSession {
   const base: RunSteps = s.baseSteps ?? {
@@ -237,7 +238,7 @@ export function withConditions(plan: Plan): Plan {
   let changed = false;
   const weeks = plan.weeks.map((w) => {
     const sessions = w.sessions.map((s): Session =>
-      s.kind === 'run' && !logFor(plan, s.id) ? conditioned(plan, s) : s,
+      s.kind === 'run' && !isTakenOver(s) && !logFor(plan, s.id) ? conditioned(plan, s) : s,
     );
     if (unchanged(w, sessions)) return w;
     changed = true;
@@ -303,6 +304,11 @@ export function hotDay(
   const checked = object(day, 'day', ['date', 'celsius']);
   const date = inPlan(plan, checked.date, 'day.date', today);
   checkNotWaiting(plan, date, 'day.date', waiting);
+  if (plan.weeks.some((w) => w.sessions.some((s) => s.date === date && isTakenOver(s)))) {
+    throw new InvalidRequestError('day.date', 'holds a workout of the plan before', {
+      code: 'taken-over',
+    });
+  }
   const celsius = int(checked.celsius, 'day.celsius', HEAT_MIN_C, HEAT_MAX_C, {
     code: 'heat-range',
     params: { minC: HEAT_MIN_C, maxC: HEAT_MAX_C },

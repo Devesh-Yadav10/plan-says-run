@@ -36,6 +36,10 @@ export const RUN_NAMES: Record<RunNameId, string> = {
   sharpener: 'Versenyheti ráhangoló',
   'run-walk': 'Futás-séta',
   'easy-walk': 'Könnyű séta',
+  'taken-tempo': 'Tempó',
+  'taken-intervals': 'Intervallok',
+  'taken-race': 'Verseny',
+  'taken-run': 'Futás',
 };
 
 export const runName = (id: RunNameId): string => runNameFor(RUN_NAMES, id);

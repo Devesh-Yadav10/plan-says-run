@@ -206,12 +206,29 @@ export interface ReasonParams {
   readonly REALIGN_LATE: { readonly daysOff: number; readonly goal: boolean };
   // pct rounded to 0.1; paces false past the cut-off, where the run keeps only effort and HR
   readonly HOT_DAY: { readonly celsius: number; readonly pct: number; readonly paces: boolean };
+  readonly TAKEN_OVER: undefined;
+  // What a takeover tells the runner before it is stored
+  readonly TAKEOVER_FEW_RUNS: undefined;
+  readonly TAKEOVER_PAUSE: { readonly daysOff: number };
+  readonly TAKEOVER_LIGHTER_WEEK: { readonly week: number };
   readonly ALTITUDE: {
     readonly metres: number;
     readonly pct: number;
     readonly paces: boolean;
     readonly reps: boolean; // a repetition step kept its speed
   };
+}
+// What a finished workout of the plan before this one was
+export type TakenKind =
+  'easy' | 'long' | 'tempo' | 'intervals' | 'sharpener' | 'timeTrial' | 'race' | 'other';
+export interface TakenWorkout {
+  readonly runId: string;
+  readonly date: IsoDate;
+  readonly kind: TakenKind;
+  readonly steps?: RunSteps;
+  readonly distanceM: number; // 0 when none was recorded
+  readonly movingS: number;
+  readonly indoor: boolean;
 }
 export type StyleBasis = 'runWalk' | 'recovery' | 'newer' | 'injury' | 'regular' | 'experienced';
 export type ReasonCode = keyof ReasonParams;
@@ -226,7 +243,9 @@ export type Reason = {
 }[ReasonCode];
 // A session's name; a few templates are named differently in miles or for one of their sessions
 export type RunNameId =
-  TemplateId | 'cruise-1mi' | 'cruise-1.5mi' | 'intervals-1000m' | 'easy-walk';
+  TemplateId | 'cruise-1mi' | 'cruise-1.5mi' | 'intervals-1000m' | 'easy-walk' | TakenNameId;
+// Runs of the plan before this one whose template name would claim something else
+export type TakenNameId = 'taken-tempo' | 'taken-intervals' | 'taken-race' | 'taken-run';
 export type TemplateId =
   | 'easy'
   | 'recovery-run'
@@ -274,6 +293,7 @@ export interface RunSession {
   readonly cooldown?: Step;
   readonly movedFrom?: IsoDate; // set when the runner moved the session off its planned date
   readonly baseSteps?: RunSteps; // the sea-level steps; present exactly on a run eased for heat or altitude
+  readonly takenOver?: true; // a finished workout of the plan before this one
 }
 export interface RunSteps {
   readonly warmup?: Step;
@@ -334,7 +354,7 @@ export interface Week {
   readonly startDate: IsoDate;
   readonly phase: PhaseName;
   readonly isCutback: boolean;
-  readonly adjustment?: 'shortened' | 'away' | 'easing' | 'tuneUp' | 'return'; // set by adjusting operations; relaxes week-to-week checks
+  readonly adjustment?: 'shortened' | 'away' | 'easing' | 'tuneUp' | 'return' | 'takenOver'; // set by adjusting operations and a takeover; relaxes week-to-week checks
   readonly plannedDurationS: number;
   readonly plannedDistanceM?: number;
   readonly sessions: readonly Session[]; // sorted by date, run before strength
@@ -377,6 +397,21 @@ export type PlanRecord =
       readonly minutes: number;
       readonly effort?: Effort;
     };
+// Where a plan goes on from one made elsewhere
+export interface PlanTakeover {
+  readonly source: string; // the id of the plan before
+  readonly until: IsoDate; // the last day that belongs to it
+  readonly resume: TakeoverResume;
+}
+// What the weeks ahead go on from, so that making them again gives the same
+export interface TakeoverResume {
+  readonly week: number; // the index of the first week that can hold sessions of ours
+  readonly volumeS: number; // the weekly volume the runner is at
+  readonly longRunS: number; // the longest run the runner is used to
+  readonly lighterWeek?: number; // a week made lighter after too many loaded ones in a row
+  readonly timeTrialFrom?: number; // the first week a time trial can be in; absent when none is of use
+  readonly longSunday?: IsoDate; // a Sunday with a long run that its session doesn't show as one
+}
 export interface Plan {
   readonly engineVersion: string;
   readonly request: PlanRequest;
@@ -396,6 +431,7 @@ export interface Plan {
   readonly skipDismissed?: SkipDismissal;
   readonly missedDismissed?: MissedDismissal;
   readonly activityDismissed?: ActivityDismissal;
+  readonly takeover?: PlanTakeover;
 }
 export interface PaceDismissal {
   readonly sessionId: string; // a logged session

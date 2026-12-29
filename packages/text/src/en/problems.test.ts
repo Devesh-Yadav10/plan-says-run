@@ -50,6 +50,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
       'The race is too far away. The earliest start that makes sense is Mon 1 Nov 2027.',
     ],
   ],
+  'plan-not-begun': [[NONE, "This plan hasn't started yet. Bring it in from its first day on."]],
   'race-before-start': [[NONE, 'The race date must be after the start date.']],
   'recovery-before-race': [
     [NONE, "The start date can't be before the race you're recovering from."],
@@ -154,6 +155,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   ],
   'time-trial': [[{ action: 'shorten' }, "A time trial can't be shortened."]],
   'session-logged': [[{ action: 'ease' }, "A logged session can't be eased."]],
+  'taken-over': [[NONE, 'You did this workout in your plan before, so it stays as it is.']],
   'cannot-shorten': [[NONE, "This session can't be shortened."]],
   'shorten-not-positive': [[NONE, 'Enter a number above 0.']],
   'shorten-no-distance': [[NONE, 'This session has no distance to shorten.']],

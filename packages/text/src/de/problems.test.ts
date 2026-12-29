@@ -59,6 +59,9 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
       'Der Wettkampf ist noch zu weit weg. Sinnvoll ist ein Start frühestens am Montag, 1. November 2027.',
     ],
   ],
+  'plan-not-begun': [
+    [NONE, 'Dieser Plan hat noch nicht begonnen. Übernimm ihn ab seinem ersten Tag.'],
+  ],
   'race-before-start': [[NONE, 'Das Wettkampfdatum muss nach dem Startdatum liegen.']],
   'recovery-before-race': [
     [NONE, 'Das Startdatum darf nicht vor dem Wettkampf liegen, von dem du dich erholst.'],
@@ -207,6 +210,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'session-logged': [
     [{ action: 'shorten' }, 'Eine eingetragene Einheit kannst du nicht kürzen.'],
     [{ action: 'ease' }, 'Eine eingetragene Einheit kannst du nicht leichter machen.'],
+  ],
+  'taken-over': [
+    [
+      NONE,
+      'Diese Einheit hast du in deinem früheren Plan gemacht, deshalb bleibt sie, wie sie ist.',
+    ],
   ],
   'cannot-shorten': [[NONE, 'Diese Einheit lässt sich nicht kürzen.']],
   'shorten-not-positive': [[NONE, 'Gib eine Zahl über 0 ein.']],

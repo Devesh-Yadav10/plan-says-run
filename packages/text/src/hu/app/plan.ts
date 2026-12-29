@@ -22,6 +22,7 @@ const ADJUSTMENTS: Record<NonNullable<Week['adjustment']>, string> = {
   shortened: 'Rövidítve',
   away: 'Távollét',
   easing: 'Kímélő hét',
+  takenOver: 'Korábbi terv',
   tuneUp: 'Felkészülési verseny',
   return: 'Fokozatos visszatérés',
 };

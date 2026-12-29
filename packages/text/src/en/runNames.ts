@@ -34,6 +34,10 @@ export const RUN_NAMES: Record<RunNameId, string> = {
   sharpener: 'Race-week sharpener',
   'run-walk': 'Run/walk',
   'easy-walk': 'Easy walk',
+  'taken-tempo': 'Tempo',
+  'taken-intervals': 'Intervals',
+  'taken-race': 'Race',
+  'taken-run': 'Run',
 };
 
 export const runName = (id: RunNameId): string => runNameFor(RUN_NAMES, id);

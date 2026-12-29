@@ -8,6 +8,7 @@ import { deepEqual, plannedId } from './operations.js';
 import { isEarlyWeekRace, leadInPhase, restsBeforeRace } from './phases.js';
 import { checkRecords, runDaysOn, sameRunDays, unitOn } from './records.js';
 import { SESSION_ORDER, easyStepS, sessionId } from './steps.js';
+import { isTakenOver } from './takenover.js';
 import { ACTIVITY_TYPES } from './activityrecord.js';
 import {
   CHECK_TOLERANCE,
@@ -23,6 +24,7 @@ import {
   RECOVERY_LAST_WEEK_STRIDES,
   MAX_REPEAT,
   MAX_RESULT_TIME_S,
+  MAX_TEXT_LENGTH,
   RECOVERY_MAX_EFFORT,
   STRENGTH_INTENSITY_ORDER,
   STRENGTH_MINUTES,
@@ -30,7 +32,10 @@ import {
   TAPER_FACTORS,
   TUNE_UP_MIN_GAP_DAYS,
   TUNE_UP_NAME_MAX_CHARS,
+  TAKEN_MAX_STEPS,
+  TAKEN_NAME_IDS,
 } from './tables.js';
+import { date } from './validate.js';
 import type {
   Adjustment,
   DistanceUnit,
@@ -41,9 +46,11 @@ import type {
   RaceSession,
   Reason,
   RunSession,
+  RunSteps,
   Session,
-  StrengthSession,
   Step,
+  StrengthSession,
+  TakenNameId,
   TuneUpSession,
   Week,
 } from './types.js';
@@ -71,12 +78,20 @@ export const RULES = [
   'qualityFlag',
   'recoveryEffort',
   'adjustment',
+  'takeover',
   'records',
   'log',
 ] as const;
 export type Rule = (typeof RULES)[number];
 
-const ADJUSTMENTS: readonly Adjustment[] = ['shortened', 'away', 'easing', 'tuneUp', 'return'];
+const ADJUSTMENTS: readonly Adjustment[] = [
+  'shortened',
+  'away',
+  'easing',
+  'tuneUp',
+  'return',
+  'takenOver',
+];
 const SHARE_EXEMPT_PHASES: readonly PhaseName[] = ['runWalk', 'leadIn', 'recovery'];
 export const PLAN_WIDE = -1;
 
@@ -85,6 +100,9 @@ type Check = (plan: Plan, unitAt: UnitAt) => void;
 
 const isRun = (s: Session): s is RunSession => s.kind === 'run';
 const runsOf = (w: Week): RunSession[] => w.sessions.filter(isRun);
+// The runs the engine made: a finished run of another plan follows none of its rules
+const isOwnRun = (s: Session): s is RunSession => isRun(s) && !isTakenOver(s);
+const ownRuns = (w: Week): RunSession[] => w.sessions.filter(isOwnRun);
 const roleOf = (s: RunSession) => getTemplate(s.templateId).role;
 const isLong = (s: Session): boolean => isRun(s) && roleOf(s) === 'long';
 const isHard = (s: Session): boolean =>
@@ -424,7 +442,7 @@ const checkLongRunShare: Check = (plan, unitAt) => {
 const checkLongRunCap: Check = (plan) => {
   const { longRunCapMin } = LEVEL_LIMITS[plan.request.runner.level];
   for (const { week, session } of allSessions(plan)) {
-    if (isRun(session) && session.estimatedDurationS > longRunCapMin * 60) {
+    if (isOwnRun(session) && session.estimatedDurationS > longRunCapMin * 60) {
       fail('longRunCap', week.index, `run ${session.id} is over ${longRunCapMin} minutes`);
     }
   }
@@ -453,7 +471,12 @@ const findQualityAdjacent: Finder = (plan) => {
   const violations: Violation[] = [];
   let previous: Session | undefined;
   for (const { week, session } of allSessions(plan).filter((x) => isHard(x.session))) {
-    if (previous && daysBetween(previous.date, session.date) === 1) {
+    // Neither a finished workout nor the goal race can move
+    const done =
+      previous !== undefined &&
+      isTakenOver(previous) &&
+      (isTakenOver(session) || session.kind === 'race');
+    if (previous && !done && daysBetween(previous.date, session.date) === 1) {
       violations.push({
         week,
         detail: `hard sessions on ${previous.date} and ${session.date}`,
@@ -510,7 +533,7 @@ const findUnavailableRuns: Finder = (plan) =>
   allSessions(plan)
     .filter(
       ({ week, session }) =>
-        isRun(session) &&
+        isOwnRun(session) &&
         !runDaysOn(plan, week.startDate).availableDays.includes(weekdayOf(session.date)),
     )
     .map(({ week, session }) => ({
@@ -597,8 +620,9 @@ const checkAvailableDays = strictCheck('availableDays', findUnavailableRuns);
 const checkRunsPerWeek: Check = (plan) => {
   for (const w of plannedWeeks(plan)) {
     const { runsPerWeek } = runDaysOn(plan, w.startDate);
-    if (runsOf(w).length > runsPerWeek) {
-      fail('runsPerWeek', w.index, `${runsOf(w).length} runs, limit ${runsPerWeek}`);
+    const runs = ownRuns(w).length;
+    if (runs > runsPerWeek) {
+      fail('runsPerWeek', w.index, `${runs} runs, limit ${runsPerWeek}`);
     }
   }
 };
@@ -611,7 +635,7 @@ function earlyRaceWeek(plan: Plan): Week | undefined {
 
 const checkTaper: Check = (plan, unitAt) => {
   const raceOnly = earlyRaceWeek(plan);
-  if (raceOnly && runsOf(raceOnly).length > 0) {
+  if (raceOnly && ownRuns(raceOnly).length > 0) {
     fail(
       'taper',
       raceOnly.index,
@@ -685,7 +709,7 @@ function stepsOf(s: RunSession): Step[] {
 const checkHardStepTargets: Check = (plan) => {
   const { paces, hrZones } = plan.profile;
   for (const { week, session } of allSessions(plan)) {
-    if (!isRun(session)) continue;
+    if (!isOwnRun(session)) continue;
     const template = getTemplate(session.templateId);
     const effortOnly = template.zone === 'effort' || GRADIENT_TEMPLATES.includes(template.id);
     // Too hot or too high for pace targets: the run goes by effort and heart rate
@@ -751,6 +775,89 @@ const isRunSteps = (v: unknown): boolean =>
       b.steps.every((st) => isStep(st) && hasNumericPaces(st)),
   );
 
+const isPositive = (v: unknown): boolean => isNumber(v) && (v as number) > 0;
+
+// Steps made elsewhere: of the right shape, not endless, and each with a goal a runner can reach
+export function isTakenSteps(v: unknown): boolean {
+  if (!isRunSteps(v)) return false;
+  const { warmup, blocks, cooldown } = v as RunSteps;
+  if (blocks.length > TAKEN_MAX_STEPS) return false;
+  const steps = [warmup, ...blocks.flatMap((b) => b.steps), cooldown].filter(
+    (s) => s !== undefined,
+  );
+  return (
+    steps.length <= TAKEN_MAX_STEPS &&
+    steps.every(({ goal }) => {
+      if (goal.type === 'time') return isPositive(goal.seconds);
+      if (goal.type === 'distance') return isPositive(goal.metres);
+      return goal.type === 'open';
+    })
+  );
+}
+
+function checkTakenRun(plan: Plan, week: Week, s: RunSession): void {
+  const fault = (detail: string) => fail('takeover', week.index, `${s.id} ${detail}`);
+  if (s.takenOver !== true) fault('has a mark that is not true');
+  if (!plan.takeover) fault('is taken over, but the plan has no takeover');
+  else if (s.date > plan.takeover.until) fault('is after the last day of the plan before');
+  if (!deepEqual(s.why, [{ code: 'TAKEN_OVER' }])) fault('has a reason of ours');
+  if (s.movedFrom !== undefined) fault('has moved');
+  if (!isPositive(s.estimatedDurationS)) fault('has no length');
+  if (s.estimatedDistanceM !== undefined && !isPositive(s.estimatedDistanceM))
+    fault('has no distance');
+  const { warmup, blocks, cooldown } = s;
+  if (!isTakenSteps({ warmup, blocks, cooldown })) fault('has steps of the wrong shape');
+}
+
+function isDay(v: unknown): v is IsoDate {
+  try {
+    date(v, 'day');
+    return true;
+  } catch (e) {
+    if (e instanceof InvalidRequestError) return false;
+    throw e;
+  }
+}
+
+const checkTakeover: Check = (plan) => {
+  const { takeover, weeks } = plan;
+  if (takeover !== undefined) {
+    const fault = (detail: string) => fail('takeover', PLAN_WIDE, detail);
+    const { source, until, resume } = isObject(takeover) ? takeover : fault('is no object');
+    if (typeof source !== 'string' || source.length < 1 || source.length > MAX_TEXT_LENGTH)
+      fault('its source is no id');
+    if (!isDay(until)) fault('its last day is no date');
+    if (!isObject(resume)) fault('has nothing to go on from');
+    const { week, volumeS, longRunS, lighterWeek, timeTrialFrom, longSunday } = resume;
+    const last = weeks.at(-1)?.index ?? 0;
+    if (!isCount(week, 1, last)) fault('goes on in a week the plan lacks');
+    // Only that week can be shared by the two plans
+    const start = mondayOf((weeks.find((w) => w.index === week) as Week).startDate);
+    if (until < addDays(start, -1) || until > addDays(start, 6))
+      fault('ends away from the week the plan goes on in');
+    if (!isPositive(volumeS) || !isPositive(longRunS)) fault('goes on from no volume');
+    if (lighterWeek !== undefined && !isCount(lighterWeek, week, last))
+      fault('makes a week lighter that is not ahead');
+    if (timeTrialFrom !== undefined && !isCount(timeTrialFrom, week, last + 1))
+      fault('tests again in a week that is not ahead');
+    // A run of today outside the plan before is one day past it
+    if (
+      longSunday !== undefined &&
+      !(isDay(longSunday) && weekdayOf(longSunday) === 'sun' && longSunday <= addDays(until, 1))
+    )
+      fault('has a long run on a day that is no Sunday behind');
+  }
+  for (const w of weeks) {
+    if (w.adjustment === 'takenOver' && !(takeover && w.index <= takeover.resume.week))
+      fail('takeover', w.index, 'week is marked as taken over but is ahead');
+    for (const s of runsOf(w)) {
+      if (isTakenOver(s)) checkTakenRun(plan, w, s);
+      else if (TAKEN_NAME_IDS.includes(s.nameId as TakenNameId))
+        fail('takeover', w.index, `${s.id} has the name of a taken-over run`);
+    }
+  }
+};
+
 const isBoolean = (v: unknown): boolean => typeof v === 'boolean';
 const CONDITION_PARAMS = {
   HOT_DAY: { celsius: isNumber, pct: isNumber, paces: isBoolean },
@@ -799,6 +906,7 @@ const checkConditions: Check = (plan) => {
 
 const CHECKS: Record<Rule, Check> = {
   adjustment: checkAdjustment,
+  takeover: checkTakeover,
   records: checkRecordsRule,
   log: checkLogRule,
   dates: checkDates,

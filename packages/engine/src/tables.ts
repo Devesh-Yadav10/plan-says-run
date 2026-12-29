@@ -9,6 +9,7 @@ import type {
   StrengthFocus,
   StrengthMinutes,
   StrengthSession,
+  TakenNameId,
   TemplateId,
 } from './types.js';
 import { MILE_M } from './units.js';
@@ -285,6 +286,31 @@ export const MISSED_WINDOW_DAYS = 14;
 export const REALIGN_MAX_DAYS_OFF = 28;
 // ≈ Easing back in this many days off or more warns that race day comes too soon.
 export const REALIGN_LATE_DAYS_OFF = 14;
+export const TAKEN_NAME_IDS: readonly TakenNameId[] = [
+  'taken-tempo',
+  'taken-intervals',
+  'taken-race',
+  'taken-run',
+];
+// ≈ Taking over a plan made elsewhere goes on from what was run in this many finished weeks, when at
+// least TAKEOVER_MIN_RUN_WEEKS of them have a run.
+export const TAKEOVER_WEEKS = 4;
+export const TAKEOVER_MIN_RUN_WEEKS = 2;
+// ≈ A finished week under this share of the largest of the ones before it was a lighter one, and a
+// run of this share of the planned long run is the long run of its week.
+export const TAKEOVER_LIGHT_SHARE = 0.8;
+export const TAKEOVER_LONG_SHARE = 0.8;
+export const TAKEOVER_COMPARED_WEEKS = 3;
+// Most steps a workout made elsewhere can have.
+export const TAKEN_MAX_STEPS = 200;
+// ≈ Loaded weeks in a row across the seam, one more than in a plan of ours.
+export const TAKEOVER_LOADED_WEEKS = 4;
+// ≈ A result older than this leaves a time trial ahead in the plan.
+export const TAKEOVER_RESULT_DAYS = 21;
+// ≈ A pause of this many days up to the takeover is mentioned.
+export const TAKEOVER_PAUSE_DAYS = 7;
+// A plan made elsewhere can be this long in all; what is ahead has the maximum of PLAN_WEEKS.
+export const TAKEOVER_MAX_WEEKS = 60;
 // ≈ Easing off while unwell: length in days, and the share of a hard session or long run kept.
 // Stored notes are read with these: widen, never narrow
 export const EASE_MIN_DAYS = 3;

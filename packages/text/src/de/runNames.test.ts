@@ -35,6 +35,10 @@ const NAMES: Record<RunNameId, string> = {
   sharpener: 'Kurze Einheit in der Wettkampfwoche',
   'run-walk': 'Geh-Lauf-Training',
   'easy-walk': 'Lockerer Spaziergang',
+  'taken-tempo': 'Tempo',
+  'taken-intervals': 'Intervalle',
+  'taken-race': 'Wettkampf',
+  'taken-run': 'Lauf',
 };
 
 describe('German session names', () => {

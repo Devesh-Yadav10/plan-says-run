@@ -241,6 +241,14 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
           ? `Ennyi kihagyás után érdemes lehet újragondolni a tervet. ${advice}`
           : `Így kevés idő marad a versenyig. ${advice}`;
       }
+      case 'TAKEN_OVER':
+        return 'Ezt az edzést a Plan Says Run előtti tervedben végezted el.';
+      case 'TAKEOVER_FEW_RUNS':
+        return 'Az utóbbi hetekből kevés futásod van, ezért nézd meg, mekkora heti távból indul ki a terv.';
+      case 'TAKEOVER_PAUSE':
+        return `${reason.params.daysOff} napja nem futottál.`;
+      case 'TAKEOVER_LIGHTER_WEEK':
+        return `${capitalArticle(reason.params.week)} ${reason.params.week}. hét könnyebb, mert az előtte lévő hetek mind teljesek voltak.`;
       case 'HOT_DAY': {
         const { celsius, pct, paces } = reason.params;
         const heat = measures.heat(celsius, unit);
