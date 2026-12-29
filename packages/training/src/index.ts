@@ -35,5 +35,5 @@ export {
   startTimesBefore,
 } from './startTimes.js';
 export type { Renames, StartTime, StartTimes } from './startTimes.js';
-export type * from './takeover.js';
+export * from './takeover.js';
 export * from './version.js';

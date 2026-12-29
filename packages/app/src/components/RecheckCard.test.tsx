@@ -205,6 +205,31 @@ describe('RecheckPreview', () => {
     },
   );
 
+  it('a held takeover from another app says which plan it brings', () => {
+    const { request } = fixturePlans.benchmark;
+    const op = makeOperation(
+      {
+        op: 'takeOver',
+        args: {
+          input: {
+            request: request as Extract<typeof request, { kind: 'race' }>,
+            sourceId: 'plan-w',
+            workouts: [],
+            done: [],
+            doneStrength: [],
+            easeBack: false,
+          },
+          id: 'plan-2',
+          unit: 'km',
+          entryId: 'e1',
+        },
+      },
+      { today, at: '2026-12-20T09:00:00.000Z' },
+      [],
+    );
+    expect(heldOn(server, server, op)).toEqual({ kind: 'start', request, unit: 'km' });
+  });
+
   it('a held new plan says what it starts and offers Apply and Drop it', async () => {
     const start = makeOperation(
       {

@@ -12,6 +12,7 @@ import {
 import type { ExportFiles } from './makeExport.test-helpers.js';
 import { makeZip } from './makeZip.test-helpers.js';
 import { NotRunnaExportError, readRunnaExport } from './readExport.js';
+import { workoutText } from './workoutText.js';
 import { ZipError } from './zip.js';
 
 const read = (files: ExportFiles = {}, today = TODAY) => readRunnaExport(makeExport(files), today);
@@ -507,6 +508,18 @@ describe('the runs in an export', () => {
     expect(await effortsOf('TEMPO')).toEqual([4, 1, 4, 1, 3]);
     expect(await effortsOf('TAPER_INTERVALS')).toEqual([5, 1, 5, 1, 3]);
     expect(await effortsOf('TIME_TRIAL')).toEqual([3, 1, 5, 1, 3]);
+  });
+
+  it('leaves out the steps of a workout with more than a session can hold', async () => {
+    const description =
+      '2km warm up at a conversational pace\n\n100 reps of:\n• 30s at 4:30/km, 30s walking rest\n\n1km cool down at a conversational pace';
+    const { plan, left } = await read({
+      activities: [activity({ id: 'a', start: at('2025-03-12'), over: { description } })],
+    });
+    expect(workoutText(description)?.blocks[0]?.repeat).toBe(100);
+    expect(plan?.workouts).toHaveLength(1);
+    expect(plan?.workouts[0]).not.toHaveProperty('steps');
+    expect(left.textNotUnderstood).toBe(1);
   });
 
   it('counts a text it does not understand and keeps the workout', async () => {

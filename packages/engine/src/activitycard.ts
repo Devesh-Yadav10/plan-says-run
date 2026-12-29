@@ -1,3 +1,4 @@
+import { isFromTakeover } from './activityrecord.js';
 import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
@@ -60,6 +61,7 @@ export function activitySuggestion(
   let best: ActivitySuggestion | undefined;
   for (const a of activities) {
     if (a.date !== today && a.date !== yesterday) continue;
+    if (isFromTakeover(a)) continue;
     if (a.durationS < ACTIVITY_CARD_MIN_S) continue;
     const load = activityLoad(a, hr, plan.profile.vdot);
     for (const { run, load: planned } of runs) {

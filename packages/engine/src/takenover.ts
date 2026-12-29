@@ -1,8 +1,10 @@
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { sessionId } from './steps.js';
+import { TAKEN_MAX_STEP_M } from './tables.js';
 import type {
   Effort,
+  Plan,
   Purpose,
   RunNameId,
   RunSession,
@@ -20,6 +22,10 @@ const TIME_TRIAL_TOLERANCE = 0.05;
 
 // A finished workout of the plan before this one: it stays as it was run
 export const isTakenOver = (s: Session): boolean => s.kind === 'run' && s.takenOver !== undefined;
+
+// Whether its day is one of those that were finished when the plan took over
+export const isBeforeTakeover = (plan: Plan, s: Session): boolean =>
+  plan.takeover !== undefined && s.date <= plan.takeover.until;
 
 type Mapped = {
   readonly templateId: TemplateId;
@@ -58,6 +64,7 @@ function isFiveK({ steps, distanceM }: TakenWorkout): boolean {
   return hard.length === 1 && step?.goal.type === 'distance' && step.goal.metres === TIME_TRIAL_M;
 }
 
+export const TAKEN_KINDS = Object.keys(MAPPED) as readonly TakenKind[];
 export const isTakenKind = (kind: unknown): kind is TakenKind =>
   typeof kind === 'string' && Object.hasOwn(MAPPED, kind);
 
@@ -77,7 +84,7 @@ export function takenRun(workout: TakenWorkout, slot: number): RunSession {
           {
             kind: 'run',
             goal:
-              distanceM > 0
+              distanceM > 0 && distanceM <= TAKEN_MAX_STEP_M
                 ? { type: 'distance', metres: distanceM }
                 : { type: 'time', seconds: movingS },
             target: { effort: mapped.effort },

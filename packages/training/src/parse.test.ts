@@ -65,7 +65,7 @@ describe('parseOperation', () => {
   // call the kind invalid. Change both here together
   it('raises the engine version with every new kind', () => {
     expect({ version: ENGINE_VERSION, kinds: [...OPERATION_KINDS].sort() }).toEqual({
-      version: '0.8.12',
+      version: '0.8.13',
       kinds: [
         'addActivity',
         'addRunDetails',
@@ -103,6 +103,7 @@ describe('parseOperation', () => {
         'shortenForActivity',
         'shortenSession',
         'startPlan',
+        'takeOver',
         'undo',
         'unlinkRun',
       ],
@@ -395,10 +396,65 @@ describe('parseOperation', () => {
   });
 });
 
+describe('parseOperation of a takeover', () => {
+  const op = fixture('takeOver') as Extract<Operation, { op: 'takeOver' }>;
+  const { input } = op.args;
+  const [workout] = input.workouts;
+  const withInput = (over: object) => ({
+    ...op,
+    args: { ...op.args, input: { ...input, ...over } },
+  });
+  const times = <T>(n: number, item: T): T[] => Array.from({ length: n }, () => item);
+  const day = '2026-12-08';
+
+  it('drops what it does not know, also inside a workout and its steps', () => {
+    const steps = {
+      ...workout?.steps,
+      note: 'x',
+      warmup: { ...workout?.steps?.warmup, target: { effort: 2, paceCeiling: 360, power: 1 } },
+    };
+    const extra = withInput({
+      from: 'x',
+      workouts: [{ ...workout, name: 'x', steps }],
+      done: [{ ...input.done[0], id: 'x' }],
+    });
+    expect(parsed(extra)).toEqual(op);
+  });
+
+  it.each([
+    ['too many workouts', { workouts: times(1_001, workout) }, 'args.input.workouts'],
+    ['too many runs', { done: times(2_001, input.done[0]) }, 'args.input.done'],
+    ['too many days', { doneStrength: times(2_001, day) }, 'args.input.doneStrength'],
+    ['an endless id', { sourceId: 'x'.repeat(201) }, 'args.input.sourceId'],
+    [
+      'a workout longer than a day',
+      { workouts: [{ ...workout, movingS: 86_401 }] },
+      'args.input.workouts[0].movingS',
+    ],
+    [
+      'a run too far',
+      { done: [{ date: day, distanceM: 1_000_001, movingS: 60 }] },
+      'args.input.done[0].distanceM',
+    ],
+    [
+      'too many steps',
+      { workouts: [{ ...workout, steps: { blocks: times(1_000, { repeat: 1, steps: [] }) } }] },
+      'args.input.workouts[0].steps.blocks',
+    ],
+    [
+      'another kind of plan',
+      { request: fixturePlans.runWalkFirstTimer.request },
+      'args.input.request.kind',
+    ],
+  ])('refuses %s', (_, over, path) => {
+    expect(() => parsed(withInput(over))).toThrow(expect.objectContaining({ path }) as Error);
+  });
+});
+
 describe('needsExpect', () => {
-  it('is true for every plan change and for starting a plan, false otherwise', () => {
+  it('is true for every plan change and for starting or taking over a plan, false otherwise', () => {
     const expecting = parseFixtures.filter((f) => needsExpect(f.op)).map((f) => f.op.op);
-    expect(expecting.sort()).toEqual([...PLAN_CHANGES, 'startPlan'].sort());
+    expect(expecting.sort()).toEqual([...PLAN_CHANGES, 'startPlan', 'takeOver'].sort());
     expect(PLAN_CHANGES).toHaveLength(18);
   });
 });

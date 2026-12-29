@@ -143,7 +143,7 @@ describe('jsonChunks', () => {
   });
 
   it('is version 8', () => {
-    expect(EXPORT_VERSION).toBe(8);
+    expect(EXPORT_VERSION).toBe(9);
   });
 
   it('writes the start times after the fitness history, and leaves them out when there are none', async () => {

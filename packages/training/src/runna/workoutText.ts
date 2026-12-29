@@ -79,8 +79,8 @@ function secondsPerKm(value: string, unit: string): number {
 function bandOf(match: RegExpExecArray): { fast: number; slow: number } {
   const [, first = '', second, unit = ''] = match;
   const a = secondsPerKm(first, unit.toLowerCase());
-  if (second === undefined) return { fast: a - PACE_WINDOW_S, slow: a + PACE_WINDOW_S };
-  const b = secondsPerKm(second, unit.toLowerCase());
+  const b = secondsPerKm(second ?? first, unit.toLowerCase());
+  if (a === b) return { fast: a - PACE_WINDOW_S, slow: a + PACE_WINDOW_S };
   return { fast: Math.min(a, b), slow: Math.max(a, b) };
 }
 

@@ -60,6 +60,8 @@ export type ChangeNote =
   | { readonly kind: 'goalTime'; readonly timeS?: number } // no time: cleared
   | { readonly kind: 'easeBackIn' }
   | { readonly kind: 'pacesFromTraining' }
+  // The plan made elsewhere was taken over again
+  | { readonly kind: 'takeOver' }
   | {
       readonly kind: 'addActivity' | 'removeActivity';
       readonly date: IsoDate;
@@ -106,6 +108,7 @@ const FIELDS: Record<ChangeNote['kind'], readonly string[]> = {
   goalTime: ['timeS'],
   easeBackIn: [],
   pacesFromTraining: [],
+  takeOver: [],
   addActivity: ['date', 'type'],
   removeActivity: ['date', 'type'],
   hotDay: ['date', 'value', 'unit'],
@@ -167,6 +170,7 @@ export function checkChangeNote(v: unknown, path: string): ChangeNote {
       return { kind, ...(o.timeS !== undefined && { timeS: time() }) };
     case 'easeBackIn':
     case 'pacesFromTraining':
+    case 'takeOver':
       return { kind };
     case 'addActivity':
     case 'removeActivity':

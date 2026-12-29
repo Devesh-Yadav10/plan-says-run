@@ -1,4 +1,10 @@
-import { checkActivityRecord, distanceMetres, raceResult, sourceOf } from '@plansays/engine';
+import {
+  TAKEOVER_ID_PREFIX,
+  checkActivityRecord,
+  distanceMetres,
+  raceResult,
+  sourceOf,
+} from '@plansays/engine';
 import type {
   ActivityRecord,
   ActivityType,
@@ -81,7 +87,7 @@ export function runOf(
   const avgHr = positive(averageHeartRate);
   const ascentM = positive(elevationGain);
   const run = {
-    workoutId: `runna-${id}`,
+    workoutId: `${TAKEOVER_ID_PREFIX}${id}`,
     ...times,
     indoor: a.type === 'INDOOR_RUN',
     distanceM: positive(distance) ?? 0,
@@ -97,7 +103,7 @@ export function runOf(
 export function activityOf(a: Json, timed: Timed): ActivityRecord | undefined {
   const { distance, averageHeartRate, elevationGain } = objectOf(a.summary);
   const core = {
-    id: `runna-${timed.id}`,
+    id: `${TAKEOVER_ID_PREFIX}${timed.id}`,
     source: sourceOf(SOURCE),
     start: timed.start,
     end: timed.end,

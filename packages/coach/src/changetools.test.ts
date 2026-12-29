@@ -31,7 +31,15 @@ import { describe, expect, it } from 'vitest';
 import { CHANGE_TOOLS } from './changetools.js';
 import { DEFAULT_GRANTS, planOf } from './data.js';
 import type { CoachData, Grants } from './data.js';
-import { ACTIVITIES, ENGLISH, TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
+import {
+  ACTIVITIES,
+  ENGLISH,
+  TAKEN_OVER_ON,
+  TODAY,
+  noPlanData,
+  raceData,
+  takenOverPlan,
+} from './fixtures.test-helpers.js';
 import { COACH_INSTRUCTIONS, COACH_TOOLS } from './index.js';
 import { PreviewBook } from './preview.js';
 import type { Preview } from './preview.js';
@@ -160,6 +168,24 @@ describe('change tools', () => {
       toDate: '2026-12-08',
     });
     expect(result).toMatchObject({ isError: true, text: expect.stringMatching(/^toDate: /) });
+  });
+
+  it('refuse to change a workout of the plan before', () => {
+    const ctx = {
+      ...context(raceData({ plan: takenOverPlan(), today: TAKEN_OVER_ON })),
+      now: new Date(`${TAKEN_OVER_ON}T10:00:00Z`),
+    };
+    const sessionId = '2026-12-28-run-1';
+    for (const [tool, args] of [
+      ['move_session', { sessionId, toDate: '2026-12-30' }],
+      ['shorten_session', { sessionId, distance: 5 }],
+    ] as const) {
+      const result = call(ctx, tool, args);
+      expect(result, tool).toMatchObject({
+        isError: true,
+        text: expect.stringMatching(/^sessionId: /),
+      });
+    }
   });
 
   it('give the proposal the engine gives for the same change, from the runner units', () => {

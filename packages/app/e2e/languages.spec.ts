@@ -252,7 +252,7 @@ const store = (page: Page, data: Record<string, unknown>) =>
       for (const [key, value] of Object.entries(items))
         localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
     },
-    { 'plansays.unit': 'km', 'plansays.format': '8', ...data },
+    { 'plansays.unit': 'km', 'plansays.format': '9', ...data },
   );
 
 async function show(page: Page, { hash, to }: Screen, language: Language, width: number) {

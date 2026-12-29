@@ -301,8 +301,10 @@ export const TAKEOVER_MIN_RUN_WEEKS = 2;
 export const TAKEOVER_LIGHT_SHARE = 0.8;
 export const TAKEOVER_LONG_SHARE = 0.8;
 export const TAKEOVER_COMPARED_WEEKS = 3;
-// Most steps a workout made elsewhere can have.
+// Most steps a workout made elsewhere can have, each repeat counted, and the longest one. The run it was
+// keeps a bar per step, and has room for no more.
 export const TAKEN_MAX_STEPS = 200;
+export const TAKEN_MAX_STEP_M = 200_000;
 // ≈ Loaded weeks in a row across the seam, one more than in a plan of ours.
 export const TAKEOVER_LOADED_WEEKS = 4;
 // ≈ A result older than this leaves a time trial ahead in the plan.

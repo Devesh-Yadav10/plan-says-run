@@ -117,6 +117,7 @@ export type SyncedOperation =
   | 'dismissSuggestion'
   | 'logSession'
   | 'startPlan'
+  | 'takeOver'
   | 'lineUp'
   | 'removeLined'
   | 'dismissGoal'

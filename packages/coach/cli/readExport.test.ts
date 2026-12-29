@@ -77,9 +77,9 @@ describe('readExport', () => {
     }
   });
 
-  it('refuses a version newer than 8', () => {
-    expect(() => readExport({ ...example(), version: 9 }, TODAY)).toThrow(
-      'Export version 9 is newer than this connector reads (8).',
+  it('refuses a version newer than 9', () => {
+    expect(() => readExport({ ...example(), version: 10 }, TODAY)).toThrow(
+      'Export version 10 is newer than this connector reads (9).',
     );
   });
 
@@ -132,6 +132,18 @@ describe('readExport', () => {
       ['icu-i102', 141, true],
       ['icu-i101', 139, true],
     ]);
+  });
+
+  it('reads the plan of the export of format 9, taken over from elsewhere, with nothing skipped', () => {
+    const url = new URL('../../training/src/fixtures/format9/export.json', import.meta.url);
+    const file = JSON.parse(readFileSync(url, 'utf8'));
+    const { data, skipped } = readExport(file, '2026-12-29');
+    expect(skipped).toEqual([]);
+    expect(data.doc.chain?.current).toEqual({
+      plan: file.training.plan,
+      history: file.training.history,
+    });
+    expect(data.doc.runs).toHaveLength(file.runs.length);
   });
 
   it('reads the average heart rate of a run without a track', () => {

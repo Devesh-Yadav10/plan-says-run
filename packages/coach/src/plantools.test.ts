@@ -12,7 +12,14 @@ import type { Plan, RunSession, Step } from '@plansays/engine';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, planOf } from './data.js';
 import type { CoachData } from './data.js';
-import { ENGLISH, midweekPlan, noPlanData, raceData } from './fixtures.test-helpers.js';
+import {
+  ENGLISH,
+  TAKEN_OVER_ON,
+  midweekPlan,
+  noPlanData,
+  raceData,
+  takenOverPlan,
+} from './fixtures.test-helpers.js';
 import { PLAN_TOOLS } from './plantools.js';
 import { PreviewBook } from './preview.js';
 import { callTool } from './tool.js';
@@ -48,6 +55,41 @@ const pacedRun = (plan: Plan) =>
   runs(plan).find((s) =>
     s.blocks.some((b) => b.repeat > 1 && b.steps.some((x) => x.target.pace)),
   ) as RunSession;
+
+describe('a plan taken over from another app', () => {
+  const data = raceData({ plan: takenOverPlan(), today: TAKEN_OVER_ON });
+  const NOTE =
+    'Taken over from another app: the workouts done there, up to 28 Dec, are part of the plan and can’t be changed';
+
+  it('says so with the plan', () => {
+    const { text, data: overview } = call(data, 'plan_overview');
+    expect(text.split('\n')).toContain(NOTE);
+    expect(overview).toMatchObject({ takenOverUntil: '2026-12-28' });
+    const own = call(raceData(), 'plan_overview');
+    expect(own.text).not.toContain('Taken over');
+    expect(own.data).toMatchObject({ takenOverUntil: null });
+  });
+
+  it('shows its workouts as done and as those of the other plan', () => {
+    const week = call(data, 'plan_week', { week: 5 });
+    const lines = week.text.split('\n').filter((l) => l.endsWith('-run-1)'));
+    expect(lines).toHaveLength(4);
+    for (const line of lines) expect(line).toContain('[done, from the plan before]');
+    const { sessions } = week.data as { sessions: object[] };
+    expect(sessions).toHaveLength(4);
+    for (const s of sessions) expect(s).toMatchObject({ status: 'done', takenOver: true });
+
+    const detail = call(data, 'session_detail', { date: '2026-12-21' });
+    expect(detail.text).toContain('[done, from the plan before]');
+    expect(detail.text).toContain(explain({ code: 'TAKEN_OVER' }, 'km'));
+  });
+
+  it('shows its own sessions as any other', () => {
+    const { sessions } = call(data, 'plan_week', { week: 7 }).data as { sessions: object[] };
+    expect(sessions.length).toBeGreaterThan(0);
+    for (const s of sessions) expect(s).toMatchObject({ status: 'planned', takenOver: false });
+  });
+});
 
 describe('a plan that starts mid-week', () => {
   const onDay = (today: string) => raceData({ plan: midweekPlan(), today });

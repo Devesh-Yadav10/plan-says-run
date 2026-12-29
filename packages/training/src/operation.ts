@@ -42,6 +42,7 @@ import type {
   SessionLog,
   ShortenTarget,
   StyleChange,
+  TakeoverInput,
   TrackPoint,
   TreadmillEntry,
   Trip,
@@ -95,6 +96,12 @@ export type OperationBody =
     }
   | { op: 'logSession'; args: { entry: SessionLog } }
   | { op: 'startPlan'; args: { request: PlanRequest; id: string; unit: DistanceUnit } }
+  // Goes on from a plan made elsewhere: the first plan, one that takes the place of the current one, or
+  // an update of the one that took over the same plan before, which keeps its id and gets an undo entry
+  | {
+      op: 'takeOver';
+      args: { input: TakeoverInput; id: string; unit: DistanceUnit; entryId: string };
+    }
   | { op: 'lineUp'; args: { request: PlanRequest } }
   | { op: 'removeLined'; args: Record<string, never> }
   | { op: 'dismissGoal'; args: Record<string, never> }

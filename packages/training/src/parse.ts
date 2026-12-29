@@ -2,9 +2,13 @@ import {
   ACTIVITY_TYPES,
   HR_SAMPLE_RANGE,
   InvalidRequestError,
+  MAX_ACTIVITY_M,
+  MAX_ACTIVITY_S,
   MAX_CLIMB_M,
   MAX_REPEAT,
   RUN_NAME_IDS,
+  TAKEN_KINDS,
+  TAKEN_MAX_STEPS,
   checkActivityRecord,
   checkChangeNote,
   checkHrSetting,
@@ -24,11 +28,15 @@ import type {
   Effort,
   IsoDate,
   RaceResult,
+  RunSteps,
   SessionLog,
   SkipReason,
+  Step,
   StepGoal,
   StepLabel,
   Style,
+  TakenWorkout,
+  TakeoverInput,
   TreadmillEntry,
   WatchStep,
   WatchWorkout,
@@ -39,6 +47,7 @@ import { isRecord } from './read.js';
 import type { FoundTrackPoint, ImportInput, ImportState } from './runImport.js';
 import { PLANNED_ID, isStartTime } from './startTimes.js';
 import type { StartTime } from './startTimes.js';
+import { MAX_DONE, MAX_TAKEN_WORKOUTS } from './takeover.js';
 
 // An operation from outside that is not one Plan Says Run makes. The message names the path
 export class InvalidOperationError extends Error {
@@ -144,6 +153,14 @@ function list<T>(v: unknown, path: string, item: (x: unknown, path: string) => T
   if (!Array.isArray(v)) fail(path, 'is not a list');
   return v.map((x, i) => item(x, `${path}[${i}]`));
 }
+
+// Refuses a longer list before it reads an item
+const atMost =
+  <T>(max: number, item: (x: unknown, path: string) => T) =>
+  (v: unknown, path: string): T[] => {
+    if (Array.isArray(v) && v.length > max) fail(path, `has more than ${max} items`);
+    return list(v, path, item);
+  };
 
 // An optional field: absent stays absent
 function opt<K extends string, T>(
@@ -259,11 +276,11 @@ function sessionLog(v: unknown, path: string): SessionLog {
   };
 }
 
-function goal(v: unknown, path: string): StepGoal {
+function goal(v: unknown, path: string, metresOf = num, secondsOf = num): StepGoal {
   const o = object(v, path);
   const type = oneOf(o.type, `${path}.type`, ['distance', 'time', 'open']);
-  if (type === 'distance') return { type, metres: num(o.metres, `${path}.metres`) };
-  if (type === 'time') return { type, seconds: num(o.seconds, `${path}.seconds`) };
+  if (type === 'distance') return { type, metres: metresOf(o.metres, `${path}.metres`) };
+  if (type === 'time') return { type, seconds: secondsOf(o.seconds, `${path}.seconds`) };
   return { type };
 }
 
@@ -416,6 +433,77 @@ type ArgsOf<K> = OperationBody extends infer B
     : never
   : never;
 
+const amount = (max: number) => within(0, max);
+const seconds = amount(MAX_ACTIVITY_S);
+const metres = amount(MAX_ACTIVITY_M);
+const MAX_PACE_S = 86_400;
+
+function takenStep(v: unknown, path: string): Step {
+  const o = object(v, path);
+  const t = object(o.target, `${path}.target`);
+  const pace = amount(MAX_PACE_S);
+  return {
+    kind: oneOf(o.kind, `${path}.kind`, ['run', 'walk', 'recover']),
+    goal: goal(o.goal, `${path}.goal`, metres, seconds),
+    target: {
+      ...opt(t, 'pace', `${path}.target`, (x, p) => {
+        const { fast, slow } = object(x, p);
+        return { fast: pace(fast, `${p}.fast`), slow: pace(slow, `${p}.slow`) };
+      }),
+      ...opt(t, 'paceCeiling', `${path}.target`, pace),
+      effort: within(1, 5)(t.effort, `${path}.target.effort`) as Effort,
+    },
+  };
+}
+
+function takenSteps(v: unknown, path: string): RunSteps {
+  const o = object(v, path);
+  const steps = atMost(TAKEN_MAX_STEPS, takenStep);
+  return {
+    ...opt(o, 'warmup', path, takenStep),
+    blocks: atMost(TAKEN_MAX_STEPS, (x, p) => {
+      const b = object(x, p);
+      return { repeat: repeat(b.repeat, `${p}.repeat`), steps: steps(b.steps, `${p}.steps`) };
+    })(o.blocks, `${path}.blocks`),
+    ...opt(o, 'cooldown', path, takenStep),
+  };
+}
+
+// What takeOver reads; the engine checks what the values mean
+function takeoverInput(v: unknown, path: string): TakeoverInput {
+  const o = object(v, path);
+  const p = (k: string) => `${path}.${k}`;
+  const from = request(o.request, p('request'));
+  if (from.kind !== 'race') fail(p('request.kind'), 'is not race');
+  return {
+    request: from,
+    sourceId: id(o.sourceId, p('sourceId')),
+    workouts: atMost(MAX_TAKEN_WORKOUTS, (x, at): TakenWorkout => {
+      const w = object(x, at);
+      return {
+        runId: id(w.runId, `${at}.runId`),
+        date: day(w.date, `${at}.date`),
+        kind: oneOf(w.kind, `${at}.kind`, TAKEN_KINDS),
+        ...opt(w, 'steps', at, takenSteps),
+        distanceM: metres(w.distanceM, `${at}.distanceM`),
+        movingS: seconds(w.movingS, `${at}.movingS`),
+        indoor: bool(w.indoor, `${at}.indoor`),
+      };
+    })(o.workouts, p('workouts')),
+    done: atMost(MAX_DONE, (x, at) => {
+      const r = object(x, at);
+      return {
+        date: day(r.date, `${at}.date`),
+        distanceM: metres(r.distanceM, `${at}.distanceM`),
+        movingS: seconds(r.movingS, `${at}.movingS`),
+      };
+    })(o.done, p('done')),
+    doneStrength: atMost(MAX_DONE, day)(o.doneStrength, p('doneStrength')),
+    easeBack: bool(o.easeBack, p('easeBack')),
+    ...opt(o, 'fromKm', path, num),
+  };
+}
+
 const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = {
   moveSession: (a) => ({
     sessionId: id(a.sessionId, 'args.sessionId'),
@@ -521,6 +609,12 @@ const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = 
     id: id(a.id, 'args.id'),
     unit: unit(a.unit, 'args.unit'),
   }),
+  takeOver: (a) => ({
+    input: takeoverInput(a.input, 'args.input'),
+    id: id(a.id, 'args.id'),
+    unit: unit(a.unit, 'args.unit'),
+    entryId: id(a.entryId, 'args.entryId'),
+  }),
   lineUp: (a) => ({ request: request(a.request, 'args.request') }),
   removeLined: () => NONE,
   dismissGoal: () => NONE,
@@ -589,7 +683,7 @@ const PLAN_CHANGES: ReadonlySet<Operation['op']> = new Set([
 
 // A plan change or a new plan is applied only to the plan the sender saw
 export const needsExpect = (op: Operation): boolean =>
-  PLAN_CHANGES.has(op.op) || op.op === 'startPlan';
+  PLAN_CHANGES.has(op.op) || op.op === 'startPlan' || op.op === 'takeOver';
 
 const VERSION = /^\d+\.\d+\.\d+$/;
 

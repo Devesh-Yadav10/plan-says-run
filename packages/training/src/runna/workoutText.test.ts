@@ -31,6 +31,7 @@ describe('workoutText', () => {
       '4km at 5:30/km, a little faster than your target 10km pace of 5:35/km',
       steps(run(4000, { pace: around(330) })),
     ],
+    ['a range that is one pace', '4km at 5:30-5:30/km', steps(run(4000, { pace: around(330) }))],
     ['a time trial', '3km time trial at 12.5kph', steps(run(3000, { pace: around(kph(12.5)) }))],
     [
       'a race',

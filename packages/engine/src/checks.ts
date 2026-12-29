@@ -8,7 +8,7 @@ import { deepEqual, plannedId } from './operations.js';
 import { isEarlyWeekRace, leadInPhase, restsBeforeRace } from './phases.js';
 import { checkRecords, runDaysOn, sameRunDays, unitOn } from './records.js';
 import { SESSION_ORDER, easyStepS, sessionId } from './steps.js';
-import { isTakenOver } from './takenover.js';
+import { isBeforeTakeover, isTakenOver } from './takenover.js';
 import { ACTIVITY_TYPES } from './activityrecord.js';
 import {
   CHECK_TOLERANCE,
@@ -32,6 +32,7 @@ import {
   TAPER_FACTORS,
   TUNE_UP_MIN_GAP_DAYS,
   TUNE_UP_NAME_MAX_CHARS,
+  TAKEN_MAX_STEP_M,
   TAKEN_MAX_STEPS,
   TAKEN_NAME_IDS,
 } from './tables.js';
@@ -100,9 +101,12 @@ type Check = (plan: Plan, unitAt: UnitAt) => void;
 
 const isRun = (s: Session): s is RunSession => s.kind === 'run';
 const runsOf = (w: Week): RunSession[] => w.sessions.filter(isRun);
-// The runs the engine made: a finished run of another plan follows none of its rules
-const isOwnRun = (s: Session): s is RunSession => isRun(s) && !isTakenOver(s);
-const ownRuns = (w: Week): RunSession[] => w.sessions.filter(isOwnRun);
+// A run from before the plan took over is finished, whichever plan it is of: it follows none of the rules
+const isFinished = (plan: Plan, s: Session): boolean =>
+  isTakenOver(s) || (isRun(s) && isBeforeTakeover(plan, s));
+const isJudged = (plan: Plan, s: Session): s is RunSession => isRun(s) && !isFinished(plan, s);
+const judgedRuns = (plan: Plan, w: Week): RunSession[] =>
+  w.sessions.filter((s): s is RunSession => isJudged(plan, s));
 const roleOf = (s: RunSession) => getTemplate(s.templateId).role;
 const isLong = (s: Session): boolean => isRun(s) && roleOf(s) === 'long';
 const isHard = (s: Session): boolean =>
@@ -442,7 +446,7 @@ const checkLongRunShare: Check = (plan, unitAt) => {
 const checkLongRunCap: Check = (plan) => {
   const { longRunCapMin } = LEVEL_LIMITS[plan.request.runner.level];
   for (const { week, session } of allSessions(plan)) {
-    if (isOwnRun(session) && session.estimatedDurationS > longRunCapMin * 60) {
+    if (isJudged(plan, session) && session.estimatedDurationS > longRunCapMin * 60) {
       fail('longRunCap', week.index, `run ${session.id} is over ${longRunCapMin} minutes`);
     }
   }
@@ -474,8 +478,8 @@ const findQualityAdjacent: Finder = (plan) => {
     // Neither a finished workout nor the goal race can move
     const done =
       previous !== undefined &&
-      isTakenOver(previous) &&
-      (isTakenOver(session) || session.kind === 'race');
+      isFinished(plan, previous) &&
+      (isFinished(plan, session) || session.kind === 'race');
     if (previous && !done && daysBetween(previous.date, session.date) === 1) {
       violations.push({
         week,
@@ -533,7 +537,7 @@ const findUnavailableRuns: Finder = (plan) =>
   allSessions(plan)
     .filter(
       ({ week, session }) =>
-        isOwnRun(session) &&
+        isJudged(plan, session) &&
         !runDaysOn(plan, week.startDate).availableDays.includes(weekdayOf(session.date)),
     )
     .map(({ week, session }) => ({
@@ -620,7 +624,7 @@ const checkAvailableDays = strictCheck('availableDays', findUnavailableRuns);
 const checkRunsPerWeek: Check = (plan) => {
   for (const w of plannedWeeks(plan)) {
     const { runsPerWeek } = runDaysOn(plan, w.startDate);
-    const runs = ownRuns(w).length;
+    const runs = judgedRuns(plan, w).length;
     if (runs > runsPerWeek) {
       fail('runsPerWeek', w.index, `${runs} runs, limit ${runsPerWeek}`);
     }
@@ -635,7 +639,7 @@ function earlyRaceWeek(plan: Plan): Week | undefined {
 
 const checkTaper: Check = (plan, unitAt) => {
   const raceOnly = earlyRaceWeek(plan);
-  if (raceOnly && ownRuns(raceOnly).length > 0) {
+  if (raceOnly && judgedRuns(plan, raceOnly).length > 0) {
     fail(
       'taper',
       raceOnly.index,
@@ -709,7 +713,7 @@ function stepsOf(s: RunSession): Step[] {
 const checkHardStepTargets: Check = (plan) => {
   const { paces, hrZones } = plan.profile;
   for (const { week, session } of allSessions(plan)) {
-    if (!isOwnRun(session)) continue;
+    if (!isJudged(plan, session)) continue;
     const template = getTemplate(session.templateId);
     const effortOnly = template.zone === 'effort' || GRADIENT_TEMPLATES.includes(template.id);
     // Too hot or too high for pace targets: the run goes by effort and heart rate
@@ -777,7 +781,21 @@ const isRunSteps = (v: unknown): boolean =>
 
 const isPositive = (v: unknown): boolean => isNumber(v) && (v as number) > 0;
 
-// Steps made elsewhere: of the right shape, not endless, and each with a goal a runner can reach
+const isReachable = ({ goal, target: { pace, paceCeiling } }: Step): boolean => {
+  if (pace !== undefined && !(pace.fast > 0 && pace.slow > pace.fast)) return false;
+  if (paceCeiling !== undefined && !isPositive(paceCeiling)) return false;
+  if (goal.type === 'time') return isPositive(goal.seconds) && goal.seconds <= MAX_ACTIVITY_S;
+  if (goal.type === 'open') return true;
+  const slowest = pace?.slow ?? paceCeiling ?? 0;
+  return (
+    goal.type === 'distance' &&
+    isPositive(goal.metres) &&
+    goal.metres <= TAKEN_MAX_STEP_M &&
+    (goal.metres / 1000) * slowest <= MAX_ACTIVITY_S
+  );
+};
+
+// Steps made elsewhere: of the right shape, not endless, and each with a goal and paces a runner can reach
 export function isTakenSteps(v: unknown): boolean {
   if (!isRunSteps(v)) return false;
   const { warmup, blocks, cooldown } = v as RunSteps;
@@ -785,14 +803,8 @@ export function isTakenSteps(v: unknown): boolean {
   const steps = [warmup, ...blocks.flatMap((b) => b.steps), cooldown].filter(
     (s) => s !== undefined,
   );
-  return (
-    steps.length <= TAKEN_MAX_STEPS &&
-    steps.every(({ goal }) => {
-      if (goal.type === 'time') return isPositive(goal.seconds);
-      if (goal.type === 'distance') return isPositive(goal.metres);
-      return goal.type === 'open';
-    })
-  );
+  const repeated = blocks.reduce((sum, b) => sum + (b.repeat - 1) * b.steps.length, 0);
+  return steps.length + repeated <= TAKEN_MAX_STEPS && steps.every(isReachable);
 }
 
 function checkTakenRun(plan: Plan, week: Week, s: RunSession): void {

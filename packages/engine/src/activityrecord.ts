@@ -34,6 +34,12 @@ export const ACTIVITY_TYPES: readonly ActivityType[] = [
   'other',
 ];
 
+// The ids of the runs and activities of a takeover start with this. The source doesn't tell them apart,
+// as the app they come from can also write to Health itself
+export const TAKEOVER_ID_PREFIX = 'runna-';
+export const isFromTakeover = ({ id }: Pick<ActivityRecord, 'id'>): boolean =>
+  id.startsWith(TAKEOVER_ID_PREFIX);
+
 const ACTIVITY_FIELDS = [
   'id',
   'source',

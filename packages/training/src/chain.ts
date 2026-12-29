@@ -215,16 +215,18 @@ export function advance(
   }
 }
 
-// The fallback base was never the runner's goal, so leaving it completes it
+// The fallback base was never the runner's goal, so leaving it completes it. lined: the plan that stays
+// lined up
 export function replaceCurrent(
   state: ChainState,
   plan: Plan,
   id: string,
   at: string,
   unit: DistanceUnit,
+  lined?: PlanRequest,
 ): { state: ChainState; archived: ArchivedPlan } {
   return {
-    state: rebuildNext(newChainState(plan, id), unit),
+    state: rebuildNext({ ...newChainState(plan, id), ...(lined && { lined }) }, unit),
     archived: archived(state, state.fallback ? 'completed' : 'abandoned', at),
   };
 }

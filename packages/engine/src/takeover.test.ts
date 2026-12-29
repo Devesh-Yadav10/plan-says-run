@@ -613,6 +613,35 @@ describe('the rest of this week', () => {
       checkPlan(takeOver(input({ request: req, workouts: workoutsOf(weeks) }), today).plan);
   });
 
+  it('makes Sunday leg strength light in a new week that starts easy after a long Sunday run', () => {
+    const days = ['mon', 'fri', 'sat', 'sun'] as Weekday[];
+    const base = request();
+    const req = request({
+      race: { date: '2027-03-14', distance: '5k', elevation: 'flat' },
+      fitness: { results: [{ ...TRIAL, date: '2026-11-20' }], weeklyVolumeKm: 19 },
+      style: { volume: 'progressive', difficulty: 'challenging' },
+      runner: { ...base.runner, level: 1, runsPerWeek: 3, availableDays: days, longRunDay: 'mon' },
+      strength: {
+        ...base.strength,
+        enabled: true,
+        sessionsPerWeek: 2,
+        availableDays: days,
+        legDay: 'withHardRuns',
+        focus: 'overall',
+        minutes: 75,
+        equipment: 'gym',
+      },
+    });
+    const last: Ran[] = [
+      [4, 'easy', 3.4],
+      [6, 'long', 6.3],
+    ];
+    const workouts = workoutsOf([last], '2027-01-18');
+    const { plan } = takeOver(input({ request: req, workouts }), '2027-01-25');
+    checkPlan(plan);
+    expect(plan.weeks[9]?.sessions.some((s) => s.kind === 'strength')).toBe(true);
+  });
+
   it('keeps a long Sunday run and our Monday apart', () => {
     const plan = taken(
       [
@@ -752,6 +781,50 @@ describe('the place in the plan', () => {
     const done = [{ date: START, distanceM: NaN, movingS: 60 }];
     expect(() => takeOver(input({ done }), TODAY)).toThrow(InvalidRequestError);
     expect(() => takeOver(input({ sourceId: '' }), TODAY)).toThrow(InvalidRequestError);
+  });
+
+  it.each([
+    ['no pace range', { pace: { fast: 300, slow: 300 } }],
+    ['a pace range the wrong way round', { pace: { fast: 300, slow: 290 } }],
+    ['a pace of no time', { pace: { fast: 0, slow: 300 } }],
+    ['a slowest pace of no time', { paceCeiling: 0 }],
+  ])('refuses steps with %s', (_, pace) => {
+    const step = {
+      kind: 'run',
+      goal: { type: 'distance', metres: 1000 },
+      target: { effort: 4, ...pace },
+    } as const;
+    const [first, ...rest] = workoutsOf(RAN);
+    const workouts = [{ ...first, steps: { blocks: [{ repeat: 1, steps: [step] }] } }, ...rest];
+    expect(() => takeOver(input({ workouts: workouts as TakenWorkout[] }), TODAY)).toThrow(
+      'has steps of the wrong shape',
+    );
+  });
+
+  it.each([
+    ['too many repeats', { repeat: 101 }, {}],
+    ['a step longer than a day', { repeat: 1 }, { type: 'time', seconds: 86_401 }],
+    ['a step no one can run', { repeat: 1 }, { type: 'distance', metres: 200_001 }],
+  ] as const)('refuses steps with %s', (_, { repeat }, goal) => {
+    const step = (effort: 1 | 5) => ({
+      kind: 'run',
+      goal: { type: 'time', seconds: 30, ...goal },
+      target: { effort },
+    });
+    const [first, ...rest] = workoutsOf(RAN);
+    const steps = { blocks: [{ repeat, steps: [step(5), step(1)] }] };
+    const workouts = [{ ...first, steps }, ...rest] as TakenWorkout[];
+    expect(() => takeOver(input({ workouts }), TODAY)).toThrow('has steps of the wrong shape');
+  });
+
+  it('takes a run whose distance cannot be right by its time', () => {
+    const [first, ...rest] = workoutsOf(RAN) as [TakenWorkout, ...TakenWorkout[]];
+    const workouts = [{ ...first, distanceM: 900_000 }, ...rest];
+    const { plan } = takeOver(input({ workouts }), TODAY);
+    const run = plan.weeks.flatMap((w) => w.sessions).find((s) => s.date === first.date);
+    expect(run).toMatchObject({
+      blocks: [{ steps: [{ goal: { type: 'time', seconds: first.movingS } }] }],
+    });
   });
 
   it('refuses a workout after today', () => {

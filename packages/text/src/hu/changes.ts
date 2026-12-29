@@ -65,6 +65,8 @@ export function changeText(f: Format): ChangeText {
         return 'Fokozatos visszatérés';
       case 'pacesFromTraining':
         return 'Tempók frissítése az edzések alapján';
+      case 'takeOver':
+        return 'Terv újra importálva';
       case 'addActivity':
         return `${ACTIVITY_TITLES[note.type]} hozzáadása`;
       case 'removeActivity':

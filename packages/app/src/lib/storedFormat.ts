@@ -19,9 +19,10 @@ import { errorName } from './wipe/launch';
 // The format of everything stored on this device. 6: start times, which an app of format 5 would drop
 // from the document of the server that plansays.sync holds. 7: sessions moved to another week, which an
 // app of format 6 would not count in the week they were planned for. 8: the average heart rate of a run,
-// which an app of format 7 refuses, so it would drop the run
+// which an app of format 7 refuses, so it would drop the run. 9: a plan taken over from elsewhere, whose
+// finished workouts have names and a mark that an app of format 8 refuses
 export const FORMAT_KEY = 'plansays.format';
-export const STORED_FORMAT = 8;
+export const STORED_FORMAT = 9;
 // Data from this format on is read by every later version, and only earlier data is old
 const FIRST_STORED_FORMAT = 5;
 const FIRST_ENGINE = '0.3.0'; // the first engine whose plans have this format

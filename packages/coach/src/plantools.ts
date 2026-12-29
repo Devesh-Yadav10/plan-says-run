@@ -1,6 +1,7 @@
 import {
   InvalidRequestError,
   distanceMetres,
+  isTakenOver,
   logFor,
   plannedKph,
   resolveZones,
@@ -15,7 +16,6 @@ import type {
   PlanRecord,
   RunSteps,
   Session,
-  SessionLog,
   Step,
   Week,
   ZoneLimits,
@@ -72,8 +72,10 @@ export function goalText(
 const statusOf = (plan: Plan, s: Session): 'done' | 'skipped' | 'planned' =>
   logFor(plan, s.id)?.status ?? 'planned';
 
-function statusText(log: SessionLog | undefined): string {
+function statusText(plan: Plan, s: Session): string {
+  const log = logFor(plan, s.id);
   if (!log) return 'planned';
+  if (isTakenOver(s)) return `${log.status}, from the plan before`;
   return log.status === 'skipped' && log.skipReason ? `skipped (${log.skipReason})` : log.status;
 }
 
@@ -84,6 +86,7 @@ const sessionData = (text: Text, plan: Plan, s: Session, unit: DistanceUnit) => 
   nameId: s.kind === 'run' ? s.nameId : null,
   line: sessionLine(text, s, unit),
   status: statusOf(plan, s),
+  takenOver: isTakenOver(s),
 });
 
 function overview({ data, text }: CoachContext): ToolResult {
@@ -107,6 +110,11 @@ function overview({ data, text }: CoachContext): ToolResult {
       first && today < first.startDate
         ? `Now: the plan starts on ${format.date(first.startDate, 'weekdayShort')}`
         : 'Now: the plan has ended',
+    );
+  }
+  if (plan.takeover) {
+    lines.push(
+      `Taken over from another app: the workouts done there, up to ${format.date(plan.takeover.until, 'short')}, are part of the plan and can’t be changed`,
     );
   }
   const { vdot, paces } = plan.profile;
@@ -138,6 +146,7 @@ function overview({ data, text }: CoachContext): ToolResult {
       weekNumber: weekNumber ?? null,
       totalWeeks: plan.weeks.length,
       isCutback: week?.isCutback ?? false,
+      takenOverUntil: plan.takeover?.until ?? null,
       vdot: vdot ?? null,
       paces: paces
         ? {
@@ -241,9 +250,7 @@ function weekDetail(ctx: CoachContext, args: Record<string, unknown>): ToolResul
     `Week ${index} of ${lastWeek(plan)}: ${format.dateRange(week.startDate, weekEnd(week))}, ${text.phaseName[week.phase]} phase${week.isCutback ? `, ${text.plan.week.cutback}` : ''}`,
     `Planned: ${size}`,
     ...notes.map((n) => `Note: ${n}`),
-    ...week.sessions.map(
-      (s) => `${sessionLine(text, s, unit)} [${statusText(logFor(plan, s.id))}] (${s.id})`,
-    ),
+    ...week.sessions.map((s) => `${sessionLine(text, s, unit)} [${statusText(plan, s)}] (${s.id})`),
   ];
   return {
     text: lines.join('\n'),
@@ -323,9 +330,8 @@ function detailOf({ data, text }: CoachContext, plan: Plan, s: Session) {
   const { format } = text;
   const unit = unitOf(data);
   const limits = resolveZones(data.doc.hr, data.healthBirthDate, data.today)?.limits;
-  const log = logFor(plan, s.id);
   const why = s.why.map((r) => text.reason(r, unit));
-  const lines = [`${sessionLine(text, s, unit)} [${statusText(log)}] (${s.id})`];
+  const lines = [`${sessionLine(text, s, unit)} [${statusText(plan, s)}] (${s.id})`];
   const extra: Record<string, unknown> = {};
   switch (s.kind) {
     case 'run': {

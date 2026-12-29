@@ -38,7 +38,7 @@ beforeEach(() => {
   requests = [];
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
     const path = input.slice(window.location.origin.length);
-    if (path === '/health') return json(200, { app: 'plansays', server: '0.9.0' });
+    if (path === '/health') return json(200, { app: 'plansays', server: '0.10.0' });
     requests.push({ path, init });
     const answer = answers[`${init.method} ${path}`]?.shift();
     if (answer === undefined) throw new Error(`no answer for ${init.method} ${path}`);

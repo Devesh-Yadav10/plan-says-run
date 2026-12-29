@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { CHANGE_NOTE_KINDS, PROBLEM_CODES, RUN_NAME_IDS, readProblem } from '@plansays/engine';
 import type {
+  ChangeNote,
   Plan,
   PlanKind,
   PlanRecord,
@@ -102,10 +103,10 @@ function* objectsIn(v: unknown): Generator<Record<string, unknown>> {
 }
 
 // Added after format 5, so its files can't hold one. Those of format 6 hold the start time ones, those
-// of format 7 the ones for moves to another week, and those of format 8 the details of a run (see
-// format6.test.ts, format7.test.ts and format8.test.ts). A plan made elsewhere can't be stored yet: the
-// format that can has to hold its names, codes and reasons
-const LATER_OPERATIONS: readonly Operation['op'][] = ['setStartTime', 'addRunDetails'];
+// of format 7 the ones for moves to another week, and those of format 8 the details of a run, and those of
+// format 9 a plan taken over from elsewhere (see format6.test.ts to format9.test.ts)
+const LATER_OPERATIONS: readonly Operation['op'][] = ['setStartTime', 'addRunDetails', 'takeOver'];
+const LATER_NOTES: readonly ChangeNote['kind'][] = ['takeOver'];
 const LATER_PROBLEMS: readonly Problem['code'][] = [
   'start-time-logged',
   'move-race-week',
@@ -193,7 +194,11 @@ describe('the files of format 5 together', () => {
       Object.keys(ADJUSTMENT_KINDS),
       () => valuesOf('kind', listed('adjustments')),
     ],
-    ['kind of change', CHANGE_NOTE_KINDS, () => valuesOf('kind', recordsIn('note'))],
+    [
+      'kind of change',
+      CHANGE_NOTE_KINDS.filter((kind) => !LATER_NOTES.includes(kind)),
+      () => valuesOf('kind', recordsIn('note')),
+    ],
     [
       'kind of operation',
       OPERATION_KINDS.filter((kind) => !LATER_OPERATIONS.includes(kind)),

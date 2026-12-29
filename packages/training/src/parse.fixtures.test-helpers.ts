@@ -308,6 +308,60 @@ export const parseFixtures: readonly { op: Operation; doc: TrainingDocument }[] 
     }),
     doc,
   },
+  {
+    op: make({
+      op: 'takeOver',
+      args: {
+        input: {
+          request: { ...raceRequest, startDate: '2026-11-23' },
+          sourceId: 'plan-w',
+          workouts: [
+            {
+              runId: 'r1',
+              date: '2026-12-08',
+              kind: 'intervals',
+              steps: {
+                warmup: {
+                  kind: 'run',
+                  goal: { type: 'distance', metres: 1500 },
+                  target: { effort: 2, paceCeiling: 360 },
+                },
+                blocks: [
+                  {
+                    repeat: 6,
+                    steps: [
+                      {
+                        kind: 'run',
+                        goal: { type: 'time', seconds: 180 },
+                        target: { effort: 5, pace: { fast: 280, slow: 290 } },
+                      },
+                      {
+                        kind: 'recover',
+                        goal: { type: 'time', seconds: 90 },
+                        target: { effort: 1 },
+                      },
+                    ],
+                  },
+                ],
+                cooldown: { kind: 'run', goal: { type: 'open' }, target: { effort: 2 } },
+              },
+              distanceM: 7200,
+              movingS: 2500,
+              indoor: false,
+            },
+          ],
+          done: [{ date: '2026-12-08', distanceM: 7200, movingS: 2500 }],
+          doneStrength: ['2026-12-07'],
+          easeBack: true,
+          fromKm: 30,
+        },
+        id: 'p2',
+        unit: 'km',
+        entryId: 'e9',
+      },
+    }),
+    doc: withRuns,
+  },
   { op: make({ op: 'lineUp', args: { request: linedRequest } }), doc },
   {
     op: make({ op: 'removeLined', args: {} }),

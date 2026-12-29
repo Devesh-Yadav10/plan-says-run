@@ -9,6 +9,7 @@ import {
   deepEqual,
   importRun,
   isInstant,
+  isFromTakeover,
   linkRun,
   logDay,
   logFor,
@@ -298,19 +299,22 @@ const isAsWritten = (log: SessionLog, entry: SessionLog): boolean =>
 type StoredRun = Pick<RunSummary, 'id' | 'start' | 'end' | 'steps' | 'location'>;
 
 // The runs of other apps that may be a planned run, one of each group of copies. A copy of a stored
-// run was matched, unlinked or left alone before, and a copy of a run of a sent workout is that
+// run was matched, unlinked or left alone before, unless a takeover brought that run and no plan has
+// it, and a copy of a run of a sent workout is that
 // workout's. The session of a held back run is not known yet, so nothing is matched on its day
 function runsToMatch(
   unplanned: readonly RunRecord[],
   input: ImportInput,
   stored: readonly StoredRun[],
+  linked: ReadonlySet<string>,
   heldDays: ReadonlySet<IsoDate>,
 ) {
   if (unplanned.length === 0) return [];
   const others = [...input.runs.filter((r) => r.planId !== undefined), ...input.unreadable]
     .filter((r) => isInstant(r.start) && isInstant(r.end))
     .map(({ workoutId, start, end }) => ({ id: workoutId, start, end }));
-  const known = [...stored, ...others];
+  const settled = stored.filter((r) => !isFromTakeover(r) || linked.has(r.id));
+  const known = [...settled, ...others];
   const copies = withCopies([...known, ...unplanned], new Set(known.map((r) => r.id)));
   return countedRuns(
     unplanned
@@ -597,7 +601,7 @@ export function importRuns(
     plans[key] = plan;
   }
 
-  const candidates = runsToMatch(unplanned, input, stored, heldDays).filter(
+  const candidates = runsToMatch(unplanned, input, stored, linked, heldDays).filter(
     (r) => !linked.has(r.id),
   );
   for (const key of ['current', 'next'] as const) {

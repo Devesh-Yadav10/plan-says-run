@@ -47,6 +47,8 @@ export function changeText(f: Format) {
         return 'Ease back in';
       case 'pacesFromTraining':
         return 'Update paces from training';
+      case 'takeOver':
+        return 'Plan imported again';
       case 'addActivity':
         return `Add ${activityNoun(note.type)}`;
       case 'removeActivity':

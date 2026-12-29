@@ -470,6 +470,74 @@ describe('an operation', () => {
     });
   });
 
+  describe('that takes over a plan', () => {
+    const NOW: IsoDate = '2026-12-29';
+    const operations = JSON.parse(
+      readFileSync(
+        new URL('../../training/src/fixtures/format9/operations.json', import.meta.url),
+        'utf8',
+      ),
+    ) as Operation[];
+    const takeOver = operations.at(-1) as Extract<Operation, { op: 'takeOver' }>;
+    const withInput = (over: object) => ({
+      ...takeOver,
+      args: { ...takeOver.args, input: { ...takeOver.args.input, ...over } },
+    });
+
+    beforeEach(() => server.clock.set(new Date(`${NOW}T10:00:00.000Z`)));
+
+    it('brings it from the phone to every other device, its runs in portions', async () => {
+      for (const op of operations) {
+        const parts =
+          op.op === 'recordRuns'
+            ? [0, 5, 10, 15].map((from) => ({
+                ...op,
+                args: { records: op.args.records.slice(from, from + 5) },
+              }))
+            : [op];
+        for (const part of parts) {
+          expect(await sendNow(ada, part), part.op).toMatchObject({
+            status: 200,
+            body: { status: 'applied', outcome: { kind: 'none' } },
+          });
+        }
+      }
+      const { generation, document } = await current(ada2);
+      const golden = new URL('../../training/src/fixtures/format9/document.json', import.meta.url);
+      expect(document).toEqual(JSON.parse(readFileSync(golden, 'utf8')));
+
+      // Another phone replays the log instead
+      const log = await call('GET', `/api/operations?generation=${generation}&after=0`, ada2);
+      const replayed = (log.body.operations as { operation: Operation }[]).reduce(
+        (doc, { operation }) => applyOperation(doc, operation).doc,
+        emptyDocument,
+      );
+      expect(replayed).toEqual(document);
+    });
+
+    it('needs an expect, and refuses a list that is too long', async () => {
+      expect(await send(ada, { base: 0, operation: takeOver })).toMatchObject({
+        status: 400,
+        body: { status: 'invalid' },
+      });
+      const [workout] = takeOver.args.input.workouts;
+      const operation = withInput({ workouts: Array.from({ length: 1_001 }, () => workout) });
+      expect(await send(ada, { base: 0, operation, expect: 'x' })).toMatchObject({
+        status: 400,
+        body: { status: 'invalid' },
+      });
+      expect(count(server.db, 'documents')).toBe(0);
+    });
+
+    it('asks to update a server from before it', async () => {
+      serverEngine.version = '0.8.12';
+      expect(await send(ada, { base: 0, operation: takeOver, expect: 'x' })).toEqual({
+        status: 422,
+        body: { status: 'updateServer', engine: '0.8.12' },
+      });
+    });
+  });
+
   it('brings a start time set on one device to another', async () => {
     await sendNow(ada, startPlan);
     const { generation, version, document } = await current(ada);

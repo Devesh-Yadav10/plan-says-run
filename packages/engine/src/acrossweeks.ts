@@ -6,6 +6,7 @@ import { withSessions } from './generate.js';
 import { getTemplate } from './library.js';
 import { logFor } from './log.js';
 import { deepEqual, plannedId, relocated, sameWorkout } from './operations.js';
+import { isBeforeTakeover } from './takenover.js';
 import type {
   Adjustment,
   IsoDate,
@@ -84,12 +85,16 @@ export const leftBeforeNewDays = (plan: Plan, s: Session, home: Week): boolean =
   s.date < home.startDate &&
   (plan.adjustments ?? []).some((r) => r.kind === 'days' && r.from === home.startDate);
 
-// The weeks, by index, whose size as planned counts a run of other days: neither to be judged nor to
-// be compared with
+// The weeks, by index, whose size as planned counts a run of other days, or one sized by the plan
+// before: neither to be judged nor to be compared with
 export const weeksWithOldRuns = (plan: Plan): ReadonlySet<number> =>
   new Set(
     crossings(plan)
-      .filter((c) => c.session.kind === 'run' && leftBeforeNewDays(plan, c.session, c.home))
+      .filter(
+        ({ session, home }) =>
+          session.kind === 'run' &&
+          (leftBeforeNewDays(plan, session, home) || isBeforeTakeover(plan, session)),
+      )
       .map((c) => c.home.index),
   );
 

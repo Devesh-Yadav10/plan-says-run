@@ -344,6 +344,14 @@ export function pruneLog(plan: Plan): Plan {
   });
 }
 
+// The answers `from` had to its suggestions, those about a run only while it is still logged
+export const withDismissals = (target: Plan, from: Plan): Plan =>
+  pruneLog(withLog(target, target.log ?? [], from));
+
+// With `entries` for sessions that have none
+export const withEntries = (plan: Plan, entries: readonly SessionLog[]): Plan =>
+  entries.length === 0 ? plan : withLog(plan, [...(plan.log ?? []), ...entries].sort(byDate), plan);
+
 export function carryLog(target: Plan, from: Plan): Plan {
   // A change made from the activity card dismisses it, over what the old plan had
   return pruneLog(
@@ -363,7 +371,8 @@ export function carryLogByPlan(target: Plan, from: Plan): Plan {
   const log = (from.log ?? []).flatMap((entry): SessionLog[] => {
     const source = fromRuns.get(entry.sessionId);
     const session = source && byPlanned.get(plannedId(source));
-    if (!session) return [];
+    // A workout taken over is never the run planned here on its day
+    if (!session || isTakenOver(session) !== isTakenOver(source)) return [];
     try {
       // Every rule but today's: a run done before its planned day is logged on that day
       const carried = validEntry(

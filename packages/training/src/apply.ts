@@ -2,6 +2,7 @@ import {
   InvalidRequestError,
   chainEnd,
   checkRunSummary,
+  deepEqual,
   dismissActivitySuggestion,
   dismissMissedSuggestion,
   dismissPaceSuggestion,
@@ -23,6 +24,7 @@ import type {
   FitnessCause,
   IsoDate,
   Plan,
+  PlanRequest,
   RunRecord,
   RunSummary,
   SessionLog,
@@ -40,6 +42,7 @@ import {
   withNext,
 } from './chain.js';
 import type { ArchivedPlan } from './archive.js';
+import { withBestCopies, withCopiesOf, withoutNames } from './copies.js';
 import { linkedRunIds } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
@@ -55,6 +58,7 @@ import {
   withTimesBefore,
   withTimesFollowing,
 } from './startTimes.js';
+import { previewTakeover, withoutTakenCopies } from './takeover.js';
 
 export type Outcome =
   | { readonly kind: 'none' }
@@ -140,22 +144,57 @@ const newestArchivedFirst = (list: ArchivedPlan[]): ArchivedPlan[] =>
 // The first plan, or a plan replacing the current one, which is archived
 function started(
   doc: TrainingDocument,
-  op: Extract<Operation, { op: 'startPlan' }>,
+  op: Extract<Operation, { op: 'startPlan' | 'takeOver' }>,
+  makePlan: () => Plan,
+  lined?: PlanRequest,
 ): TrainingDocument {
   const { id, unit } = op.args;
   // A plan's id keys its archive entry, so it is new
   if (id === doc.chain?.currentId || doc.pastPlans.some((e) => e.id === id)) {
     throw new InvalidRequestError('id', 'is already the id of a plan');
   }
-  const plan = generatePlan(op.args.request);
+  const plan = makePlan();
   if (doc.chain === undefined) {
     return { ...written(doc, rebuildNext(newChainState(plan, id), unit), op.today), unit };
   }
-  const { state, archived } = replaceCurrent(doc.chain, plan, id, op.at, unit);
+  const { state, archived } = replaceCurrent(doc.chain, plan, id, op.at, unit, lined);
   // A plan archived before, whose chain was not saved after it, is archived again
   const kept = doc.pastPlans.filter((e) => e.id !== archived.id);
   const pastPlans = newestArchivedFirst([archived, ...kept]);
   return { ...written(doc, state, op.today), pastPlans, unit };
+}
+
+// A plan made elsewhere goes on here: as a new plan, or as an update of the one that took it over before,
+// which the runner can undo
+function tookOver(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'takeOver' }>,
+): TrainingDocument {
+  const { input, unit, entryId } = op.args;
+  const { chain } = doc;
+  const { plan, isAgain } = previewTakeover(doc, input, op.today, op.waiting);
+  // A plan lined up stays while it starts after the race
+  const lined =
+    chain?.lined && chain.lined.startDate > input.request.race.date ? chain.lined : undefined;
+  if (chain === undefined || !isAgain) {
+    return withTimesBefore(
+      started(doc, op, () => plan, lined),
+      op.today,
+    );
+  }
+  // The same file once more
+  if (deepEqual(plan, chain.current.plan)) return doc;
+  checkNewEntry(doc, chain, entryId, 'entryId');
+  const note: ChangeNote = { kind: 'takeOver' };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { lined: before, ...rest } = chain;
+  const after = withCurrent(
+    { ...rest, ...(lined && { lined }) },
+    recordChange(chain.current, plan, { id: entryId, note }, op.at),
+    unit,
+  );
+  const cause: FitnessCause = { kind: 'change', note, changeId: entryId };
+  return withTimesFollowing(doc, { ...written(doc, after, op.today, cause), unit });
 }
 
 const newestEndFirst = <T extends { end: string }>(list: T[]): T[] =>
@@ -183,7 +222,14 @@ function withRecordedRuns(
   op: Extract<Operation, { op: 'recordRuns' }>,
 ): TrainingDocument {
   const records = recordsToStore(doc, op.args.records);
-  return records.length === 0 ? doc : { ...doc, runs: withRuns(doc.runs, records) };
+  if (records.length === 0) return doc;
+  const held = new Map(doc.runs.map((r) => [r.id, r]));
+  // A run read again stays the planned run it was
+  const named = records.map((r) => {
+    const planned = r.planned ?? held.get(r.id)?.planned;
+    return planned === undefined ? r : { ...r, planned };
+  });
+  return { ...doc, runs: withRuns(doc.runs, named) };
 }
 
 // The track an addRunDetails stores: none when the run is gone or keeps the one it has
@@ -229,17 +275,18 @@ function withActivities(
 ): ActivityRecord[] {
   const byId = new Map(activities.map((a) => [a.id, a]));
   for (const record of records) byId.set(record.id, record);
-  return newestEndFirst([...byId.values()]);
+  return newestEndFirst(withoutTakenCopies([...byId.values()]));
 }
 
 function withoutRuns(
-  doc: TrainingDocument,
+  stored: TrainingDocument,
   op: Extract<Operation, { op: 'deleteRuns' }>,
 ): TrainingDocument {
-  const held = doc.runs.map((r) => r.id);
+  const held = stored.runs.map((r) => r.id);
   const gone = new Set(op.args.ids);
+  if (!held.some((id) => gone.has(id))) return stored;
+  const doc = withCopiesOf(stored, gone);
   const runs = doc.runs.filter((r) => !gone.has(r.id));
-  if (runs.length === doc.runs.length) return doc;
   const { chain } = doc;
   if (chain === undefined) return { ...doc, runs };
   const unlinked = (plan: Plan) => applyDeletions(plan, held, op.args.ids).plan;
@@ -401,6 +448,7 @@ type ChainOperation = Exclude<
     op:
       | 'logSession'
       | 'startPlan'
+      | 'takeOver'
       | 'setUnit'
       | 'setHr'
       | 'setStartTime'
@@ -431,7 +479,7 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
         });
       const after = withCurrent(chain, undoTo(chain.current, op.args.entryId, op.waiting), unit);
       const undone = history.slice(0, i + 1).map((e) => e.id);
-      return written(doc, after, op.today, planCause(after), undone);
+      return withoutNames(doc, written(doc, after, op.today, planCause(after), undone));
     }
     case 'dismissSuggestion':
       return written(doc, rewritten(dismissed(chain.current.plan, op)), op.today);
@@ -490,7 +538,15 @@ function applied(
 ): { doc: TrainingDocument; outcome: Outcome } {
   switch (op.op) {
     case 'startPlan':
-      return { doc: withTimesBefore(started(doc, op), op.today), outcome: NONE };
+      return {
+        doc: withTimesBefore(
+          started(doc, op, () => generatePlan(op.args.request)),
+          op.today,
+        ),
+        outcome: NONE,
+      };
+    case 'takeOver':
+      return { doc: withBestCopies(tookOver(doc, op)), outcome: NONE };
     case 'setUnit': {
       const { unit } = op.args;
       const { chain } = doc;
@@ -503,11 +559,11 @@ function applied(
     case 'setStartTime':
       return { doc: withStartTime(doc, op), outcome: NONE };
     case 'recordRuns':
-      return { doc: withRecordedRuns(doc, op), outcome: NONE };
+      return { doc: withBestCopies(withRecordedRuns(doc, op)), outcome: NONE };
     case 'deleteRuns':
       return { doc: withoutRuns(doc, op), outcome: NONE };
     case 'addRunDetails':
-      return { doc: withRunDetails(doc, op), outcome: NONE };
+      return { doc: withBestCopies(withRunDetails(doc, op)), outcome: NONE };
     case 'linkRun':
       return { doc: linked(doc, op), outcome: NONE };
     case 'unlinkRun':
@@ -521,8 +577,10 @@ function applied(
       const activities = doc.activities.filter((a) => !gone.has(a.id));
       return { doc: { ...doc, activities }, outcome: NONE };
     }
-    case 'importRuns':
-      return imported(doc, op);
+    case 'importRuns': {
+      const { doc: after, outcome } = imported(doc, op);
+      return { doc: withBestCopies(after), outcome };
+    }
     case 'logSession':
       return logged(doc, op);
     default:

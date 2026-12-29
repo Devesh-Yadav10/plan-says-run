@@ -56,6 +56,8 @@ export function changeText(f: Format): ChangeText {
         return 'Langsam wieder einsteigen';
       case 'pacesFromTraining':
         return 'Paces anhand des Trainings aktualisieren';
+      case 'takeOver':
+        return 'Plan erneut importiert';
       case 'addActivity':
         return `${object(activityNounOf(note.type))} hinzufügen`;
       case 'removeActivity':

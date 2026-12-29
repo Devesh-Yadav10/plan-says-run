@@ -18,6 +18,7 @@ const OPERATIONS: Record<SyncedOperation, string> = {
   dismissSuggestion: 'Javaslat elvetése',
   logSession: 'Edzés naplózása',
   startPlan: 'Új terv',
+  takeOver: 'Importált terv',
   lineUp: 'Következő terv',
   removeLined: 'Következő terv törlése',
   dismissGoal: 'Célválasztás elvetése',

@@ -4,9 +4,10 @@ import { addDays, daysBetween, mondayOf, sameWeek, WEEKDAYS, weekdayOf } from '.
 import { InvalidRequestError, PlanTooLongError } from './errors.js';
 import { generateWithHorizon, raceDayRoles, withSessions } from './generate.js';
 import { getTemplate, sessionPurpose } from './library.js';
-import { byDate } from './log.js';
+import { byDate, withDismissals, withEntries } from './log.js';
+import { carryAcross, plannedDate } from './acrossweeks.js';
 import { easedBack } from './missed.js';
-import { continued, isoDate } from './operations.js';
+import { continued, isoDate, plannedId } from './operations.js';
 import { nearestStandard } from './phases.js';
 import { weekOfReason } from './reasons.js';
 import { buildRunSession, easyStepS } from './steps.js';
@@ -37,6 +38,8 @@ import {
   TAKEOVER_WEEKS,
 } from './tables.js';
 import { isTakenKind, isTakenOver, takenRun } from './takenover.js';
+import { inFreeSlot, keptRuns, placedAgain, skipsFrom, takenSlots } from './takeoveragain.js';
+import type { KeptRuns, PlanHere } from './takeoveragain.js';
 import type {
   IsoDate,
   Plan,
@@ -44,7 +47,6 @@ import type {
   Reason,
   RunSession,
   Session,
-  SessionLog,
   StrengthSession,
   TakenWorkout,
   TakeoverResume,
@@ -335,7 +337,7 @@ function freeDayFor(
 function restOfWeek(
   plan: Plan,
   planned: Week,
-  taken: readonly RunSession[],
+  behind: readonly RunSession[],
   { done, doneStrength }: Pick<TakeoverInput, 'done' | 'doneStrength'>,
   history: History,
   today: IsoDate,
@@ -375,7 +377,7 @@ function restOfWeek(
     : [];
   let hardLeft =
     ours.filter((s) => s.quality).length -
-    taken.filter((s) => s.date >= monday && s.quality).length;
+    behind.filter((s) => s.date >= monday && s.quality).length;
   let runs = ours
     .filter((s) => isLeft(s, today, ranToday))
     .map((s) => {
@@ -396,7 +398,7 @@ function restOfWeek(
   while (runs.length > Math.max(0, ours.length - doneRuns.length)) dropLeast();
 
   const hardDone = new Set([
-    ...taken.filter(isHard).map((s) => s.date),
+    ...behind.filter(isHard).map((s) => s.date),
     ...longDone.map((r) => r.date),
   ]);
   const strength = restOfStrength(planned, doneStrength, hardDone, today);
@@ -430,31 +432,49 @@ function restOfWeek(
     }
     dropLeast();
   }
-  // Leg strength on Sunday stood beside a hard run. Without it, the next Monday can be hard
-  const sunday = addDays(monday, 6);
-  const isHardDay = [...runs.filter(isHard), ...races].some((s) => s.date === sunday);
-  const legs = (s: StrengthSession): boolean =>
-    s.date === sunday && isLowerStrength(s) && s.intensity !== 'light';
-  return [
-    ...runs,
-    ...strength.map((s) => (legs(s) && !isHardDay ? asCore(s, planned.index) : s)),
-    ...races,
-  ];
+  return withoutSundayLegs(planned, [...runs, ...strength, ...races]);
 }
 
+// Leg strength on Sunday stands beside a hard run. Without it, the next Monday can be hard
+function withoutSundayLegs(week: Week, sessions: readonly Session[]): Session[] {
+  const sunday = addDays(week.startDate, 6);
+  const isHardDay = sessions.some(
+    (s) => s.date === sunday && (s.kind === 'race' || (isRun(s) && isHard(s))),
+  );
+  return sessions.map((s) =>
+    s.date === sunday && isLowerStrength(s) && s.intensity !== 'light' && !isHardDay
+      ? asCore(s, week.index)
+      : s,
+  );
+}
+
+// Runs logged in the plan by hand on a day without a recorded one
+const loggedByHand = ({ runs, log }: KeptRuns, recorded: readonly DoneRun[]): DoneRun[] =>
+  runs
+    .filter((s) => log.some((l) => l.sessionId === s.id && l.runId === undefined))
+    .filter((s) => !recorded.some((r) => r.date === s.date))
+    .map((s) => ({
+      date: s.date,
+      distanceM: s.estimatedDistanceM ?? 0,
+      movingS: s.estimatedDurationS,
+    }));
+
 // A plan that goes on from one made elsewhere: the finished workouts stay as they were run, and the
-// weeks ahead are ours, from the volume the runner is at
-export function takeOver(input: TakeoverInput, today: IsoDate): TakeoverResult {
+// weeks ahead are ours, from the volume the runner is at. here: the plan that took over the same one
+// before; what is done in it stays, and what the runner planned ahead is placed again
+export function takeOver(input: TakeoverInput, today: IsoDate, here?: PlanHere): TakeoverResult {
   isoDate(today, 'today');
   const request = checkedRequest(input.request, today);
   const { startDate } = request;
-  const { done, doneStrength, easeBack, fromKm } = input;
+  const { doneStrength, easeBack, fromKm } = input;
   checkRuns('workouts', input.workouts, today);
   checkWorkouts(input.workouts);
-  checkRuns('done', done, today);
+  checkRuns('done', input.done, today);
   const { sourceId } = input;
   if (typeof sourceId !== 'string' || sourceId === '' || sourceId.length > MAX_TEXT_LENGTH)
     throw new InvalidRequestError('sourceId', `must be a text of 1-${MAX_TEXT_LENGTH} characters`);
+  if (here && here.plan.takeover?.source !== sourceId)
+    throw new InvalidRequestError('sourceId', 'is not the plan taken over before');
   doneStrength.forEach((d, i) => {
     if (isoDate(d, `doneStrength[${i}]`) > today)
       throw new InvalidRequestError(`doneStrength[${i}]`, 'must be today or earlier');
@@ -464,6 +484,15 @@ export function takeOver(input: TakeoverInput, today: IsoDate): TakeoverResult {
       code: 'weekly-volume-max',
       params: { maxKm: MAX_WEEKLY_VOLUME_KM },
     });
+
+  // Those from before the plan are runs like any other
+  const inPlan = input.workouts
+    .filter((w) => w.date >= startDate)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const kept: KeptRuns = here
+    ? keptRuns(here, inPlan, request, today)
+    : { runs: [], log: [], workouts: inPlan };
+  const done = [...input.done, ...loggedByHand(kept, input.done)];
 
   const monday = mondayOf(today);
   const week = daysBetween(startDate, monday) / 7 + 1;
@@ -500,16 +529,15 @@ export function takeOver(input: TakeoverInput, today: IsoDate): TakeoverResult {
   };
   const needsTrial = newest === undefined || daysBetween(newest, today) > TAKEOVER_RESULT_DAYS;
 
-  // Those from before the plan are runs like any other
-  const workouts = input.workouts
-    .filter((w) => w.date >= startDate)
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const slots = new Map<IsoDate, number>();
-  const log: SessionLog[] = [];
-  const taken = workouts.map((w) => {
-    const slot = (slots.get(w.date) ?? 0) + 1;
-    slots.set(w.date, slot);
-    const run = takenRun(w, slot);
+  const used = new Set(kept.runs.flatMap((s) => [s.id, plannedId(s)]));
+  const log = [...kept.log];
+  const slots = here ? takenSlots(here.plan) : new Map<string, number>();
+  const [known, added] = [true, false].map((is) =>
+    kept.workouts.filter((w) => slots.has(w.runId) === is),
+  ) as [TakenWorkout[], TakenWorkout[]];
+  const taken = [...known, ...added].map((w) => {
+    const run = inFreeSlot(takenRun(w, slots.get(w.runId) ?? 1), used);
+    used.add(run.id);
     log.push({
       sessionId: run.id,
       date: w.date,
@@ -519,52 +547,63 @@ export function takeOver(input: TakeoverInput, today: IsoDate): TakeoverResult {
     });
     return run;
   });
-  const until = slots.has(today) ? today : addDays(today, -1);
+  const behind = [...taken, ...kept.runs];
+  const isTodayBehind = behind.some((s) => s.date === today);
+  const until = isTodayBehind ? today : addDays(today, -1);
+  // A run kept here can have the planned id of the day it was moved from
+  const inFreeSlots = (ours: readonly Session[]): Session[] => ours.map((s) => inFreeSlot(s, used));
   const holding = (w: Week, ours: readonly Session[]): Week =>
     withSessions({ ...w, adjustment: 'takenOver' }, [
-      ...taken.filter((s) => sameWeek(s.date, w.startDate)),
-      ...ours,
+      ...behind.filter((s) => sameWeek(s.date, w.startDate)),
+      ...inFreeSlots(ours),
     ]);
 
   const begun =
     today > monday ||
     done.some((r) => r.date === today) ||
     doneStrength.includes(today) ||
-    slots.has(today);
+    isTodayBehind ||
+    kept.runs.some((r) => sameWeek(plannedDate(r), monday));
   const planFrom = (resume: TakeoverResume): Plan => {
     const base: Plan = {
       ...generateWithHorizon(request, undefined, { partial: true, resume }),
       takeover: { source: sourceId, until, resume },
       ...(log.length > 0 && { log: log.sort(byDate) }),
     };
-    const behind = base.weeks
+    const finished = base.weeks
       .filter((w) => w.index < week)
       .map((w) => holding({ ...w, isCutback: false }, []));
     // Each part is told what the Sunday before it really holds, as when weeks are made again
-    const ahead = (kept: readonly Week[]): Plan => {
-      const soFar = { ...base, weeks: [...kept, ...base.weeks.slice(kept.length)] };
-      return continued(soFar, kept, request, request.runner, undefined);
+    const ahead = (known: readonly Week[]): Plan => {
+      const soFar = { ...base, weeks: [...known, ...base.weeks.slice(known.length)] };
+      const next = continued(soFar, known, request, request.runner, undefined);
+      const weeks = [...known, ...next.weeks.slice(known.length)];
+      // A run kept from here can be one of a later week, which then has one less
+      const from = addDays(startDate, known.length * 7);
+      return { ...next, weeks: carryAcross({ ...base, weeks }, weeks, from) };
     };
-    const planned = ahead(behind).weeks[behind.length] as Week;
+    const planned = ahead(finished).weeks[finished.length] as Week;
     const current = begun
-      ? holding(planned, restOfWeek(base, planned, taken, input, history, today))
-      : planned;
+      ? holding(planned, restOfWeek(base, planned, behind, { done, doneStrength }, history, today))
+      : withSessions(planned, inFreeSlots(withoutSundayLegs(planned, planned.sessions)));
     // This week has no room left for its time trial, so a later one gets it
     if (resume.timeTrialFrom === week && holdsTrial(planned) && !holdsTrial(current))
       return planFrom({ ...resume, timeTrialFrom: week + 1 });
-    const kept = [...behind, current];
-    const last = ahead(kept);
+    const last = ahead([...finished, current]);
     const madeFrom = begun ? week + 1 : week;
     return {
       ...base,
       ...last,
-      weeks: [...kept, ...last.weeks.slice(kept.length)],
       warnings: last.warnings.filter((r) => (weekOfReason(r) ?? madeFrom) >= madeFrom),
     };
   };
   const plan = planFrom({ ...goesOn, ...(needsTrial && { timeTrialFrom: week }) });
-  const eased = easing ? easedBack(plan, today, daysOff) : undefined;
-  const result = eased?.proposed ?? plan;
+  const eased = easing ? easedBack(plan, today, daysOff, here?.waiting) : undefined;
+  const planned = eased?.proposed ?? plan;
+  const again = here && placedAgain(planned, here, today);
+  const result = again
+    ? withDismissals(withEntries(again, skipsFrom(here.plan, again)), here.plan)
+    : planned;
   checkPlan(result);
   const warnings: Reason[] = [];
   if (level.fewRuns) warnings.push({ code: 'TAKEOVER_FEW_RUNS' });

@@ -121,3 +121,13 @@ export const midweekPlan = (): Plan => {
 
 export const raceData = (overrides: Fixture = {}): CoachData =>
   coachData({ plan: generatePlan(request), runs: RUNS, activities: ACTIVITIES, ...overrides });
+
+// A plan taken over from another app on Tuesday 29 Dec 2026, in its week 6
+export const TAKEN_OVER_ON = '2026-12-29';
+export const takenOverPlan = (): Plan =>
+  JSON.parse(
+    readFileSync(
+      new URL('../../training/src/fixtures/format9/document.json', import.meta.url),
+      'utf8',
+    ),
+  ).chain.current.plan;

@@ -18,6 +18,7 @@ const OPERATIONS: Record<SyncedOperation, string> = {
   dismissSuggestion: 'Dismissed suggestion',
   logSession: 'Logged session',
   startPlan: 'New plan',
+  takeOver: 'Imported plan',
   lineUp: 'Next plan',
   removeLined: 'Removed next plan',
   dismissGoal: 'Dismissed goal',

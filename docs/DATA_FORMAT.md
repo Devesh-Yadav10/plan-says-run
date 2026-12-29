@@ -19,7 +19,7 @@ span several lines; in a real file each run is on one line.
 
 ## Versions
 
-The JSON has `"format": "plansays-export"` and a `"version"`, now `8`. Plan Says Run reads version 5 and newer
+The JSON has `"format": "plansays-export"` and a `"version"`, now `9`. Plan Says Run reads version 5 and newer
 versions up to its own; versions 1 to 4 were test versions.
 
 The rules for versions:
@@ -39,6 +39,7 @@ The rules for versions:
 | `6`     | [`startTimes`](#starttimes), and the `missing` kind `startTimes`. |
 | `7`     | A run or strength session [moved](#plans) to another week.        |
 | `8`     | `avgHr` of a [run](#runs).                                        |
+| `9`     | A [plan taken over](#plans) from another app.                     |
 
 ## Conventions
 
@@ -131,6 +132,7 @@ in [`packages/engine/src/changenote.ts`](../packages/engine/src/changenote.ts). 
 | `raceTime`          | `distanceM`, `timeS`, optional `source` (as in `raceResult`)     | Paces were updated from a race time.               |
 | `shortenAfter`      | `session`, `date`, optional `type` (the activity's)              | A run was shortened after an activity.             |
 | `easeAfter`         | `session`, `date`, optional `type` (the activity's)              | A run was made easy after an activity.             |
+| `takeOver`          |                                                                  | The plan was taken over again from another app.    |
 
 The `value` of `hotDay` and `altitude` is what the runner typed, in the `unit` beside it. It is the
 exception to metric values. The `target` of `shorten` is in metres; its `unit` (`"km"` or `"mi"`) only
@@ -240,6 +242,15 @@ A plan is the engine's `Plan`. Its full definition, with comments, is in
 A run or strength session that was moved has `movedFrom`, the day it was planned for. Since version 7
 that day can be in the week before or after. The session is then in the `sessions` of the week it
 moved to, and the planned duration and distance of both weeks count it there.
+
+A plan taken over from another app, since version 9, has `takeover`: `source` (the id the plan had
+there), `until` (the last day that belongs to the plan before) and `resume` (what the weeks after it go on from; see
+`TakeoverResume` in `types.ts`). A workout done in the plan before is a run session with
+`"takenOver": true` and one reason, `TAKEN_OVER`; its steps are those of the workout, and its `log` entry
+names the run. Such a session is always done. When no `nameId` of our own fits, it is `taken-tempo`,
+`taken-intervals`, `taken-race` or `taken-run`. The weeks of the plan before, and the one in
+which it was taken over, have the `adjustment` `takenOver`. Runs and activities read from that app's file have an `id` that starts with
+`runna-`.
 
 A planned activity also has a record in `adjustments`: `{ "kind": "activity", date, type,
 minutes, effort? }`, the same fields as its session. The plan keeps it from that record when it is

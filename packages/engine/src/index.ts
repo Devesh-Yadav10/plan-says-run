@@ -1,6 +1,6 @@
 export { ENGINE_VERSION, generatePlan } from './generate.js';
 export { renamedSessions, sessionsLeftOut } from './acrossweeks.js';
-export { checkPlan, planWarnings } from './checks.js';
+export { checkPlan, isTakenSteps, planWarnings } from './checks.js';
 export {
   chainEnd,
   chainPart,
@@ -26,7 +26,8 @@ export {
 export { RUN_NAME_IDS, runNameId } from './library.js';
 export { takeOver } from './takeover.js';
 export type { DoneRun, RaceRequest, TakeoverInput, TakeoverResult } from './takeover.js';
-export { isTakenOver } from './takenover.js';
+export type { PlanHere } from './takeoveragain.js';
+export { TAKEN_KINDS, isTakenOver } from './takenover.js';
 export { STANDARD_DISTANCES } from './phases.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
@@ -148,7 +149,12 @@ export {
   unitSplits,
   withRepKph,
 } from './activity.js';
-export { ACTIVITY_TYPES, checkActivityRecord } from './activityrecord.js';
+export {
+  ACTIVITY_TYPES,
+  TAKEOVER_ID_PREFIX,
+  checkActivityRecord,
+  isFromTakeover,
+} from './activityrecord.js';
 export { activityLoad, effortLoad, runLoad, trimp } from './load.js';
 export type { LoadHr } from './load.js';
 export { bestEfforts } from './bests.js';
@@ -183,6 +189,7 @@ export {
   MAX_ACTIVITIES_PER_DAY,
   MAX_ACTIVITY_M,
   MAX_ACTIVITY_S,
+  TAKEN_MAX_STEPS,
   MIN_PLANNED_ACTIVITY_MIN,
   PACE_WINDOW_S,
   REALIGN_MAX_DAYS_OFF,
@@ -206,7 +213,7 @@ export {
 export { PROBLEM_CODES, problemOf, readProblem } from './problem.js';
 export type { Problem, ProblemCode, ProblemDate } from './problem.js';
 export type * from './types.js';
-export { countedRuns, withCopies } from './overlap.js';
+export { bestCopies, countedRuns, withCopies } from './overlap.js';
 export { personalRecords, runBestEfforts } from './runrecords.js';
 export type { DistanceRecord, PersonalRecords, RecordRun, RunBestEffort } from './runrecords.js';
 export { periodVolume, shiftPeriod } from './runvolume.js';

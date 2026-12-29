@@ -1,4 +1,4 @@
-import { checkHrSetting } from '@plansays/engine';
+import { checkHrSetting, isTakenSteps } from '@plansays/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -124,12 +124,15 @@ export async function readRunnaExport(
       if (result) results.push(result);
     }
     if (orderId !== order?.id) return true;
-    if (notUnderstood) left.textNotUnderstood += 1;
+    const steps = workout && runSteps(workout, kind);
+    // Steps too many or too long for a session are as good as none
+    const isUsable = steps !== undefined && isTakenSteps(steps);
+    if (notUnderstood || (steps && !isUsable)) left.textNotUnderstood += 1;
     workouts.push({
       runId: run.id,
       date: run.date,
       kind,
-      ...(workout && { steps: runSteps(workout, kind) }),
+      ...(isUsable && { steps }),
       distanceM: run.distanceM,
       movingS: run.movingS,
       indoor: run.location === 'indoor',

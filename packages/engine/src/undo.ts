@@ -4,9 +4,11 @@ import { checkPlan } from './checks.js';
 import { withConditions } from './conditions.js';
 import { addDays, mondayOf } from './dates.js';
 import { EngineError, PlanInvariantError } from './errors.js';
-import { carryLogByPlan, runById, runByPlannedId } from './log.js';
+import { carryLogByPlan, runById, runByPlannedId, withEntries } from './log.js';
 import { deepEqual, extendPlan, lastDay, plannedId, sameWorkout } from './operations.js';
 import { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
+import { isTakenOver } from './takenover.js';
+import { skipsFrom } from './takeoveragain.js';
 import type { IsoDate, Plan, PlanRecord, Session, Week } from './types.js';
 
 type LastingRecord = Extract<PlanRecord, { kind: 'days' | 'style' | 'unit' }>;
@@ -27,6 +29,8 @@ function lastAlteredRun(
   return done
     .flatMap((id) => runById(current, id) ?? [])
     .filter((s) => {
+      // It came with the change that is undone
+      if (isTakenOver(s)) return false;
       const old = runByPlannedId(before, plannedId(s));
       return old === undefined || !sameWorkout(s, old);
     })
@@ -77,6 +81,7 @@ function joined(before: Plan, current: Plan, day: IsoDate, monday: IsoDate): Pla
     return rebuiltWeek(w, sessions, marked || w.startDate <= day ? now.adjustment : undefined);
   };
   const { adjustments, ...rest } = before;
+  const { takeover } = current;
   // An activity record goes with its session, so those up to `day` are those of `current`; the
   // records keep the order they were made in, since replay follows it
   const kept = (current.adjustments ?? []).filter((r) => r.kind === 'activity' && r.date <= day);
@@ -90,6 +95,8 @@ function joined(before: Plan, current: Plan, day: IsoDate, monday: IsoDate): Pla
   const records = [...ordered, ...kept, ...lastingRecords(before, current, monday)];
   return {
     ...rest,
+    // The days that stay are finished as in `current`
+    ...(takeover && { takeover }),
     weeks: before.weeks.map(week),
     ...(records.length > 0 && { adjustments: records }),
   };
@@ -122,10 +129,23 @@ const isValid = (plan: Plan): boolean => {
   }
 };
 
+// With the logs of `current`. A takeover drops the runs that were not done, so those come back with
+// the answer they had
+function withLogs(plan: Plan, before: Plan, current: Plan): Plan {
+  const carried = carryLogByPlan(plan, current);
+  if (before.takeover === undefined) return carried;
+  const dropped = skipsFrom(before, carried).filter((l) => {
+    const run = runById(carried, l.sessionId);
+    const now = run && runByPlannedId(current, plannedId(run));
+    return now === undefined || isTakenOver(now);
+  });
+  return withEntries(carried, dropped);
+}
+
 // Undefined when no way to join the two keeps every done run
 function undoneTo(before: Plan, current: Plan, waiting: readonly string[]): Plan | undefined {
   const altered = lastAlteredRun(before, current, waiting);
-  if (altered === undefined) return withConditions(carryLogByPlan(before, current));
+  if (altered === undefined) return withConditions(withLogs(before, before, current));
   const tries: { day: IsoDate; monday: IsoDate }[] = [];
   const sunday = addDays(mondayOf(altered), 6);
   for (let day = altered; day <= sunday; day = addDays(day, 1)) {
@@ -138,7 +158,7 @@ function undoneTo(before: Plan, current: Plan, waiting: readonly string[]): Plan
     const plan = joined(before, current, day, monday);
     if (!holdsShared(plan, before, current)) continue;
     // With its logs, so a logged run keeps the paces it was run at
-    const undone = withConditions(carryLogByPlan(plan, current));
+    const undone = withConditions(withLogs(plan, before, current));
     if (isValid(undone)) return undone;
   }
   return undefined;

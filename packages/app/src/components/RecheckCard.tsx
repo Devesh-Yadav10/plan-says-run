@@ -39,6 +39,9 @@ export type Held =
 // gets another plan than the server did
 export function heldOn(before: TrainingDocument, after: TrainingDocument, op: Operation): Held {
   if (op.op === 'startPlan') return { kind: 'start', request: op.args.request, unit: op.args.unit };
+  if (op.op === 'takeOver') {
+    return { kind: 'start', request: op.args.input.request, unit: op.args.unit };
+  }
   if (!('entry' in op)) throw new Error(`A ${op.op} change is not re-checked`);
   try {
     if (fingerprint(applyOperation(before, op).doc) !== fingerprint(after)) {

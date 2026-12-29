@@ -44,7 +44,7 @@ test('data of a test version stays until the runner deletes it, and setup opens 
   await page.getByRole('button', { name: 'Start a plan' }).click();
   await expectStep(page, 'kind');
   const kept = await stored(page);
-  expect(kept).toMatchObject({ 'plansays.format': '8', 'other.app': 'kept' });
+  expect(kept).toMatchObject({ 'plansays.format': '9', 'other.app': 'kept' });
   for (const key of [
     'plansays.plan',
     'plansays.runSummaries',

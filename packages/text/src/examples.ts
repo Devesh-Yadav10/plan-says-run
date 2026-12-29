@@ -432,6 +432,7 @@ const CHANGES: { readonly [K in ChangeNote['kind']]: Some<ChangeNote & { readonl
   goalTime: [{ kind: 'goalTime', timeS: 2980 }, { kind: 'goalTime' }],
   easeBackIn: [{ kind: 'easeBackIn' }],
   pacesFromTraining: [{ kind: 'pacesFromTraining' }],
+  takeOver: [{ kind: 'takeOver' }],
   addActivity: [
     { kind: 'addActivity', date: '2026-12-12', type: 'hike' },
     { kind: 'addActivity', date: '2026-12-12', type: 'other' },
@@ -462,6 +463,7 @@ const OPERATIONS: Record<SyncedOperation, null> = {
   dismissSuggestion: null,
   logSession: null,
   startPlan: null,
+  takeOver: null,
   lineUp: null,
   removeLined: null,
   dismissGoal: null,

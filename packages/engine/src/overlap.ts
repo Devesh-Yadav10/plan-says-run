@@ -89,8 +89,19 @@ export function withCopies(
   return new Set([...ids, ...nodes.filter((n) => groups.has(groupOf(n))).map((n) => n.run.id)]);
 }
 
+// The copy to count of each run, by the id of every copy
+export function bestCopies<T extends CountableRun>(runs: readonly T[]): ReadonlyMap<string, T> {
+  const { nodes, bestOf } = bestOfGroups(runs);
+  return new Map(nodes.map((node) => [node.run.id, bestOf(node).run]));
+}
+
 // One run per group of copies, in the input order.
 export function countedRuns<T extends CountableRun>(runs: readonly T[]): T[] {
+  const { nodes, bestOf } = bestOfGroups(runs);
+  return nodes.filter((node) => bestOf(node) === node).map((node) => node.run);
+}
+
+function bestOfGroups<T extends CountableRun>(runs: readonly T[]) {
   const { nodes, groupOf } = groupCopies(runs);
   const best = new Map<Group<T>, Node<T>>();
   for (const node of nodes) {
@@ -98,5 +109,5 @@ export function countedRuns<T extends CountableRun>(runs: readonly T[]): T[] {
     const current = best.get(group);
     if (current === undefined || compareCopies(current.run, node.run) > 0) best.set(group, node);
   }
-  return nodes.filter((node) => best.get(groupOf(node)) === node).map((node) => node.run);
+  return { nodes, bestOf: (node: Node<T>): Node<T> => best.get(groupOf(node)) as Node<T> };
 }
