@@ -21,6 +21,9 @@ export * from './plan.js';
 export * from './read.js';
 export * from './runChecks.js';
 export * from './runImport.js';
+export { NotRunnaExportError, readRunnaExport } from './runna/readExport.js';
+export { ZipError } from './runna/zip.js';
+export type { ZipProblem } from './runna/zip.js';
 export * from './shape.js';
 export {
   canSetStartTime,
@@ -32,4 +35,5 @@ export {
   startTimesBefore,
 } from './startTimes.js';
 export type { Renames, StartTime, StartTimes } from './startTimes.js';
+export type * from './takeover.js';
 export * from './version.js';
