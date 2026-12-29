@@ -17,7 +17,7 @@ dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
 # ServerConnectUITests is the longest, so it comes first
-classes=(ServerConnectUITests SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests WelcomeTests CalendarTests RealCalendarTests)
+classes=(ServerConnectUITests SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests RunnaImportTests DeleteDataTests WelcomeTests CalendarTests RealCalendarTests)
 # AppUITests taps through the app; AppTests runs inside it
 target_of() {
   case "$1" in RealCalendarTests | RealCalendarTests/*) echo AppTests ;; *) echo AppUITests ;; esac
@@ -206,7 +206,7 @@ check_files() {
       ;;
     ServerConnectUITests/*) check_server ;;
     WelcomeTests/*) check_file "$data/Library/plansays/plansays.welcomed.json" ;;
-    SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/* | CalendarTests/* | RealCalendarTests/*) ;;
+    SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/* | RunnaImportTests/* | CalendarTests/* | RealCalendarTests/*) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
 }
