@@ -5,7 +5,7 @@ import { countsForPaceCheck, logFor, logSession, pruneLog, runById, unlinkRun } 
 import { inMoveRange, isoDate } from './operations.js';
 import type { Problem } from './problem.js';
 import { matchRecording } from './recording.js';
-import { logDay, onRunDay } from './runimport.js';
+import { logDay, onRunDay, onTreadmillDay } from './runimport.js';
 import { isTakenOver } from './takenover.js';
 import type { IsoDate, Plan, RunLink, RunSession, RunSummary, TreadmillEntry } from './types.js';
 
@@ -159,11 +159,8 @@ export function linkRun(
   }
 
   const indoor = run.location === 'indoor';
-  const moved = onRunDay(plan, session, run.date, waiting, until);
-  // Heat or altitude can add or take away the paces with the day; the speeds typed are for the
-  // session as it was shown, so it then stays on its own day
-  const placed =
-    indoor && countsForPaceCheck(moved.session) !== asksSpeeds ? { plan, session } : moved;
+  const place = indoor ? onTreadmillDay : onRunDay;
+  const placed = place(plan, session, run.date, waiting, until);
   const match =
     !indoor && run.steps && countsForPaceCheck(placed.session)
       ? matchRecording(placed.session, { steps: run.steps })
@@ -187,7 +184,7 @@ export function linkRun(
   return {
     plan: linked,
     sessionId: placed.session.id,
-    ...('movedFrom' in placed && { movedFrom: placed.movedFrom }),
+    ...(placed.movedFrom && { movedFrom: placed.movedFrom }),
   };
 }
 

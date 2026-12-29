@@ -370,6 +370,37 @@ describe('importRun', () => {
     });
   });
 
+  it.each([
+    ['with the effort of the watch', { effort: 3 }],
+    ['without an effort when the watch has none', {}],
+  ])('logs a treadmill run that needs no speeds as done, %s', (_what, over) => {
+    const result = importRun(plan, sentOf(easy, 'treadmill'), found(easy, over), today);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(result.sessionId).toBe(easy.id);
+    expect(logFor(result.plan, easy.id)).toEqual({
+      sessionId: easy.id,
+      date: easy.date,
+      status: 'done',
+      where: 'treadmill',
+      runId: 'W1',
+      ...over,
+    });
+  });
+
+  it('moves a treadmill run that needs no speeds to the day it was run', () => {
+    const early = addDays(midweek.date, -1) as IsoDate;
+    const run = found(midweek, { date: early });
+    const result = importRun(plan, sentOf(midweek, 'treadmill'), run, today);
+    const outdoors = importRun(plan, sentOf(midweek), run, today);
+    if (result.kind !== 'logged' || outdoors.kind !== 'logged') throw new Error('not logged');
+    expect(result.movedFrom).toEqual({ sessionId: midweek.id, date: midweek.date });
+    expect(result.plan.weeks).toEqual(outdoors.plan.weeks);
+    expect(logFor(result.plan, result.sessionId)).toMatchObject({
+      date: early,
+      where: 'treadmill',
+    });
+  });
+
   it('moves a session run a day early and logs it on the day it was run', () => {
     const early = addDays(midweek.date, -1) as IsoDate;
     const result = importRun(plan, sentOf(midweek), found(midweek, { date: early }), today);

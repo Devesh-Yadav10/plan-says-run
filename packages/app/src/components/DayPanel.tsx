@@ -138,17 +138,19 @@ function Activities({
   );
 }
 
-// run: the record behind the day's run, when its log has one; add: what lets the runner plan an
-// activity on the day
+// run: the record behind the day's run, when its log has one; ask: what that run still needs from the
+// runner; add: what lets the runner plan an activity on the day
 export function DayPanel({
   ctx,
   date,
   run,
+  ask,
   add,
 }: {
   ctx: DayContext;
   date: IsoDate;
   run?: RunSummary | undefined;
+  ask?: ReactNode;
   add?: ReactNode;
 }) {
   const text = useText();
@@ -176,6 +178,7 @@ export function DayPanel({
           sub={restLine(date, ctx, text)}
         />
       )}
+      {ask}
       {own}
       {add}
       {next}

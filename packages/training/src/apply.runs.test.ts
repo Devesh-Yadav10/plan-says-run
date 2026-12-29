@@ -1023,6 +1023,156 @@ describe('a run done on the treadmill that waits for its speeds', () => {
   });
 });
 
+describe('a treadmill run that needs no speeds', () => {
+  const planOf = (doc: TrainingDocument) => chainOf(doc).current.plan;
+  const workout = watchWorkout(midweek, 'treadmill', 'km');
+  const waitingOn = (date: IsoDate) => ({
+    planId: 'p1',
+    plannedId: midweek.id,
+    date,
+    workoutId: 'w1',
+  });
+  // As an import from before 0.8.14 left it: recorded with its planned run, but not logged
+  const recordedOnly = (date: IsoDate = midweek.date): TrainingDocument => {
+    const planned = { nameId: midweek.nameId, where: 'treadmill' as const, reps: [] };
+    const run = {
+      ...recordOf('w1', `${date}T12:00:00.000Z`),
+      start: `${date}T11:30:00.000Z`,
+      location: 'indoor' as const,
+    };
+    const op = make({ op: 'recordRuns', args: { records: [{ ...run, planned }] } });
+    return applyOperation(docOf(plan), op).doc;
+  };
+
+  it('is logged as done when it comes in, and takes a later effort rating', () => {
+    const args = input([{ session: midweek, workoutId: 'w1', workout, native: { indoor: true } }]);
+    const { doc, outcome } = imported(docOf(plan), args);
+    const log = logFor(planOf(doc), midweek.id);
+    expect(log).toMatchObject({ status: 'done', where: 'treadmill', runId: 'w1' });
+    expect(outcome).toMatchObject({ newTreadmill: [], state: { treadmill: [] } });
+    expect(outcome.records[0]?.planned?.where).toBe('treadmill');
+    const rated = input([], { ...outcome.state, efforts: [{ workoutId: 'w1', effort: 4 }] });
+    expect(logFor(planOf(imported(doc, rated).doc), midweek.id)?.effort).toBe(4);
+  });
+
+  it('is logged when it already waits, without telling the runner about it', () => {
+    const before = recordedOnly();
+    const item = { ...waitingOn(midweek.date), effort: 3 };
+    const { doc, outcome } = imported(before, input([], { treadmill: [item] }));
+    const entry = {
+      sessionId: midweek.id,
+      date: midweek.date,
+      status: 'done',
+      where: 'treadmill',
+      runId: 'w1',
+      effort: 3,
+    };
+    expect(logFor(planOf(doc), midweek.id)).toEqual(entry);
+    expect(doc.runs).toEqual(before.runs);
+    expect(outcome).toMatchObject({ imported: [], newTreadmill: [], logged: [midweek.id] });
+    expect(outcome.state).toEqual({
+      treadmill: [],
+      fromWatch: [{ plannedId: midweek.id, workoutId: 'w1', date: midweek.date, entry }],
+    });
+    // The next import finds nothing left to do
+    expect(imported(doc, input([], outcome.state)).doc).toEqual(doc);
+  });
+
+  it('takes the effort rating Health has by now when it already waits, and later ones', () => {
+    const rated = (effort: number) => ({ efforts: [{ workoutId: 'w1', effort }] });
+    const once = imported(
+      recordedOnly(),
+      input([], { treadmill: [waitingOn(midweek.date)], ...rated(3) }),
+    );
+    expect(logFor(planOf(once.doc), midweek.id)?.effort).toBe(3);
+    const again = imported(once.doc, input([], { ...once.outcome.state, ...rated(5) }));
+    expect(logFor(planOf(again.doc), midweek.id)?.effort).toBe(5);
+  });
+
+  it('that already waits moves its session to the day of the run, which can be undone', () => {
+    const day = addDays(midweek.date, -1);
+    const { doc, outcome } = imported(
+      recordedOnly(day),
+      input([], { treadmill: [waitingOn(day)] }),
+    );
+    const [moved] = outcome.moved;
+    expect(moved?.fromDate).toBe(midweek.date);
+    expect(logFor(planOf(doc), moved?.sessionId ?? '')).toMatchObject({ date: day, runId: 'w1' });
+    expect(chainOf(doc).current.history[0]?.note).toMatchObject({ kind: 'movedToRunDay' });
+    const undone = applyOperation(doc, make({ op: 'undo', args: { entryId: 'm1' } })).doc;
+    expect(planOf(undone).weeks).toEqual(plan.weeks);
+    expect(logFor(planOf(undone), midweek.id)).toMatchObject({ status: 'done', runId: 'w1' });
+    const later = imported(undone, input([], { ...outcome.state, moveEntryId: 'm2' }));
+    expect(later.doc).toEqual(undone);
+  });
+
+  it('that was unlinked by hand stays open, whether it was logged or still waited', () => {
+    const treadmill = [waitingOn(midweek.date)];
+    const unlink = make({ op: 'unlinkRun', args: { runId: 'w1' } });
+    const waiting = { ...unlink, waiting: [midweek.id] };
+    // The server can take the unlink of another device before an import that still names the run
+    const open = applyOperation(recordedOnly(), waiting).doc;
+    expect(logFor(planOf(imported(open, input([], { treadmill })).doc), midweek.id)).toBe(
+      undefined,
+    );
+    const once = imported(recordedOnly(), input([], { treadmill }));
+    const reopened = applyOperation(once.doc, unlink).doc;
+    const again = imported(reopened, input([], once.outcome.state));
+    expect(logFor(planOf(again.doc), midweek.id)).toBeUndefined();
+    expect(again.outcome.state).toEqual({ fromWatch: [], treadmill: [] });
+  });
+
+  it('is not logged in record-only mode, for another plan, or once its run is gone', () => {
+    const item = waitingOn(midweek.date);
+    const left = (doc: TrainingDocument, args: Partial<ImportInput>) => {
+      const after = imported(doc, input([], { treadmill: [item], ...args }));
+      expect(logFor(planOf(after.doc), midweek.id)).toBeUndefined();
+      return after.outcome.state.treadmill;
+    };
+    expect(left(recordedOnly(), { recordOnly: true })).toEqual([item]);
+    const elsewhere = { ...item, planId: 'old' };
+    expect(left(recordedOnly(), { treadmill: [elsewhere] })).toEqual([elsewhere]);
+    expect(left(docOf(plan), {})).toEqual([item]);
+  });
+
+  it('is not logged when a copy of its run is linked to another session', () => {
+    const other = runs.find((s) => s.date < TODAY && s.date !== midweek.date) as RunSession;
+    const before = recordedOnly(other.date);
+    const [run] = before.runs;
+    if (run === undefined) throw new Error('expected a run');
+    const copy = { ...recordOf('g1', run.end), start: run.start };
+    const linked = [
+      make({ op: 'recordRuns', args: { records: [{ ...copy, location: 'indoor' }] } }),
+      make({
+        op: 'logSession',
+        args: {
+          entry: {
+            sessionId: other.id,
+            date: other.date,
+            status: 'done',
+            where: 'outdoors',
+            runId: 'g1',
+          },
+        },
+      }),
+    ].reduce((doc, op) => applyOperation(doc, op).doc, before);
+    const item = waitingOn(other.date);
+    const { doc, outcome } = imported(linked, input([], { treadmill: [item] }));
+    expect(logFor(planOf(doc), midweek.id)).toBeUndefined();
+    expect(outcome.state.treadmill).toEqual([item]);
+  });
+
+  it('keeps asking when the speeds of the waiting run count', () => {
+    const args = input([
+      { session: first, workoutId: 'w2', workout: watchWorkout(first, 'treadmill', 'km') },
+    ]);
+    const once = imported(docOf(plan), args);
+    const again = imported(once.doc, input([], once.outcome.state));
+    expect(again.doc.chain).toBe(once.doc.chain);
+    expect(again.outcome.state).toEqual(once.outcome.state);
+  });
+});
+
 describe('applyOperation: linkRun and unlinkRun', () => {
   const run = (id: string, date: IsoDate, over: Partial<RunRecord> = {}): RunRecord => ({
     ...recordOf(id, `${date}T12:00:00.000Z`),

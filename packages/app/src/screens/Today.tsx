@@ -15,7 +15,7 @@ import type { SyncedChange } from '@plansays/text';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { ActivitySuggestion } from '../components/ActivitySuggestion';
 import { DayPanel } from '../components/DayPanel';
-import { DayRows } from '../components/DayRows';
+import { DayRows, SpeedsRow } from '../components/DayRows';
 import { ImportFailedNotice } from '../components/ImportFailedNotice';
 import type { OnLink } from '../components/LinkSheet';
 import { MissedSuggestion } from '../components/MissedSuggestion';
@@ -32,7 +32,7 @@ import { Notice } from '../components/ui/Notice';
 import { Panel } from '../components/ui/Panel';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { sessionsOn } from '../lib/dates';
-import { dayTitle, isOutside, mainSession, shownRange } from '../lib/dayState';
+import { dayTitle, isOutside, mainSession, sessionState, shownRange } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import type { PendingTreadmill } from '../lib/import/importState';
 import type { DismissArgs, Propose } from '../lib/planStore';
@@ -245,6 +245,19 @@ export const Today: FC<{
               ctx={ctx}
               date={date}
               run={runs.find((r) => r.id === runId)}
+              ask={
+                main?.kind === 'run' &&
+                sessionState(main, ctx) === 'waiting' && (
+                  <SpeedsRow
+                    key={date}
+                    plan={plan}
+                    run={main}
+                    pending={pendingTreadmill.find((t) => t.sessionId === main.id)}
+                    runIds={runs.map((r) => r.id)}
+                    onLog={onLog}
+                  />
+                )
+              }
               add={
                 date >= today && (
                   <button type="button" className="add-activity" onClick={() => setAdding(true)}>
@@ -261,7 +274,6 @@ export const Today: FC<{
               ctx={ctx}
               plan={plan}
               date={date}
-              pendingTreadmill={pendingTreadmill}
               indoor={indoor}
               runIds={runs.map((r) => r.id)}
               onLog={onLog}

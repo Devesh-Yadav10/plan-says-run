@@ -356,6 +356,17 @@ describe('Today rows under the panel', () => {
     });
   });
 
+  it('asks for the speeds right under the panel of the day, above adding an activity', () => {
+    show(RUN_DAY, {
+      pendingTreadmill: [
+        { planId: 'p1', plannedId: cruise.id, sessionId: cruise.id, date: RUN_DAY },
+      ],
+    });
+    const ask = screen.getByRole('button', { name: 'Add your treadmill speeds' });
+    const add = screen.getByRole('button', { name: 'Add an activity' });
+    expect(ask.compareDocumentPosition(add)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('logs the main run of a day with two, and leaves the other', () => {
     const { plan, second } = withTwoRuns();
     const { onLog, logged } = show(RUN_DAY, { plan });

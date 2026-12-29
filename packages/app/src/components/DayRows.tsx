@@ -41,8 +41,6 @@ function logRow(
     case 'today':
     case 'missed':
       return { icon: 'activity', title: words.logRun };
-    case 'waiting':
-      return { icon: 'sliders', title: words.addSpeeds };
     case 'done':
       // Linking can log a run before its day, and the engine takes no edit of that log until then
       return ctx.today >= run.date && logFor(ctx.plan, run.id)?.effort === undefined
@@ -78,9 +76,43 @@ function SessionRow({
   );
 }
 
-// The rows under the day's panel. plan: the whole plan a log goes into, as ctx holds only the part
-// before a follower takes over; indoor: the ids of the sessions run on a treadmill; runIds: the
-// stored run records; counted: those records without their copies; takenRunIds: the ones that can't be
+// Asks for the speeds of a treadmill run that waits for them, right under the day's panel
+export function SpeedsRow({
+  plan,
+  run,
+  pending,
+  runIds,
+  onLog,
+}: {
+  plan: Plan;
+  run: RunSession;
+  pending: PendingTreadmill | undefined;
+  runIds: readonly string[];
+  onLog: (entry: SessionLog) => void;
+}) {
+  const { addSpeeds } = useText().plan.session;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Panel>
+        <Row icon="sliders" title={addSpeeds} onClick={() => setOpen(true)} />
+      </Panel>
+      {open && (
+        <LogSheet
+          plan={plan}
+          run={run}
+          {...logStart(true, pending, runIds)}
+          onLog={onLog}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+// The rows under the day's panel, without the one for treadmill speeds. plan: the whole plan a log
+// goes into, as ctx holds only the part before a follower takes over; indoor: the ids of the sessions
+// run on a treadmill; runIds: the stored run records; counted: those records without their copies; takenRunIds: the ones that can't be
 // linked; calendarStopped: the switch is on, but the calendar isn't updated; garminStopped: connected, but
 // the runs don't reach the watch until the runner does something; serverStopped: this phone has no key
 // for the server
@@ -88,7 +120,6 @@ export function DayRows({
   ctx,
   plan,
   date,
-  pendingTreadmill,
   indoor,
   runIds,
   onLog,
@@ -104,7 +135,6 @@ export function DayRows({
   ctx: DayContext;
   plan: Plan;
   date: IsoDate;
-  pendingTreadmill: readonly PendingTreadmill[];
   indoor: readonly string[];
   runIds: readonly string[];
   onLog: (entry: SessionLog) => void;
@@ -166,11 +196,7 @@ export function DayRows({
         <LogSheet
           plan={plan}
           run={run}
-          {...logStart(
-            indoor.includes(run.id),
-            pendingTreadmill.find((t) => t.sessionId === run.id),
-            runIds,
-          )}
+          {...logStart(indoor.includes(run.id), undefined, runIds)}
           onLog={onLog}
           onClose={close}
         />

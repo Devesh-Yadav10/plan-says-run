@@ -5,6 +5,7 @@ import {
   chainEnd,
   checkRunRecord,
   countedRuns,
+  countsForPaceCheck,
   daysBetween,
   deepEqual,
   importRun,
@@ -14,6 +15,7 @@ import {
   logDay,
   logFor,
   logSession,
+  logTreadmillRun,
   matchRuns,
   needsSpeeds,
   plannedId,
@@ -296,7 +298,7 @@ export function applyDeletions(
 const isAsWritten = (log: SessionLog, entry: SessionLog): boolean =>
   deepEqual({ ...log, sessionId: entry.sessionId, date: entry.date }, entry);
 
-type StoredRun = Pick<RunSummary, 'id' | 'start' | 'end' | 'steps' | 'location'>;
+type StoredRun = Pick<RunSummary, 'id' | 'start' | 'end' | 'steps' | 'location' | 'planned'>;
 
 // The runs of other apps that may be a planned run, one of each group of copies. A copy of a stored
 // run was matched, unlinked or left alone before, unless a takeover brought that run and no plan has
@@ -328,6 +330,7 @@ function runsToMatch(
 // mode every run is recorded and none is logged. A found run whose record is already stored (a
 // restore on a new phone) is acknowledged without a record unless the import logs it from a sent
 // workout. A new run of another app is logged as the planned run of its day it fits.
+// A treadmill run that waited for speeds its session doesn't need is logged without being asked for.
 // A copy with laps takes the session over from one without, while the log is as the import wrote it.
 // stored: the runs the document holds; linked: the runs a log names, also one of a past plan.
 // Returns the plans as the import left them; replaced: the runs of other apps whose session our own
@@ -680,6 +683,38 @@ export function importRuns(
     }
   }
 
+  const recorded = new Map(stored.map((r) => [r.id, r]));
+  const linkedOrCopy = treadmill.length === 0 ? linked : withCopies(stored, linked);
+  // Logs a run that waits for speeds its session doesn't need, as one from before 0.8.14 does. Not
+  // one that was unlinked or deleted since, as on another device: its record then has no planned run
+  const logWaiting = (item: ImportState['treadmill'][number]): boolean => {
+    const { planId, workoutId, date, effort } = item;
+    if (workoutId === undefined || linkedOrCopy.has(workoutId)) return false;
+    if (recorded.get(workoutId)?.planned === undefined) return false;
+    const key = holderOf(item.plannedId);
+    if (key === undefined || idOf(key) !== planId) return false;
+    const plan = planOf(key);
+    const session = runByPlannedId(plan, item.plannedId);
+    if (session === undefined || logFor(plan, session.id) || countsForPaceCheck(session)) {
+      return false;
+    }
+    const run = { runId: workoutId, date, ...(effort !== undefined && { effort }) };
+    const until = key === 'current' ? end : undefined;
+    try {
+      const after = logTreadmillRun(plan, session, run, today, waitingIn(key), until);
+      plans[key] = after.plan;
+      if (after.movedFrom !== undefined && key === 'current') {
+        moved.push({ sessionId: after.sessionId, fromDate: after.movedFrom.date });
+      }
+      noteRelogged(after.plan, after.sessionId, workoutId, date, false);
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      warn(`Leaving the treadmill run ${workoutId} unlogged: ${e.message}`);
+      return false;
+    }
+    return true;
+  };
+
   const treadmillIds = treadmill.flatMap((t) => (t.workoutId === undefined ? [] : [t.workoutId]));
   const workoutIds = [...fromWatch.map((f) => f.workoutId), ...treadmillIds];
   // Record-only mode changes no log
@@ -695,6 +730,7 @@ export function importRuns(
       const rating = ratingOf(item.workoutId);
       if (rating !== undefined) treadmill[i] = { ...item, effort: rating };
     }
+    treadmill = treadmill.filter((item) => !logWaiting(item));
     fromWatch = fromWatch.flatMap((item) => {
       const key = holderOf(item.plannedId);
       if (key === undefined) return [];

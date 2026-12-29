@@ -17,6 +17,7 @@ import type {
   MovedFrom,
   Plan,
   RunImport,
+  RunLink,
   RunSession,
   SentWorkout,
   SessionLog,
@@ -53,8 +54,44 @@ export function onRunDay(
   return { plan: target, session: moved, movedFrom: { sessionId: session.id, date: session.date } };
 }
 
+// The same for a treadmill run. Heat or altitude can add or take away the paces with the day; whether
+// speeds are asked is settled for the session as it was run, so it then stays on its own day
+export function onTreadmillDay(...args: Parameters<typeof onRunDay>): ReturnType<typeof onRunDay> {
+  const [plan, session] = args;
+  const moved = onRunDay(...args);
+  return countsForPaceCheck(moved.session) === countsForPaceCheck(session)
+    ? moved
+    : { plan, session };
+}
+
 // A run done before its planned day is logged on that day, even when it is after today
 export const logDay = (date: IsoDate, today: IsoDate): IsoDate => (date > today ? date : today);
+
+// Logs a treadmill run whose session needs no speeds. waiting, until: as in onRunDay
+export function logTreadmillRun(
+  plan: Plan,
+  session: RunSession,
+  run: Omit<FoundRun, 'steps'>,
+  today: IsoDate,
+  waiting: readonly string[],
+  until?: IsoDate,
+): RunLink {
+  const placed = onTreadmillDay(plan, session, run.date, waiting, until);
+  const { id, date } = placed.session;
+  const entry: SessionLog = {
+    sessionId: id,
+    date,
+    status: 'done',
+    where: 'treadmill',
+    runId: run.runId,
+    ...(run.effort !== undefined && { effort: run.effort }),
+  };
+  return {
+    plan: logSession(placed.plan, entry, logDay(date, today)),
+    sessionId: id,
+    ...(placed.movedFrom && { movedFrom: placed.movedFrom }),
+  };
+}
 
 // Decides what to log for a finished run of the workout sent to the watch. waiting, until: as in
 // onRunDay
@@ -70,7 +107,9 @@ export function importRun(
   if (!session) return { kind: 'skipped', reason: 'gone' };
   if (logFor(plan, session.id)) return { kind: 'skipped', reason: 'alreadyLogged' };
   if (sent.workout.location === 'indoor')
-    return { kind: 'treadmill', sessionId: session.id, date: run.date };
+    return countsForPaceCheck(session)
+      ? { kind: 'treadmill', sessionId: session.id, date: run.date }
+      : { kind: 'logged', ...logTreadmillRun(plan, session, run, today, waiting, until) };
 
   // Neither a move (the id and date) nor the unit it was sent in changes what the runner ran. A field
   // added to WatchWorkout later must be left out here when the sent workout lacks it, or every run

@@ -96,6 +96,7 @@ All of this needs an iPhone and an **Apple Watch**. For other watches, see the n
 - **Pace alerts.** Outdoors, steps with a target pace tell you when you're too fast or too slow.
 - **Treadmill runs.** The steps show the speed to set.
 - **Finished runs come back.** A planned run you did on the watch is logged in your plan by itself.
+  After a hard or long treadmill run with target paces, the app first asks which speeds you ran.
 
 ## Garmin, COROS and Suunto
 

@@ -3105,8 +3105,8 @@ describe('App', () => {
 
     // Eases off from today, then lets a second import pass end with the preview open, after
     // `meanwhile` set what it finds
-    const easeThenImport = async (meanwhile?: () => void) => {
-      vi.setSystemTime(new Date(`${day}T12:00:00`));
+    const easeThenImport = async (meanwhile?: () => void, on = day) => {
+      vi.setSystemTime(new Date(`${on}T12:00:00`));
       native.on = true;
       storeFixture('benchmark');
       watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
@@ -3115,7 +3115,7 @@ describe('App', () => {
       runImport.markHandled.mockResolvedValue(undefined);
       runImport.finished.mockResolvedValue(undefined);
       runImport.addListener.mockResolvedValue({ remove: async () => undefined });
-      window.location.hash = `#/plan?date=${day}`;
+      window.location.hash = `#/plan?date=${on}`;
       render(<App />);
       await waitFor(() => expect(runImport.finished).toHaveBeenCalledOnce());
       fireEvent.click(screen.getByRole('button', { name: /^Not feeling 100%/ }));
@@ -3143,10 +3143,14 @@ describe('App', () => {
     });
 
     it('asks to make the change again for a treadmill run waiting for its speeds', async () => {
-      await easeThenImport(() => watchFinds({ session: run, workoutId: 'w1', indoor: true }));
+      const paced = findSession(fixturePlans.benchmark, '2026-12-10-run-1') as RunSession;
+      await easeThenImport(
+        () => watchFinds({ session: paced, workoutId: 'w1', indoor: true }),
+        paced.date,
+      );
       await waitFor(() => expect(button('Apply')).toBeNull());
       expect(JSON.parse(localStorage.getItem(IMPORT_KEY) ?? '{}').treadmill).toEqual([
-        expect.objectContaining({ plannedId: plannedId(run), workoutId: 'w1' }),
+        expect.objectContaining({ plannedId: plannedId(paced), workoutId: 'w1' }),
       ]);
     });
 

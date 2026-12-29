@@ -504,7 +504,10 @@ describe('an operation', () => {
       }
       const { generation, document } = await current(ada2);
       const golden = new URL('../../training/src/fixtures/format9/document.json', import.meta.url);
-      expect(document).toEqual(JSON.parse(readFileSync(golden, 'utf8')));
+      // The stored fixture stays as the engine of its time wrote it
+      const withThisEngine = (key: string, value: unknown) =>
+        key === 'engineVersion' ? ENGINE_VERSION : value;
+      expect(document).toEqual(JSON.parse(readFileSync(golden, 'utf8'), withThisEngine));
 
       // Another phone replays the log instead
       const log = await call('GET', `/api/operations?generation=${generation}&after=0`, ada2);

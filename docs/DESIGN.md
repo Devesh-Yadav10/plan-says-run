@@ -485,7 +485,9 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - **Done:** "Done" with a check, and the recorded distance, time, average pace and heart rate; the
     planned figures when no run is linked.
   - **Waiting for treadmill speeds:** "Recorded" without a check, as it is not done yet, and the
-    planned figures.
+    planned figures. "Add your treadmill speeds" stands right under the panel, above the day's
+    activities and "Add an activity", so it isn't behind the tab bar. Only a run whose speeds count for
+    the pace check waits; any other treadmill run is done as soon as it comes in.
   - **Skipped:** a neutral panel with the reason.
   - **Race and tune-up:** name and distance, with a flag. A race shows goal, fitness today and
     estimated finish; a tune-up its target.
@@ -499,8 +501,7 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   race or a tune-up, else "Nothing planned today.", or "Nothing planned." on another day. Under it,
   the next run in its own colour.
 - **Rows:**
-  - "Log run" today and on a missed run, "Add your treadmill speeds" on a waiting one, "How did it
-    feel?" on a done run without an effort.
+  - "Log run" today and on a missed run, "How did it feel?" on a done run without an effort.
   - "Link a run", with a plus icon, when a run made on that day isn't linked yet: its distance, time and
     app, or how many there are. Its sheet is the one of the workout page, with the runs of that day only.
   - The day's other session, such as strength after the run.

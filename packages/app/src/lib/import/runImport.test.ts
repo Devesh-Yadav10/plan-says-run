@@ -257,17 +257,31 @@ describe('importPass across a plan boundary', () => {
   });
 
   it('keeps a follower treadmill run pending until its speeds are logged', async () => {
-    const t = setup(race, { next: recovery, today: followerFirst.date });
+    const next = fixturePlans.half205Hilly;
+    const paced = runsIn(next).find(countsForPaceCheck) as RunSession;
+    const t = setup(fixturePlans.baseOpenEnded, { next, today: paced.date });
     t.finds({
-      session: followerFirst,
+      session: paced,
       workoutId: 'w1',
-      workout: watchWorkout(followerFirst, 'treadmill', 'km'),
+      workout: watchWorkout(paced, 'treadmill', 'km'),
     });
     const result = await t.pass();
-    expect(result.state.treadmill.map((x) => [x.planId, x.plannedId])).toEqual([
-      ['p2', followerFirst.id],
-    ]);
+    expect(result.state.treadmill.map((x) => [x.planId, x.plannedId])).toEqual([['p2', paced.id]]);
     expect(result.notices.map((n) => n.title)).toEqual(['Log your treadmill run']);
+  });
+
+  it('logs a treadmill run that needs no speeds in the follower', async () => {
+    const treadmill = watchWorkout(followerFirst, 'treadmill', 'km');
+    const t = setup(race, { next: recovery, today: followerFirst.date });
+    t.finds({ session: followerFirst, workoutId: 'w1', workout: treadmill });
+    const result = await t.pass();
+    expect(result.plan).toBe(race);
+    expect(logFor(result.next as Plan, followerFirst.id)).toMatchObject({
+      where: 'treadmill',
+      runId: 'w1',
+    });
+    expect(result.state.treadmill).toEqual([]);
+    expect(result.notices).toEqual([]);
   });
 });
 
@@ -715,6 +729,15 @@ describe('importPass', () => {
     const again = await t.pass();
     expect(again.notices).toEqual([]);
     expect(again.state.treadmill).toEqual(result.state.treadmill);
+  });
+
+  it('logs a treadmill run that needs no speeds without a notification', async () => {
+    const t = setup();
+    t.finds({ session: easy, workoutId: 'w1', workout: watchWorkout(easy, 'treadmill', 'km') });
+    const result = await t.pass();
+    expect(logFor(result.plan, easy.id)).toMatchObject({ status: 'done', where: 'treadmill' });
+    expect(result.state.treadmill).toEqual([]);
+    expect(result.notices).toEqual([]);
   });
 
   it('a pending treadmill run uses the run date', async () => {
