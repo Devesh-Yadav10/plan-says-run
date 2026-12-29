@@ -175,7 +175,7 @@ Plan Says Run with the same training, and can change the plan there. Nothing of 
 you close the tab, but on a computer you share, also sign out: Settings, Account page, Sign out.
 
 Without the app on a phone, this is all you need: skip step 4 and set up a plan here. Runs can't be recorded
-or imported in a browser yet.
+in a browser. The only ones you can bring in there are those from a Runna export, under Settings, Your data.
 
 ## 6. See your sessions in a calendar
 

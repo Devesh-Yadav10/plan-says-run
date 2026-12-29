@@ -3,6 +3,36 @@
 What is new in each release of Plan Says Run, newest first, and how to update to it.
 In a version like 1.2.3, the last number goes up for fixes, the middle one for something new, and the first one when you have to do something by hand beyond the normal update.
 
+## 1.3.0 - 2026-12-29
+
+In the middle of a race plan in Runna? You can now bring it over and go on here, in the same week.
+
+### New
+
+- **Bring your training from Runna (iPhone, Android and browser, experimental).** In Runna's app, under your profile, choose "Download your data". Runna emails you a link to a zip file. Choose that zip here: tap "Coming from Runna?" when you set up a plan, or "Bring your data from Runna" under Settings, Your data. The file is read on your device.
+- **Go on in the same week.** Your race, your running days and the workouts you have done come along, and those count as done. The weeks ahead are planned anew by Plan Says Run from what you ran lately, because Runna's file doesn't hold them. You see everything before it is saved.
+- **Your runs and other activities come too,** such as strength. Activities that Runna got from Strava stay out.
+- **If you already have a plan here,** you choose: replace it, and it moves to your past plans, or add only your runs and keep it.
+- **Bring a newer file later,** and it updates the plan you brought over. No run comes in twice.
+
+Only a race plan that is still going can go on here. From any other plan your runs come in, and you then set up a new plan. Files in miles, in other languages or from other kinds of plan haven't been tried with real data yet. If something looks wrong, please [tell me](https://github.com/akosbeke/plan-says-run/issues), but don't attach the file: issues are public.
+
+Plan Says Run is not connected to Runna in any way.
+
+### Fixed
+
+- When two apps saved the same run and you delete one of the two, the planned run stays done with the other.
+
+### Updating
+
+Update phone and server together, on the same day, and the server first. Until the server is updated, changes you make in the new app wait on the phone. If you have no server, just update the app.
+
+1. [Back up](https://github.com/akosbeke/plan-says-run/blob/v1.3.0/docs/SELF_HOSTING.md#back-up) your server first. You need the backup if you ever want to go back.
+2. [Update](https://github.com/akosbeke/plan-says-run/blob/v1.3.0/docs/SELF_HOSTING.md#update) the server.
+3. On Android, [download the new version and install it over the old one](https://github.com/akosbeke/plan-says-run/blob/v1.3.0/docs/INSTALL_ANDROID.md#update). On an iPhone, [build the app again](https://github.com/akosbeke/plan-says-run/blob/v1.3.0/docs/SELF_HOSTING.md#build-the-iphone-app).
+
+Your data moves over by itself, and backup files you saved earlier still work.
+
 ## 1.2.0 - 2026-12-28
 
 Plan Says Run is now also an Android app that you can download.
