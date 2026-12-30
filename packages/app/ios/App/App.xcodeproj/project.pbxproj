@@ -59,6 +59,7 @@
 		5F0A1D00000000000000D214 /* StartText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D114 /* StartText.swift */; };
 		5F0A1D00000000000000D215 /* StartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D115 /* StartView.swift */; };
 		5F0A1D00000000000000D216 /* RunDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D116 /* RunDetailView.swift */; };
+		5F0A1D00000000000000D217 /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D117 /* PhoneLink.swift */; };
 		5F0A1D00000000000000E201 /* BundleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E101 /* BundleTests.swift */; };
 		5F0A1D00000000000000E202 /* FakeWorkouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E102 /* FakeWorkouts.swift */; };
 		5F0A1D00000000000000E203 /* FitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E103 /* FitTests.swift */; };
@@ -68,6 +69,7 @@
 		5F0A1D00000000000000E207 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E107 /* TestSupport.swift */; };
 		5F0A1D00000000000000E208 /* RunStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E108 /* RunStoreTests.swift */; };
 		5F0A1D00000000000000E209 /* StartTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E109 /* StartTextTests.swift */; };
+		5F0A1D00000000000000E217 /* PhoneLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E117 /* PhoneLinkTests.swift */; };
 		5F0A1D00000000000000D401 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D301 /* Assets.xcassets */; };
 		5F0A1D00000000000000D402 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D302 /* InfoPlist.xcstrings */; };
 		5F0A1D00000000000000D403 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D303 /* Localizable.xcstrings */; };
@@ -186,6 +188,7 @@
 		5F0A1D00000000000000D114 /* StartText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartText.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000D115 /* StartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartView.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000D116 /* RunDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunDetailView.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000D117 /* PhoneLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLink.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000E101 /* BundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000E102 /* FakeWorkouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeWorkouts.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000E103 /* FitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitTests.swift; sourceTree = "<group>"; };
@@ -195,6 +198,7 @@
 		5F0A1D00000000000000E107 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000E108 /* RunStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunStoreTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000E109 /* StartTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartTextTests.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000E117 /* PhoneLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLinkTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000D301 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5F0A1D00000000000000D302 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		5F0A1D00000000000000D303 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -368,6 +372,7 @@
 				5F0A1D00000000000000D114 /* StartText.swift */,
 				5F0A1D00000000000000D115 /* StartView.swift */,
 				5F0A1D00000000000000D116 /* RunDetailView.swift */,
+				5F0A1D00000000000000D117 /* PhoneLink.swift */,
 				5F0A1D00000000000000D301 /* Assets.xcassets */,
 				5F0A1D00000000000000D302 /* InfoPlist.xcstrings */,
 				5F0A1D00000000000000D303 /* Localizable.xcstrings */,
@@ -389,6 +394,7 @@
 				5F0A1D00000000000000E107 /* TestSupport.swift */,
 				5F0A1D00000000000000E108 /* RunStoreTests.swift */,
 				5F0A1D00000000000000E109 /* StartTextTests.swift */,
+				5F0A1D00000000000000E117 /* PhoneLinkTests.swift */,
 			);
 			path = WatchAppTests;
 			sourceTree = "<group>";
@@ -706,6 +712,7 @@
 				5F0A1D00000000000000D214 /* StartText.swift in Sources */,
 				5F0A1D00000000000000D215 /* StartView.swift in Sources */,
 				5F0A1D00000000000000D216 /* RunDetailView.swift in Sources */,
+				5F0A1D00000000000000D217 /* PhoneLink.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -722,6 +729,7 @@
 				5F0A1D00000000000000E207 /* TestSupport.swift in Sources */,
 				5F0A1D00000000000000E208 /* RunStoreTests.swift in Sources */,
 				5F0A1D00000000000000E209 /* StartTextTests.swift in Sources */,
+				5F0A1D00000000000000E217 /* PhoneLinkTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

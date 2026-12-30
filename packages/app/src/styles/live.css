@@ -1,0 +1,493 @@
+.shell:has(> .live) {
+  max-width: none;
+  padding: 0;
+}
+
+/* The live run fills the screen, whatever its size: --d is a pixel of the design, a phone 393 wide and
+   852 high, or on its side. The large numbers follow the screen, not the text size */
+.live {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow-y: auto;
+  container-type: size;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-page {
+  --d: min(100cqw / 393, 100cqh / 780);
+  --text: max(var(--u-big), var(--d));
+  --edge: calc(24 * var(--d));
+  --bottom: max(var(--edge), calc(var(--safe-bottom) + 4px));
+
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto auto;
+  grid-template-areas: 'now' 'step' 'next' '.' 'figures' 'buttons';
+  gap: calc(22 * var(--d)) 0;
+  min-height: 100%;
+  padding: max(calc(16 * var(--d)), calc(var(--safe-top) + 4px)) var(--edge) var(--bottom);
+  font-size: calc(20 * var(--text));
+  line-height: 1.2;
+  font-weight: 650;
+}
+
+/* The same in both themes, like the fills: next to a run in full colour a light page would glare */
+.live-dark {
+  color: #fff;
+  background: #0e0e10;
+  --ink: #fff;
+  --ink-2: #a5a5ae;
+  --effort-1: var(--fill-1);
+  --effort-2: var(--fill-2);
+  --effort-3: var(--fill-3);
+  --effort-4: var(--fill-4);
+  --effort-5: var(--fill-5);
+}
+
+.live[data-lost] {
+  filter: grayscale(1);
+}
+
+.live-now {
+  grid-area: now;
+  min-width: 0;
+}
+
+.live-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.live-head h1 {
+  min-width: 0;
+  font: inherit;
+}
+
+.live .icon-button {
+  background: rgb(21 7 3 / 0.14);
+}
+
+.live-dark .icon-button {
+  background: #29292e;
+}
+
+.live-speed {
+  margin-top: calc(24 * var(--d));
+  font-size: calc(165 * var(--d));
+  line-height: 0.86;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+}
+
+.live-unit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-height: 44px;
+  margin-top: calc(8 * var(--d));
+  font-size: calc(24 * var(--text));
+}
+
+.live-back {
+  min-height: 44px;
+  padding: 0 calc(16 * var(--d));
+  font: inherit;
+  font-size: calc(17 * var(--text));
+  font-weight: 600;
+  color: inherit;
+  background: var(--fill-tint);
+  border: 0;
+  border-radius: 22px;
+}
+
+.live-step {
+  grid-area: step;
+  min-width: 0;
+}
+
+.live-left,
+.live-speed-now {
+  word-spacing: 0.12em;
+}
+
+.live-left strong,
+.live-speed-now strong {
+  word-spacing: normal;
+}
+
+.live-left {
+  font-size: calc(24 * var(--text));
+  line-height: 1.1;
+}
+
+.live-left strong {
+  font-size: calc(62 * var(--d));
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.live-track {
+  height: calc(9 * var(--d));
+  margin-top: calc(14 * var(--d));
+  overflow: hidden;
+  background: rgb(21 7 3 / 0.18);
+  border-radius: 99px;
+}
+
+.live-track span {
+  display: block;
+  height: 100%;
+  background: var(--on-fill);
+  border-radius: 99px;
+}
+
+.live-next {
+  grid-area: next;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: calc(14 * var(--d)) calc(20 * var(--d));
+  font-size: calc(17 * var(--text));
+  line-height: 1.25;
+  border-radius: calc(27 * var(--d));
+}
+
+.live-next strong {
+  font-size: calc(34 * var(--text));
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* Another step of the same effort still stands out from the page */
+.live-next[data-same],
+.live-soon-fill[data-same] {
+  box-shadow: inset 0 0 0 100vmax var(--fill-tint);
+}
+
+.live-lost {
+  display: block;
+  color: #fff;
+  background: var(--on-fill);
+  font-size: calc(15.5 * var(--text));
+}
+
+:root .live .figures {
+  grid-area: figures;
+  flex-direction: row;
+  gap: var(--space-1) var(--space-2);
+}
+
+.live .figure-label {
+  font-size: calc(13.5 * var(--text));
+  line-height: 1.25;
+}
+
+.live .figure-value {
+  font-size: calc(26 * var(--text));
+  line-height: 1.2;
+}
+
+.live .figure-value .measure-unit {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.live-buttons {
+  grid-area: buttons;
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1fr;
+  gap: calc(10 * var(--d));
+}
+
+.live-button {
+  min-width: 0;
+  min-height: max(44px, calc(66 * var(--d)));
+  padding: 0 2px;
+  font: inherit;
+  line-height: 1.1;
+  color: #fff;
+  background: var(--on-fill);
+  border: 0;
+  border-radius: 99px;
+}
+
+/* No zoom on two quick taps */
+.live-button,
+.live-back {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.live-button:active,
+.live-back:active {
+  opacity: 0.7;
+}
+
+.live-sign {
+  font-size: calc(40 * var(--d));
+  font-weight: 500;
+}
+
+.live-skip {
+  grid-column: 1 / -1;
+  min-height: max(44px, calc(51 * var(--d)));
+  color: inherit;
+  background: var(--fill-tint);
+}
+
+.live-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Pressed, and the watch has not answered yet */
+.live [aria-busy='true'] {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live [aria-busy='true'] {
+    animation: live-wait 600ms ease-in-out infinite alternate;
+  }
+}
+
+@keyframes live-wait {
+  from {
+    opacity: 0.8;
+  }
+
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* The last ten seconds: the next step takes the lower part, up to the edges */
+
+.live-page[data-soon] {
+  row-gap: calc(14 * var(--d));
+}
+
+.live-soon .live-speed {
+  margin-top: calc(14 * var(--d));
+}
+
+.live-speed-now {
+  margin-top: calc(14 * var(--d));
+  font-size: calc(24 * var(--text));
+  line-height: 1;
+}
+
+.live-speed-now strong {
+  font-size: calc(58 * var(--d));
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+[data-soon] .live-left strong {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: 0;
+}
+
+[data-soon] .live-track {
+  display: none;
+}
+
+.live-soon-fill {
+  grid-area: next / 1 / -1 / -1;
+  margin: 0 calc(-1 * var(--edge)) calc(-1 * var(--bottom));
+  border-radius: calc(35 * var(--d)) calc(35 * var(--d)) 0 0;
+}
+
+.live-soon {
+  grid-area: next;
+  min-width: 0;
+  padding-top: calc(22 * var(--d));
+}
+
+.live-countdown {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: calc(27 * var(--text));
+  font-weight: 700;
+}
+
+.live-countdown strong {
+  font-size: calc(75 * var(--d));
+  line-height: 0.8;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+/* The plan is done */
+
+.live-done {
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas: 'now' 'shape' '.' 'next';
+}
+
+.live-total {
+  margin-top: calc(60 * var(--d));
+  font-size: calc(82 * var(--d));
+  line-height: 0.95;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.live-time {
+  margin-top: calc(12 * var(--d));
+  font-size: calc(31 * var(--text));
+  color: var(--ink-2);
+}
+
+.live-done .block-shape {
+  grid-area: shape;
+  margin-top: calc(40 * var(--d));
+}
+
+.live-finish {
+  grid-area: next;
+  font-size: calc(27 * var(--text));
+  line-height: 1.15;
+  font-weight: 700;
+}
+
+.live-dark .live-lost {
+  background: #29292e;
+}
+
+/* A comma hangs below the number, where a point does not */
+
+.live-page[data-comma] {
+  row-gap: calc(19 * var(--d));
+}
+
+.live-page[data-comma][data-soon] {
+  row-gap: calc(12 * var(--d));
+}
+
+[data-comma] .live-speed {
+  margin-top: calc(14 * var(--d));
+}
+
+[data-comma] .live-unit {
+  margin-top: calc(27 * var(--d));
+}
+
+/* On its side, as phones lie on treadmills: the speed at the left, the buttons at the right */
+@container (aspect-ratio > 1) {
+  .live-page {
+    /* As wide on both sides, whichever way the phone was turned */
+    --flank: max(24px, var(--safe-left), var(--safe-right));
+    --d: min((100cqw - 2 * var(--flank)) / 764, 100cqh / 400);
+    --bottom: max(calc(18 * var(--d)), var(--safe-bottom));
+
+    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-areas: 'now step' 'now next' 'now .' 'now figures' 'now buttons';
+    gap: calc(12 * var(--d)) calc(34 * var(--d));
+    padding: max(calc(18 * var(--d)), calc(var(--safe-top) + 4px)) var(--flank) var(--bottom)
+      var(--flank);
+  }
+
+  .live-speed {
+    font-size: calc(187 * var(--d));
+  }
+
+  .live-left strong {
+    font-size: calc(54 * var(--d));
+  }
+
+  .live-track {
+    margin-top: calc(8 * var(--d));
+  }
+
+  .live-next {
+    padding: calc(9 * var(--d)) calc(20 * var(--d));
+    border-radius: calc(25 * var(--d));
+  }
+
+  .live-page[data-comma] {
+    row-gap: calc(12 * var(--d));
+  }
+
+  [data-comma] .live-soon .live-speed {
+    font-size: calc(126 * var(--d));
+  }
+
+  .live .figure-value {
+    font-size: calc(22 * var(--text));
+  }
+
+  .live-button {
+    min-height: max(44px, calc(54 * var(--d)));
+    font-size: calc(18 * var(--text));
+  }
+
+  .live-buttons {
+    grid-template-columns: 1fr 1.6fr 1fr;
+    gap: calc(8 * var(--d));
+  }
+
+  .live-sign {
+    font-size: calc(40 * var(--d));
+  }
+
+  .live-skip {
+    min-height: max(44px, calc(46 * var(--d)));
+  }
+
+  .live-page[data-soon] {
+    grid-template-rows: auto 1fr auto auto;
+    grid-template-areas: 'now step' 'next .' 'next figures' 'next buttons';
+  }
+
+  /* From the left edge of the screen to the middle, and down to its end */
+  .live-soon-fill {
+    grid-area: next;
+    margin: 0 calc(-14 * var(--d)) calc(-1 * var(--bottom)) calc(-1 * var(--flank));
+    border-radius: 0 calc(35 * var(--d)) 0 0;
+  }
+
+  .live-soon {
+    padding-top: calc(12 * var(--d));
+  }
+
+  .live-soon .live-speed {
+    margin-top: calc(6 * var(--d));
+    font-size: calc(150 * var(--d));
+  }
+
+  .live-speed-now {
+    margin-top: calc(4 * var(--d));
+  }
+
+  .live-speed-now strong {
+    font-size: calc(40 * var(--d));
+  }
+
+  .live-done {
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: 'now shape' 'now .' 'now next';
+  }
+
+  .live-total {
+    margin-top: calc(50 * var(--d));
+    font-size: calc(96 * var(--d));
+  }
+
+  .live-done .block-shape {
+    margin-top: calc(50 * var(--d));
+  }
+}

@@ -75,6 +75,24 @@ describe('colour tokens', () => {
     );
   });
 
+  // A button on the field of a next step of the same effort has the tint twice
+  it.each([1, 2, 3, 4, 5])('text is readable on tinted buttons and fields on fill %i', (n) => {
+    const [, tint] = /^rgb\(255 255 255 \/ (0\.\d+)\)$/.exec(token(light, '--fill-tint')) ?? [];
+    const tinted = (hex: string) =>
+      hex.replace(/[0-9a-f]{2}/gi, (part) => {
+        const value = parseInt(part, 16);
+        return Math.round(value + (255 - value) * Number(tint))
+          .toString(16)
+          .padStart(2, '0');
+      });
+    const once = tinted(token(light, `--fill-${n}`));
+    for (const ground of [once, tinted(once)])
+      expect(contrast(token(light, '--on-fill'), ground)).toBeGreaterThanOrEqual(4.5);
+    for (const selector of ['.live-back', '.live-skip'])
+      expect(bodyOf('live.css', selector)).toMatch(/background: var\(--fill-tint\);/);
+    expect(read('./live.css')).toMatch(/\[data-same\] \{\s*box-shadow: [^;]* var\(--fill-tint\);/);
+  });
+
   it.each([
     ['light', light],
     ['dark', dark],

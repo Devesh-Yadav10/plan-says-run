@@ -174,3 +174,15 @@ it('does nothing on the web', () => {
   window.dispatchEvent(new Event('scroll'));
   expect(setStatusBar).not.toHaveBeenCalled();
 });
+
+it('is dark over a live run, and light over the dark page once its plan is done', async () => {
+  const page = document.createElement('div');
+  page.className = 'live on-fill';
+  document.body.append(page);
+  stop = watchStatusBar();
+  expect(shown()).toBe('dark');
+  page.className = 'live live-dark';
+  await vi.waitFor(() => expect(shown()).toBe('light'));
+  page.remove();
+  await vi.waitFor(() => expect(shown()).toBe('default'));
+});

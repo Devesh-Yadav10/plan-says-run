@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import type { ActivityRecord, IsoDate, RunSummary } from '@plansays/engine';
 import { ActivityRow } from '../components/ActivityRow';
 import { CalendarStopped } from '../components/CalendarStopped';
@@ -27,6 +27,7 @@ export const TodayNoPlan: FC<{
   calendarStopped?: boolean; // the switch is on, but the calendar isn't updated
   garminStopped?: boolean; // connected, but the runs don't reach the watch
   serverStopped?: boolean; // this phone has no key for the server
+  live?: ReactNode; // as on Today
   onStart: (() => void) | undefined; // none: whether there is a plan could not be read
 }> = ({
   date,
@@ -38,6 +39,7 @@ export const TodayNoPlan: FC<{
   calendarStopped = false,
   garminStopped = false,
   serverStopped = false,
+  live,
   onStart,
 }) => {
   const {
@@ -66,6 +68,7 @@ export const TodayNoPlan: FC<{
           />
         }
       />
+      {live}
       {importFailedAt !== undefined && (
         <ImportFailedNotice at={importFailedAt} activitiesOnly={importFailedActivitiesOnly} />
       )}

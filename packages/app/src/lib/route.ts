@@ -29,6 +29,7 @@ export type Route =
   | { name: 'run'; id: string }
   | { name: 'workout'; id: string }
   | { name: 'next' }
+  | { name: 'live' }
   | { name: 'past'; id: string }
   // plan: an archive id, or 'next' for the follower
   | { name: 'pastWorkout'; plan: string; id: string }
@@ -83,6 +84,7 @@ function parseRoute(path: string): Route {
   // The demo has no developer view
   if (path === '/settings/developer' && !__DEMO__) return { name: 'settingsDeveloper' };
   if (path === '/next') return { name: 'next' };
+  if (path === '/live') return { name: 'live' };
   if (path.startsWith(PAST_PREFIX)) return parsePast(path) ?? { name: 'today' };
   if (path === SETUP_PREFIX || path.startsWith(`${SETUP_PREFIX}/`)) {
     const step = path.slice(SETUP_PREFIX.length + 1);

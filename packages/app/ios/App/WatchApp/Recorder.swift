@@ -29,6 +29,9 @@ final class Recorder {
     var plan: RunPlan? { run?.log.plan }
     @ObservationIgnored var onSignal: ((StepSignal) -> Void)?
     @ObservationIgnored var onSaved: ((RunPlan) -> Void)?
+    // The run as the phone shows it, every second and at every change. Nothing here waits for the phone
+    @ObservationIgnored var onLive: ((LiveMessage) -> Void)?
+    @ObservationIgnored var onEnd: ((LiveMessage) async -> Void)? // the session goes after it
 
     private var run: StoredRun?
     @ObservationIgnored private let store: any WorkoutStore
@@ -129,6 +132,7 @@ final class Recorder {
         self.lastWrite = lastWrite
         phase = .running
         state = stored.log.state(at: now())
+        tellPhone()
         keepSessionInStep()
         startTicking()
     }
@@ -161,16 +165,25 @@ final class Recorder {
         let hasChanged = run.log.carryOut(command, at: now(), sent: sent, seen: &run.seen)
         guard run != self.run else { return }
         self.run = run
-        if hasChanged { runChanged() } else { save() }
+        guard !hasChanged else { return runChanged() }
+        save()
+        tellPhone() // or it would wait for the answer
     }
 
-    // The run as the phone shows it
-    func liveMessage() -> LiveMessage? {
-        guard let run else { return nil }
+    private func tellPhone() {
+        if let onLive, let run { onLive(message(of: run)) }
+    }
+
+    private func tellPhoneTheEnd(_ ended: LiveMessage.Ended) async {
+        if let onEnd, let run { await onEnd(message(of: run, ended)) }
+    }
+
+    // The system keeps the last one, so that has no heart rate
+    private func message(of run: StoredRun, _ ended: LiveMessage.Ended? = nil) -> LiveMessage {
         let time = now()
         return LiveMessage(
-            run.log, number: sent.next(at: time, since: run.log.start), at: run.endedAt ?? time, heartRate: heartRate,
-            seen: run.seen, ended: nil)
+            run.log, number: sent.next(at: time, since: run.log.start), at: run.endedAt ?? time,
+            heartRate: ended == nil ? heartRate : nil, seen: run.seen, ended: ended)
     }
 
     func tick() {
@@ -178,6 +191,7 @@ final class Recorder {
         // An old one would look like the current one
         if heartRate != nil, now().timeIntervalSince(heartRateAt) > Self.heartRateLastsS { heartRate = nil }
         refresh()
+        tellPhone()
         if now().timeIntervalSince(lastWrite) >= Self.writeEveryS { writeInBackground() }
     }
 
@@ -211,6 +225,7 @@ final class Recorder {
     private func runChanged() {
         save()
         refresh()
+        tellPhone()
         keepSessionInStep()
         rememberWalkSpeed()
         writeInBackground()
@@ -355,6 +370,8 @@ final class Recorder {
         save()
         phase = .saving
         didFailToSave = false
+        // Before it is saved, as the session takes the phone along when it ends. The rest is for the watch
+        await tellPhoneTheEnd(.saved)
         do {
             try await saveToHealth()
         } catch {
@@ -435,6 +452,7 @@ final class Recorder {
             store.dropSession()
             return saved(run.log)
         }
+        await tellPhoneTheEnd(.discarded)
         do { try await store.discard(run.log.id) } catch { Self.logger.error("distance not deleted: \(error, privacy: .public)") }
         deleteFile()
         if isRescue { await expectLeftover(from: run.log.start) }

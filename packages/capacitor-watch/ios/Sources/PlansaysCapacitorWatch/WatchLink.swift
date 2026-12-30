@@ -1,4 +1,5 @@
 import Foundation
+import TreadmillRun
 import WatchConnectivity
 import WatchRuns
 
@@ -8,6 +9,7 @@ protocol WatchSession: AnyObject {
     var activationState: WCSessionActivationState { get }
     var isPaired: Bool { get }
     var isWatchAppInstalled: Bool { get }
+    var receivedApplicationContext: [String: Any] { get }
     func activate()
     func updateApplicationContext(_ context: [String: Any]) throws
 }
@@ -23,8 +25,13 @@ final class WatchLink: NSObject, WCSessionDelegate {
     }
     enum Sent { case sent, noApp, failed }
 
+    static let shared = WatchLink()
+
     // The watch or the app on it is another one than the last time it was known
     var onChange: (() -> Void)?
+    // The last message of a treadmill run, which also comes when the phone was out of reach. The newest
+    // comes again at every launch
+    var onLastOfRun: ((Data) -> Void)?
     private let session: WatchSession?
     private let limit: TimeInterval
     private let lock = NSLock()
@@ -37,6 +44,9 @@ final class WatchLink: NSObject, WCSessionDelegate {
         super.init()
         session?.delegate = self
     }
+
+    // Without this it only listens once it was asked for the watch
+    func start() async { _ = await current() }
 
     // nil when the session did not activate in time
     func watch() async -> Watch? {
@@ -93,6 +103,18 @@ final class WatchLink: NSObject, WCSessionDelegate {
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
         if let error { NSLog("Plan Says Run: the watch session did not activate: %@", error.localizedDescription) }
         resumeAll()
+        if state == .activated, let session = self.session { takeLastOfRun(session.receivedApplicationContext) }
+    }
+
+    func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) { takeLastOfRun(context) }
+
+    #if targetEnvironment(simulator)
+    // All messages of a run, as simulators can't mirror a workout session
+    func session(_ session: WCSession, didReceiveMessageData data: Data) { onLastOfRun?(data) }
+    #endif
+
+    private func takeLastOfRun(_ context: [String: Any]) {
+        if let data = context[LiveMessage.contextKey] as? Data { onLastOfRun?(data) }
     }
 
     func sessionWatchStateDidChange(_ session: WCSession) {

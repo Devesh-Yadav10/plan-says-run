@@ -21,6 +21,7 @@
   --fill-4: #ec8350;
   --fill-5: #da5550;
   --on-fill: #150703;
+  --fill-tint: rgb(255 255 255 / 0.28);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -61,6 +62,8 @@
      also read by statusBar.ts */
   --safe-top: env(safe-area-inset-top);
   --safe-bottom: env(safe-area-inset-bottom);
+  --safe-left: env(safe-area-inset-left);
+  --safe-right: env(safe-area-inset-right);
 }
 
 :root[data-theme='light'] {

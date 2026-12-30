@@ -79,6 +79,8 @@ const READS_A_MESSAGE: Record<string, string> = {
   './import/importState.ts': 'console only',
   './restore/run.ts': 'console only',
   '../demo/launch.ts': 'console only',
+  '../screens/LiveRun.tsx': 'the message of the watch, not of an error',
+  './live/liveRun.ts': 'the message of the watch, not of an error',
 };
 
 describe('the sentences of the app', () => {

@@ -151,6 +151,7 @@ normal size:
   dark in both themes, and light while a sheet is open over it.
 - A strip in the same colour stays under the clock, so the hero's text scrolls behind it.
 - Everywhere else, and once the hero has scrolled away, the status bar follows the theme.
+- During a treadmill run (section 6) it is dark over the effort colour, and light once the plan is done.
 - The page runs under both bars of the phone, on Android also under its three buttons. What must stay
   in reach, such as the tab bar and the buttons of a sheet, stands clear of them, and on Android above
   the keyboard.
@@ -407,6 +408,8 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
   button on the page does. On a page without one it leaves the app, which stays as it was. It does
   nothing while a restore, a delete or the saving of a file runs, but while the page is busy for a
   second, or still starting, the app goes to the background, where the work goes on.
+- The page of a treadmill run opens by itself, once per run. Its close button goes back to the page
+  under it, and the end of the run to Today.
 - Finishing or closing setup leaves no setup steps behind the page it goes to. Closing goes back to the
   page that opened setup, such as Your plans, or Plan with the week picked, at the same scroll position.
   When setup was the first page, the page it goes to takes the place of its first step.
@@ -474,6 +477,7 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
 - **Re-check card,** while connected to a server: "Check a change again", "Your plan has changed since
   “Change”, so this change has another result now." and how many changes wait behind it, with a button that opens the re-check preview
   (see Change preview). It shows for the change held first.
+- **Treadmill run in progress,** above the notices while a run lasts on the watch: opens its page again.
 - **The day's panel** opens the workout:
   - **The plan's voice:** today, the small line above the title says what the plan holds: "Plan says
     easy", "Plan says race", "Plan says strength". "Plan says" is the app's name, so it stays English
@@ -1192,6 +1196,35 @@ Buttons are at least 44 points high. Text follows the watch's text size. When th
 with the figures goes first and then what comes next. The title and the speed keep their size beside the
 clock. VoiceOver reads the speed with what is left and what comes next, and can change it.
 
+### On the phone during that run
+
+The phone lies on the treadmill's shelf, so its page fills the screen and reads from a step away, upright
+or on its side. The colours are those of the watch and the same in both themes. There is no tab bar and
+no notice. The watch is in charge: a button here changes nothing until the watch has answered.
+
+- **During a step,** from the top: its name with its length ("Rep 3 of 6 · 800 m") and a close button,
+  the speed, 42 % of the screen's width, the unit, "Back to 12.1" after a change, what is left with a
+  bar, what comes next in its own colour, then distance, time and heart rate.
+- **Buttons:** −, Pause and + in near-black, and under them Next step, which is missing in the last step.
+  A pressed button fades in and out until the watch answers, for 3 seconds at most. With reduced motion it
+  is only paler. Starting and finishing are only on the watch.
+- **The last 10 seconds before another step:** the next step takes the lower part in its colour, with a
+  countdown and its speed as large as the one before. The buttons stay where they are.
+- **Next step, "Back to 12.1" and a next step of the same effort** are a paler shade of the colour under them,
+  which keeps their near-black text readable.
+- **On its side:** the speed at the left, everything else at the right.
+- **When the app isn't open,** one notification per run leads to the page. It goes when the page opens or the
+  run ends.
+- **The screen stays on** while the page is shown, and only this page turns sideways on an iPhone.
+- **No connection** for 3 seconds: the page turns grey with its last numbers, the buttons are off, and
+  the place of the next step says that the watch keeps recording.
+- **Plan done:** white on black, with the distance, the time, the shape of the run and "Finish on your
+  watch, or keep running there."
+- **The large numbers** follow the size of the screen, not the text size. The words around them grow up
+  to 1.3 times. On a small phone the page then scrolls, but
+  −, Pause and + stay on the screen, except in a run in miles that has lasted for hours.
+- **VoiceOver** says when the last 10 seconds begin, when the connection is lost and when the plan is done.
+
 ## 7. Accessibility
 
 - Text has a contrast of at least 4.5:1 in both themes, on the base colours and on every fill. A test
@@ -1209,7 +1242,7 @@ clock. VoiceOver reads the speed with what is left and what comes next, and can 
   side goes one under the other:
   - **Header:** the "Today" pill goes under the title.
   - **Rows:** a value, segments or a button go under the title.
-  - **Figures** stand one under the other.
+  - **Figures** stand one under the other, but not during a treadmill run, where the buttons stay in reach.
   - **Steps:** the target goes under the name.
   - **Plan's days and the list of runs** keep their shape one step of iOS longer (1.12 times) and
     from 1.15 times lose it, with the size or the figures under the name. A step further, Plan's day

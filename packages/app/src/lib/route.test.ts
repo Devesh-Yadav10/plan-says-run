@@ -7,6 +7,7 @@ describe('parseHash', () => {
     expect(parseHash('/plans').route).toEqual({ name: 'plans' });
     expect(parseHash('#/today').route).toEqual({ name: 'today' });
     expect(parseHash('#/insights').route).toEqual({ name: 'insights' });
+    expect(parseHash('#/live').route).toEqual({ name: 'live' });
   });
   it('reads a valid date', () => {
     expect(parseHash('#/plan?date=2027-02-27')).toEqual({

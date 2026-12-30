@@ -768,6 +768,23 @@ export const EXAMPLES: Examples<Shown> = {
     ],
   },
 
+  live: {
+    rep: [
+      [1, 6],
+      [12, 12],
+    ],
+    limit: [['km/h'], ['mph']],
+    now: [['km/h'], ['mph']],
+    during: [
+      ['km/h', '2:00'],
+      ['mph', '800 m'],
+    ],
+    backTo: [['12.1']],
+    left: [['420 m'], ['1:24']],
+    more: [['0.40 km']],
+    soFar: [['3:05']],
+  },
+
   welcome: {
     how: { why: [[true], [false]], asksNext: [[true], [false]] },
     without: { later: [[true], [false]] },

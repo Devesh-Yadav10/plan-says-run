@@ -23,14 +23,22 @@ vi.mock('@capacitor/core', () => ({
 }));
 
 it('registers RunImport next to WatchScheduler', async () => {
-  const { WatchScheduler, RunImport, HealthConnect, AppSettings, CalendarSync, RunChecks } =
-    await import('./index');
+  const {
+    WatchScheduler,
+    RunImport,
+    HealthConnect,
+    AppSettings,
+    CalendarSync,
+    RunChecks,
+    LiveRun,
+  } = await import('./index');
   expect(WatchScheduler).toBeDefined();
   expect(RunImport).toBeDefined();
   expect(HealthConnect).toBeDefined();
   expect(AppSettings).toBeDefined();
   expect(CalendarSync).toBeDefined();
   expect(RunChecks).toBeDefined();
+  expect(LiveRun).toBeDefined();
   expect(registered).toEqual([
     'WatchScheduler',
     'RunImport',
@@ -38,6 +46,7 @@ it('registers RunImport next to WatchScheduler', async () => {
     'AppSettings',
     'CalendarSync',
     'RunChecks',
+    'LiveRun',
   ]);
 });
 

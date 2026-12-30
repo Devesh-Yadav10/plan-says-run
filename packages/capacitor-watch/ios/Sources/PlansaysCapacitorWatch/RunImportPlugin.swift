@@ -451,7 +451,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     // A tap opens the route in the web app.
-    fileprivate static func notification(id: String, title: String, body: String, route: String) -> UNNotificationRequest {
+    static func notification(id: String, title: String, body: String, route: String) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -781,7 +781,7 @@ private final class NotificationRelay: NSObject, UNUserNotificationCenterDelegat
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .sound])
+        completionHandler(PhoneNotices.inFront(notification.request.identifier))
     }
 
     func userNotificationCenter(

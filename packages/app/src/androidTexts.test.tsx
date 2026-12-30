@@ -49,6 +49,7 @@ const calendarFails = vi.hoisted(() => ({ with: undefined as string | undefined 
 // Any call of an iPhone part throws
 vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: {},
+  LiveRun: {},
   // Health Connect is there, but not connected
   RunImport: {
     status: async () => ({ available: true, asked: false, historyAsked: false }),
@@ -451,6 +452,8 @@ const PAGES: Record<Route['name'], Record<string, Stop>> = {
       shows: 'Notifications are off',
     },
   },
+  // No Apple Watch, so it leads to Today
+  live: { [at('/live')]: { shows: 'Add an activity' } },
   settingsHealth: {
     [at('/settings/health')]: { shows: 'Get your finished runs' },
     [at('/settings/health?none')]: {

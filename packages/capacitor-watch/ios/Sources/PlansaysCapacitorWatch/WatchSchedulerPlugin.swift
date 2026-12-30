@@ -12,7 +12,7 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "replaceAll", returnType: CAPPluginReturnPromise)
     ]
-    private let link = WatchLink()
+    private let link = WatchLink.shared
     // A send may still be checking the list when the page reloads and asks for the next one
     private let sends = OneAtATime()
 

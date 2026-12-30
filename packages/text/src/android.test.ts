@@ -30,6 +30,7 @@ const LISTED: readonly [why: string, ...string[]][] = [
     'data.notice.deleted',
   ],
   ['the demo, which is in a browser', 'demo.group.needsPhone'],
+  ['a treadmill run on the Apple Watch', 'live.lost', 'live.finish'],
 ];
 
 const isListed = (entry: string, listed: string) =>

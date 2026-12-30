@@ -100,6 +100,7 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
       'activityName.yoga',
       'adjust.tuneUp.name',
       'demo.group.label',
+      'live.pause',
       'plan.details.hrZone',
       'plan.details.paceZone.marathon',
       'plan.session.figure.pace',

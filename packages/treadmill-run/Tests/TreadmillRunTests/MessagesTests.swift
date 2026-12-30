@@ -24,6 +24,16 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(miles.state(at: at(10)).kph, 6.1 * 1.609344, accuracy: 1e-9)
     }
 
+    func testGoesBackToThePlannedSpeed() {
+        var seen: [UUID] = []
+        var run = log(easy)
+        run.add(.speed(kph: 9.2), at: at(10))
+        let back = command(.backToPlanned, step: 0, of: run, sentAt: 11)
+        XCTAssertTrue(run.carryOut(back, at: at(11), sent: sent, seen: &seen))
+        XCTAssertEqual(run.state(at: at(11)).kph, 10)
+        XCTAssertEqual(seen, [back.id])
+    }
+
     func testPausesAndGoesOn() {
         var seen: [UUID] = []
         var run = log(easy)
@@ -44,9 +54,10 @@ final class CommandTests: XCTestCase {
     }
 
     func testAnswersACommandForAnotherStepWithoutCarryingItOut() {
-        for kind in [Command.Kind.nextStep, .faster, .slower] {
+        for kind in [Command.Kind.nextStep, .faster, .slower, .backToPlanned] {
             var seen: [UUID] = []
             var (run, now) = intervalsAtStep(3)
+            run.add(.speed(kph: 11.8), at: at(now))
             let before = run
             now += 1
             let late = command(kind, step: 2, of: run, sentAt: now)
@@ -138,6 +149,16 @@ final class LiveMessageTests: XCTestCase {
         let ids = (0..<12).map { _ in UUID() }
         let message = LiveMessage(log(easy), number: 1, at: at(1), heartRate: nil, seen: ids, ended: nil)
         XCTAssertEqual(message.answered, Array(ids.suffix(10)))
+    }
+
+    // The system takes 100 KB in 10 seconds
+    func testStaysSmallEnoughToBeSentEverySecond() throws {
+        let long = plan((0..<60).map { n in
+            step(n % 2 == 0 ? .run : .walk, .distance(metres: 1609.344), kph: 19.312128, rep: .init(n: n / 2 + 1, of: 30))
+        })
+        let seen = (0..<10).map { _ in UUID() }
+        let message = LiveMessage(log(long), number: 7_200_000, at: at(7200), heartRate: 166, seen: seen, ended: nil)
+        XCTAssertLessThan(try RunJSON.encode(message).count, 9_000)
     }
 
     func testReadsFieldsItDoesNotKnow() throws {

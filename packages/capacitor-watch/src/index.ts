@@ -1,5 +1,11 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import type { TreadmillRun, WatchStep, WatchWorkout } from '@plansays/engine';
+import type {
+  DistanceUnit,
+  TreadmillRun,
+  TreadmillStep,
+  WatchStep,
+  WatchWorkout,
+} from '@plansays/engine';
 
 export type WatchAuthorization = 'notDetermined' | 'denied' | 'restricted' | 'authorized';
 export interface WatchStatus {
@@ -322,3 +328,61 @@ export interface RunChecksPlugin {
 }
 
 export const RunChecks = registerPlugin<RunChecksPlugin>('RunChecks');
+
+// A treadmill run on the watch as it stands, sent every second: LiveMessage and RunState of the Swift
+// package treadmill-run. Times are milliseconds since 1970
+export interface LiveState {
+  // planDone: the last step is over and nothing counts until the runner answers; extra: running on after it
+  phase: 'running' | 'paused' | 'planDone' | 'extra';
+  // The last one from planDone on
+  stepIndex: number;
+  kph: number;
+  // Absent while walking and after the plan
+  plannedKph?: number;
+  metres: number;
+  movingS: number;
+  stepMetres: number;
+  stepS: number;
+  // One of them for a step with an end
+  leftMetres?: number;
+  leftS?: number;
+  // Absent in the last step
+  next?: { stepIndex: number; kph: number };
+  // 10 to 1 before a step ends by itself
+  warnS?: number;
+  planDoneAt?: number;
+}
+export interface LiveMessage {
+  version: 1;
+  runId: string;
+  // Rises with every message of a run
+  number: number;
+  sentAt: number;
+  name: string;
+  unit: DistanceUnit;
+  steps: readonly TreadmillStep[];
+  state: LiveState;
+  heartRate?: number;
+  // The last 10 presses the watch dealt with, also those it refused
+  answered: readonly string[];
+  ended?: 'saved' | 'discarded';
+}
+export type LivePress = 'faster' | 'slower' | 'backToPlanned' | 'pause' | 'resume' | 'nextStep';
+// iOS only: the run our watch app records
+export interface LiveRunPlugin {
+  // The newest message, and how long ago the phone received it. Without one there is no run
+  current(): Promise<{ message?: LiveMessage; ageMs?: number }>;
+  // number and stepIndex: of the message the runner saw. The id is in `answered` once the watch dealt with
+  // it, spelled the same. Rejects with code 'lost' without a connection
+  send(options: { kind: LivePress; stepIndex: number; number: number }): Promise<{ id: string }>;
+  // The screen stays on, and may turn sideways, only while the page is shown
+  setPage(options: { shown: boolean }): Promise<void>;
+  // Of the notification that a run started
+  setWords(options: { title: string; body: string }): Promise<void>;
+  addListener(
+    event: 'liveRun',
+    listener: (message: LiveMessage) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+export const LiveRun = registerPlugin<LiveRunPlugin>('LiveRun');

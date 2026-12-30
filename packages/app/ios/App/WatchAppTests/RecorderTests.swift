@@ -9,6 +9,7 @@ final class RecorderTests: XCTestCase {
     private let defaults = UserDefaults(suiteName: "RecorderTests")!
     private var time = t0
     private var signals: [StepSignal] = []
+    private var told: [LiveMessage] = [] // to the phone
 
     override func setUp() async throws { defaults.removePersistentDomain(forName: "RecorderTests") }
     override func tearDown() async throws { try? file.delete() }
@@ -17,6 +18,8 @@ final class RecorderTests: XCTestCase {
     private func recorder() -> Recorder {
         let recorder = Recorder(store: health, file: file, defaults: defaults, now: { self.time }, ticksByItself: false)
         recorder.onSignal = { self.signals.append($0) }
+        recorder.onLive = { self.told.append($0) }
+        recorder.onEnd = { self.told.append($0) }
         return recorder
     }
 
@@ -581,32 +584,84 @@ final class RecorderTests: XCTestCase {
 
     // MARK: The phone
 
+    private func press(_ kind: Command.Kind, on message: LiveMessage) -> Command {
+        Command(
+            id: UUID(), runId: message.runId, number: message.number, stepIndex: message.state.stepIndex, kind: kind)
+    }
+
     func testCarriesOutAPressOnce() async throws {
         let recorder = try await started(easy)
         await run(recorder, until: 10)
-        let message = try XCTUnwrap(recorder.liveMessage())
-        let press = Command(id: UUID(), runId: message.runId, number: message.number, stepIndex: 0, kind: .slower)
+        let press = press(.slower, on: try XCTUnwrap(told.last))
         recorder.carryOut(press)
         recorder.carryOut(press)
         XCTAssertEqual(recorder.state?.kph, 9.9)
-        XCTAssertEqual(recorder.liveMessage()?.answered, [press.id])
+        XCTAssertEqual(told.last?.answered, [press.id])
 
         let after = self.recorder()
         await after.recover()
         after.carryOut(press)
         XCTAssertEqual(after.state?.kph, 9.9)
-        XCTAssertEqual(after.liveMessage()?.answered, [press.id])
+        XCTAssertEqual(told.last?.answered, [press.id])
     }
 
     func testAnswersALatePressWithoutCarryingItOut() async throws {
         let recorder = try await started(easy)
         await run(recorder, until: 10)
-        let message = try XCTUnwrap(recorder.liveMessage())
+        let press = press(.pause, on: try XCTUnwrap(told.last))
         await run(recorder, until: 14)
-        recorder.carryOut(Command(id: UUID(), runId: message.runId, number: message.number, stepIndex: 0, kind: .pause))
+        let before = told.count
+        recorder.carryOut(press)
         XCTAssertEqual(recorder.state?.phase, .running)
-        XCTAssertEqual(recorder.liveMessage()?.answered.count, 1)
+        XCTAssertEqual(told.count, before + 1) // at once
+        XCTAssertEqual(told.last?.answered, [press.id])
         XCTAssertEqual(try file.read()?.seen.count, 1)
+    }
+
+    func testTellsThePhoneAtTheStartEverySecondAndAtEveryChange() async throws {
+        let recorder = try await started(runWalk)
+        XCTAssertEqual(told.map(\.state.metres), [0])
+        await run(recorder, until: 5)
+        XCTAssertEqual(told.map(\.sentAt), (0...5).map { at(Double($0)) })
+        recorder.add(.speed(kph: 11))
+        XCTAssertEqual(told.last?.state.kph, 11)
+        recorder.add(.pause)
+        XCTAssertEqual(told.last?.state.phase, .paused)
+        await run(recorder, until: 7)
+        XCTAssertEqual(told.last?.sentAt, at(7))
+        XCTAssertEqual(told.map(\.number), told.map(\.number).sorted())
+        XCTAssertEqual(Set(told.map(\.number)).count, told.count)
+        XCTAssertEqual(told.compactMap(\.ended), [])
+    }
+
+    func testTellsThePhoneThatTheRunIsOverAsSoonAsItIsFinished() async throws {
+        health.failsToSave = true
+        let recorder = try await started(easy)
+        await run(recorder, until: 30)
+        await assertThrows { try await recorder.finish() }
+        XCTAssertEqual(told.last?.ended, .saved)
+        XCTAssertEqual(told.filter { $0.ended == nil }.last?.sentAt, at(30))
+        await run(recorder, until: 40)
+        XCTAssertEqual(told.last?.ended, .saved)
+    }
+
+    func testTellsThePhoneThatTheRunWasDiscarded() async throws {
+        let recorder = try await started(easy)
+        await run(recorder, until: 30)
+        await recorder.discard()
+        XCTAssertEqual(told.last?.ended, .discarded)
+    }
+
+    func testTellsThePhoneAboutARunWithoutASessionOnceItIsAnswered() async throws {
+        let before = try await started(easy)
+        await run(before, until: 30)
+        health.loseSession()
+        told = []
+        let after = recorder()
+        await after.recover()
+        XCTAssertEqual(told, [])
+        try await after.saveRescued()
+        XCTAssertEqual(told.map(\.ended), [.saved])
     }
 
     private func assertThrows(_ work: () async throws -> Void, line: UInt = #line) async {

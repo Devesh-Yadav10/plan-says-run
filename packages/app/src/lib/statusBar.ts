@@ -10,12 +10,14 @@ function barHeight(): number {
 // dark for black text. The loading screen has the colours of the theme, whatever lies under it
 function styleNow(): StatusBarStyle {
   if (document.querySelector('#splash:not([data-state="hidden"])')) return 'default';
+  const live = document.querySelector('.live');
+  if (live) return live.classList.contains('on-fill') ? 'dark' : 'light';
   const hero = document.querySelector('.effort-hero.on-fill');
   if (!hero || hero.getBoundingClientRect().bottom < barHeight() / 2) return 'default';
   return document.querySelector('.sheet-backdrop') ? 'light' : 'dark';
 }
 
-// Keeps the phone's status bar readable over the top of a workout. Returns a function that ends it
+// Keeps the phone's status bar readable over the top of a workout and a live run. Returns a function that ends it
 export function watchStatusBar(): () => void {
   if (!Capacitor.isNativePlatform()) return () => undefined;
   let shown: StatusBarStyle | undefined;

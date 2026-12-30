@@ -129,6 +129,7 @@ export const PAGES = {
   settingsGarmin: { exempt: 'Only on the iPhone; a browser shows Settings instead' },
   settingsHealth: { exempt: 'Only on Android; a browser shows Settings instead' },
   settingsServer: { exempt: 'Only on the iPhone; a browser shows Settings instead' },
+  live: { exempt: 'Only on the iPhone, during a run on the Apple Watch' },
   settingsDeveloper: { exempt: 'The demo build leaves it out' },
   settingsData: {
     hash: () => '/settings/data',

@@ -38,6 +38,7 @@ import { DemoNote } from './components/DemoNote';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import type { RunLinkRequest } from './components/LinkSheet';
+import { LiveRunRow } from './components/LiveRunRow';
 import { RecheckPreview } from './components/RecheckCard';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { AppNotices } from './components/AppNotices';
@@ -85,6 +86,7 @@ import { useHealthConnect } from './lib/health/useHealthConnect';
 import { useHealthHistory } from './lib/import/useHealthHistory';
 import type { HistoryAccess } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
+import { useLiveRun } from './lib/live/useLiveRun';
 import { goBack, leaveSetup, replaceHash } from './lib/navigation';
 import { device, phone } from './lib/phone';
 import type { Loaded } from './lib/planSource';
@@ -129,6 +131,7 @@ import { AllActivities } from './screens/AllActivities';
 import { AllWeeks } from './screens/AllWeeks';
 import { Changes } from './screens/Changes';
 import { Fitness } from './screens/Fitness';
+import { LiveRun } from './screens/LiveRun';
 import { Records } from './screens/Records';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
@@ -304,6 +307,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     () => route.name === 'run' && store.isTrackWaiting(route.id),
   );
   const today = useToday();
+  const { live, run: liveRun } = useLiveRun(today, !welcoming);
   const splashOver = useSplashOver();
   const {
     access: historyAccess,
@@ -712,6 +716,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   useEffect(() => {
     if (noPage) replaceHash(toHash({ name: 'today' }, date));
   }, [noPage, date]);
+
+  const isLive = liveRun !== undefined && liveRun !== 'none';
+  const noLivePage = route.name === 'live' && liveRun === 'none';
+  useEffect(() => {
+    if (noLivePage) replaceHash(toHash({ name: 'today' }, today));
+  }, [noLivePage, today]);
 
   // A plan picked in the developer view would take the place of one that could not be read
   const developer = !__DEMO__ && !unreadable && !planUnread;
@@ -1160,12 +1170,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A workout shows them itself, under its hero
   const onWorkout =
     route.name === 'workout' || (route.name === 'pastWorkout' && view !== undefined);
+  // It fills the screen
+  const onLive = route.name === 'live';
+  const liveRow = isLive && <LiveRunRow date={date} />;
   const tabbed = route.name === 'today' || route.name === 'plan' || route.name === 'activity';
 
   return (
     <UnitContext.Provider value={unit}>
       <main className={tabbed ? 'shell shell-tabs' : 'shell'}>
-        {!onWorkout && warnings}
+        {!onWorkout && !onLive && warnings}
+        {onLive && isLive && <LiveRun live={live} date={today} />}
         {route.name === 'today' && !plan && (
           <TodayNoPlan
             date={date}
@@ -1176,6 +1190,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             calendarStopped={calendarStopped}
             garminStopped={garminStopped}
             serverStopped={serverStopped}
+            live={liveRow}
             onStart={unreadable ? undefined : startPlan}
           />
         )}
@@ -1209,6 +1224,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}
             raceResult={recoveryResult}
+            live={liveRow}
             note={
               __DEMO__ && demoView(doc) === 'example' ? (
                 <DemoNote onStart={() => startOwnPlan('example')} />
@@ -1546,11 +1562,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           />
         )}
       </main>
-      {(tabbed || (wide && route.name !== 'setup')) && (
+      {(tabbed || (wide && route.name !== 'setup' && !onLive)) && (
         <TabBar active={tabbed ? route.name : undefined} date={date} />
       )}
       {/* Asked once there is a plan to put on the watch, or the watch is turned on without one */}
-      {watch.kind === 'needsPermission' && splashOver && (plan || watchTurnedOn) && (
+      {watch.kind === 'needsPermission' && splashOver && !onLive && (plan || watchTurnedOn) && (
         <WatchPermissionSheet
           watchDenied={watch.watchDenied === true}
           noWatch={watch.noWatch === true}

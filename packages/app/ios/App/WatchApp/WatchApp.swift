@@ -22,13 +22,27 @@ struct WatchApp: App {
 
 @MainActor
 final class WatchAppDelegate: NSObject, WKApplicationDelegate {
-    let recorder = Recorder(store: HealthWorkouts())
+    let recorder: Recorder
+    private let workouts = HealthWorkouts()
     let store = RunStore()
     private var receiver: RunReceiver?
+    private var phone: PhoneLink?
+
+    override init() {
+        recorder = Recorder(store: workouts)
+        super.init()
+    }
 
     func applicationDidFinishLaunching() {
         guard !ProcessInfo.processInfo.isTesting else { return }
-        receiver = RunReceiver(store: store)
+        let receiver = RunReceiver(store: store)
+        self.receiver = receiver
+        #if targetEnvironment(simulator)
+        let channel = receiver.channel
+        #else
+        let channel = workouts
+        #endif
+        phone = PhoneLink(recorder: recorder, channel: channel) { receiver.leave($0) }
         recorder.onSaved = { [store] in store.markDone($0.plannedId) }
         recorder.onSignal = { WKInterfaceDevice.current().play($0.haptic) }
         Task {

@@ -38,6 +38,8 @@ public struct LiveMessage: Versioned, Equatable, Sendable {
     public enum Ended: String, Codable, Sendable { case saved, discarded }
 
     public static let currentVersion = 1
+    // Under which the watch leaves the last message of a run for the phone
+    public static let contextKey = "lastOfRun"
 
     public let version: Int
     public let runId: UUID
@@ -95,7 +97,7 @@ public struct SentMessages: Sendable {
 
 // A button pressed on the phone, for the message and the step the runner saw
 public struct Command: Versioned, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable { case faster, slower, pause, resume, nextStep }
+    public enum Kind: String, Codable, Sendable { case faster, slower, backToPlanned, pause, resume, nextStep }
 
     public static let currentVersion = 1
 
@@ -134,6 +136,7 @@ extension RunRecordLog {
         case .nextStep: return isForThisStep && add(.nextStep, at: time)
         case .faster: return isForThisStep && add(.speed(kph: plan.unit.stepped(now.kph, by: 1)), at: time)
         case .slower: return isForThisStep && add(.speed(kph: plan.unit.stepped(now.kph, by: -1)), at: time)
+        case .backToPlanned: return isForThisStep && add(.backToPlanned, at: time)
         }
     }
 }

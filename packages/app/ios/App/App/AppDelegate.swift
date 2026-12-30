@@ -5,6 +5,7 @@ import PlansaysCapacitorWatch
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         RunImportPlugin.startObserving()
+        LiveRunReceiver.shared.start()
         return true
     }
 

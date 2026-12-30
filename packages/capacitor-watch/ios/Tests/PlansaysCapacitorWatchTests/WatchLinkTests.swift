@@ -1,3 +1,4 @@
+import TreadmillRun
 import WatchConnectivity
 import WatchRuns
 import XCTest
@@ -10,6 +11,7 @@ private final class FakeSession: WatchSession {
     var isWatchAppInstalled = false
     var refuses = false
     private(set) var contexts: [[String: Any]] = []
+    var receivedApplicationContext: [String: Any] = [:]
     var activations = 0
     let answers: Bool
 
@@ -37,6 +39,7 @@ private final class SlowSession: WatchSession {
     private(set) var activationState: WCSessionActivationState = .notActivated
     let isPaired = true
     let isWatchAppInstalled = false
+    let receivedApplicationContext: [String: Any] = [:]
     func updateApplicationContext(_ context: [String: Any]) throws {}
     private let lock = NSLock()
     private var calls = 0
@@ -133,5 +136,18 @@ final class WatchLinkTests: XCTestCase {
         link.sessionWatchStateDidChange(.default)
         link.sessionWatchStateDidChange(.default)
         XCTAssertEqual(changes, 1)
+    }
+
+    func testHandsOverTheEndOfARunAlsoOneFromBefore() async {
+        let session = FakeSession(paired: true)
+        session.receivedApplicationContext = [LiveMessage.contextKey: Data("a".utf8)]
+        let link = WatchLink(session: session)
+        var ends: [Data] = []
+        link.onLastOfRun = { ends.append($0) }
+        await link.start()
+        XCTAssertEqual(session.activations, 1)
+        link.session(.default, didReceiveApplicationContext: [LiveMessage.contextKey: Data("b".utf8)])
+        link.session(.default, didReceiveApplicationContext: ["other": 1])
+        XCTAssertEqual(ends, [Data("a".utf8), Data("b".utf8)])
     }
 }

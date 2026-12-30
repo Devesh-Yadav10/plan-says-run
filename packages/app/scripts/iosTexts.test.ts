@@ -58,6 +58,15 @@ it('has the English notification in iOS until the app has handed over its words'
   expect(swift).toContain(`dayFormat: "${dayFormat}", timeFormat: "${timeFormat}"`);
 });
 
+it('tells about a treadmill run in English until the app has handed over its words', () => {
+  const swift = readFileSync(
+    `${ios}../../../capacitor-watch/ios/Sources/PlansaysCapacitorWatch/LiveRunReceiver.swift`,
+    'utf8',
+  );
+  const { title, body } = textFor('en').live.notification;
+  expect(swift).toContain(`title: "${title}", body: "${body}")`);
+});
+
 interface Catalog {
   sourceLanguage: string;
   strings: Record<
@@ -108,6 +117,36 @@ it('names steps and efforts on the watch as in the app', () => {
       (['warmup', 'cooldown', 'walk', 'recover'] as const).map((step) => t.watchStep({ step })),
     );
   }
+});
+
+it.each(OFFERED)('says the same about a run on the watch and on the live page: %s', (language) => {
+  const { strings } = catalog('Localizable');
+  const { live } = textFor(language);
+  const said = (key: string, ...values: string[]) => {
+    let next = 0;
+    const text = strings[key]?.localizations?.[language]?.stringUnit.value;
+    return text?.replace(/%(?:(\d)\$)?@/g, (_, at) => values[at ? Number(at) - 1 : next++] ?? '');
+  };
+  const steps = ['run', 'walk', 'recover', 'warmup', 'cooldown'] as const;
+  expect(live).toMatchObject({
+    paused: said('paused'),
+    extra: said('extra'),
+    planDone: said('planDone'),
+    pause: said('pause'),
+    resume: said('resume'),
+    nextStep: said('nextStep'),
+    soon: Object.fromEntries(steps.map((step) => [step, said(`soon.${step}`)])),
+  });
+  expect(live.rep(3, 6)).toBe(said('rep', '3', '6'));
+  expect(live.limit('km/h')).toBe(said('speed.limit', 'km/h'));
+  expect(live.now('km/h')).toBe(said('speed.now', 'km/h'));
+  expect(live.backTo('12')).toBe(said('backTo', '12'));
+  for (const kind of ['left', 'more', 'soFar'] as const) {
+    const parts = live[kind]('420 m').map((part) => (typeof part === 'string' ? part : part.text));
+    expect(parts.join('')).toBe(said(kind, '420 m'));
+  }
+  const nextPrefix = said('next', '', '')?.split(':')[0];
+  for (const step of steps) expect(live.next[step]).toBe(`${nextPrefix}: ${said(`next.${step}`)}`);
 });
 
 it('has the colours of the effort scale on the watch', () => {

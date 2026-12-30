@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import TreadmillRun
 import WatchConnectivity
 import WatchRuns
 import os
@@ -133,8 +134,9 @@ final class RunStore {
 final class RunReceiver: NSObject, WCSessionDelegate {
     private static let logger = Logger(subsystem: "run.plansays.app.watchkitapp", category: "receiver")
     private let store: RunStore
+    @MainActor private var waiting: Data?
 
-    init(store: RunStore) {
+    @MainActor init(store: RunStore) {
         self.store = store
         super.init()
         WCSession.default.delegate = self
@@ -143,10 +145,29 @@ final class RunReceiver: NSObject, WCSessionDelegate {
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
         if let error { Self.logger.error("not listening to the phone: \(error, privacy: .public)") }
-        if state == .activated { take(session.receivedApplicationContext) }
+        guard state == .activated else { return }
+        take(session.receivedApplicationContext)
+        DispatchQueue.main.async { if let data = self.waiting { self.leave(data) } }
     }
 
     func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) { take(context) }
+
+    // The end of a run, which reaches a phone that was out of reach. Only the newest is kept
+    @MainActor func leave(_ data: Data) {
+        guard WCSession.default.activationState == .activated else { return waiting = data }
+        waiting = nil
+        do { try WCSession.default.updateApplicationContext([LiveMessage.contextKey: data]) } catch {
+            Self.logger.error("end of the run not left for the phone: \(error, privacy: .public)")
+        }
+    }
+
+    #if targetEnvironment(simulator)
+    @MainActor let channel = SimulatorChannel()
+
+    func session(_ session: WCSession, didReceiveMessageData data: Data) {
+        DispatchQueue.main.async { self.channel.onPress?(data) }
+    }
+    #endif
 
     private func take(_ context: [String: Any]) {
         guard let data = context[WatchRunList.contextKey] as? Data else { return }

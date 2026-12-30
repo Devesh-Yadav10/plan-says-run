@@ -18,6 +18,7 @@ let package = Package(
             name: "PlansaysCapacitorWatch",
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-ios"),
+                .product(name: "TreadmillRun", package: "treadmill-run"),
                 .product(name: "WatchRuns", package: "treadmill-run")
             ],
             path: "ios/Sources/PlansaysCapacitorWatch"),

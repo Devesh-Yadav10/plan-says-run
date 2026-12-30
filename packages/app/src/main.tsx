@@ -12,6 +12,7 @@ import './styles/today.css';
 import './styles/workout.css';
 import './styles/plan.css';
 import './styles/activity.css';
+import './styles/live.css';
 import './styles/wide.css';
 import './styles/motion.css';
 import { Capacitor } from '@capacitor/core';

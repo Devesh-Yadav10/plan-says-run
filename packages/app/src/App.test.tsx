@@ -148,6 +148,7 @@ const appSettings = vi.hoisted(() => ({
   setLanguage: vi.fn(),
   tap: vi.fn(async () => {}),
 }));
+const liveRun = vi.hoisted(() => ({ current: vi.fn(async (): Promise<object> => ({})) }));
 vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,
@@ -155,6 +156,13 @@ vi.mock('@plansays/capacitor-watch', () => ({
   RunChecks: runChecks,
   AppSettings: appSettings,
   CalendarSync: calendarPlugin,
+  // Most runs on the watch are in App.live.test.tsx
+  LiveRun: {
+    ...liveRun,
+    setPage: async () => undefined,
+    setWords: async () => undefined,
+    addListener: async () => ({ remove: async () => undefined }),
+  },
 }));
 const native = vi.hoisted(() => ({ on: false, platform: 'ios' }));
 vi.mock('@capacitor/core', async (importOriginal) => {
@@ -186,6 +194,7 @@ vi.mock('./lib/sync/appSync', async (importOriginal) => {
   return { ...actual, appConnectFlow: vi.fn(actual.appConnectFlow) };
 });
 import { recorded } from './test/laps';
+import { RECORDED } from './test/liveRun';
 import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
@@ -966,6 +975,23 @@ describe('App', () => {
     splash.over = true;
     rerender(<App />);
     expect(screen.getByRole('dialog', title)).toBeTruthy();
+  });
+
+  it('asks about the Apple Watch only after a run on the live page', async () => {
+    native.on = true;
+    storeFixture('benchmark');
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'notDetermined' });
+    runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    liveRun.current.mockResolvedValueOnce({ message: RECORDED, ageMs: 0 });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: /^Rep/ })).toBeTruthy();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    const title = { name: 'Runs on your Apple Watch' };
+    expect(screen.queryByRole('dialog', title)).toBeNull();
+    window.location.hash = '#/today';
+    expect(await screen.findByRole('dialog', title)).toBeTruthy();
   });
 
   it('asks about the Apple Watch only once there is a plan', async () => {

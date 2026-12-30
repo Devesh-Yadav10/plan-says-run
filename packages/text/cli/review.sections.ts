@@ -83,7 +83,7 @@ export const SECTIONS = {
   zones: ['settings.zones'],
   health: ['health'],
   notifications: ['health.notification'],
-  watch: ['watch'],
+  watch: ['watch', 'live'],
   watchSteps: ['watchStep', 'watchLimit'],
   data: ['data.exports', 'data.notice', 'data.otherVersion'],
   restore: ['data.restore'],

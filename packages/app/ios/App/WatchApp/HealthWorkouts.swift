@@ -8,6 +8,7 @@ final class HealthWorkouts: NSObject, WorkoutStore {
     private struct NoSession: Error {}
 
     var onChange: ((WorkoutChange) -> Void)?
+    var onPress: ((Data) -> Void)?
 
     private let health = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -198,7 +199,30 @@ final class HealthWorkouts: NSObject, WorkoutStore {
     }
 }
 
+// The iPhone gets the session too, as long as it lasts
+extension HealthWorkouts: PhoneChannel {
+    func open() async throws {
+        guard let session else { throw NoSession() }
+        try await session.startMirroringToCompanionDevice()
+    }
+
+    func send(_ data: Data) async throws {
+        guard let session else { throw NoSession() }
+        try await session.sendToRemoteWorkoutSession(data: data)
+    }
+}
+
 extension HealthWorkouts: HKWorkoutSessionDelegate {
+    nonisolated func workoutSession(_ session: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
+        DispatchQueue.main.async { data.forEach { self.onPress?($0) } }
+    }
+
+    // The next message fails, and that opens the way again
+    nonisolated func workoutSession(_ session: HKWorkoutSession, didDisconnectFromRemoteDeviceWithError error: (any Error)?) {
+        Logger(subsystem: "run.plansays.app.watchkitapp", category: "health")
+            .info("the phone was disconnected: \(String(describing: error), privacy: .public)")
+    }
+
     nonisolated func workoutSession(
         _ session: HKWorkoutSession, didChangeTo to: HKWorkoutSessionState, from: HKWorkoutSessionState, date: Date
     ) {
