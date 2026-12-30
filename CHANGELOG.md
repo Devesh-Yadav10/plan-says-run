@@ -3,6 +3,38 @@
 What is new in each release of Plan Says Run, newest first, and how to update to it.
 In a version like 1.2.3, the last number goes up for fixes, the middle one for something new, and the first one when you have to do something by hand beyond the normal update.
 
+## 1.4.0 - 2026-12-30
+
+Plan Says Run now has its own app for the Apple Watch. It takes the distance of a treadmill run from the speed you set, instead of a guess from your wrist.
+
+### New
+
+- **An app on your Apple Watch.** It shows today's run and those of the next days. Choose treadmill or outdoor and tap Start. Treadmill runs are recorded right there, and outdoor runs open in Apple's Workout app. It needs watchOS 11 or later.
+- **Treadmill runs by speed.** The watch shows the speed to set and works out the distance from it. It taps your wrist 10 seconds before the speed changes, and again at the change. Running at another speed? Tap the number and turn the crown. The later intervals of that kind follow.
+- **Live on your iPhone.** Put the phone on the treadmill to read the speed in large numbers. You can also change it there, pause, or go to the next step. A bar at the top shows how much of the whole workout is left.
+- **Your speeds come along.** When you save the run, the watch asks how hard it was, and your plan gets the run with the speeds you ran. The app only asks for what is missing, for example when you end intervals early.
+
+The watch app is optional. Without it, all your runs stay in Apple's Workout app as before. With it, treadmill runs are only in our app. Races and tune-ups aren't in it.
+
+I haven't compared the distance with the display of a real treadmill yet. If yours shows something else, please [tell me](https://github.com/akosbeke/plan-says-run/issues).
+
+### Fixed
+
+- An easy treadmill run from the Apple Watch's Workout app is now marked as done by itself. Before, it kept asking for your treadmill speeds, although an easy run doesn't need them. Runs that are still waiting are marked as done too.
+- On Today, "Add your treadmill speeds" now stands right under your run. Before, the bar at the bottom could cover it.
+
+### Updating
+
+Update phone and server together, on the same day, and the server first. Until the server is updated, changes you make in the new app wait on the phone. If you have no server, just update the app.
+
+1. [Back up](https://github.com/akosbeke/plan-says-run/blob/v1.4.0/docs/SELF_HOSTING.md#back-up) your server first. You need the backup if you ever want to go back.
+2. [Update](https://github.com/akosbeke/plan-says-run/blob/v1.4.0/docs/SELF_HOSTING.md#update) the server.
+3. On an iPhone, [build the app again](https://github.com/akosbeke/plan-says-run/blob/v1.4.0/docs/SELF_HOSTING.md#build-the-iphone-app). Xcode now also needs its parts for the watch, even if you have no Apple Watch. Download them once, before you build: `xcodebuild -downloadPlatform watchOS`.
+4. If you have an Apple Watch, [put the app on it](https://github.com/akosbeke/plan-says-run/blob/v1.4.0/docs/SELF_HOSTING.md#the-app-on-your-apple-watch).
+5. On Android, [download the new version and install it over the old one](https://github.com/akosbeke/plan-says-run/blob/v1.4.0/docs/INSTALL_ANDROID.md#update).
+
+Your data moves over by itself, and backup files you saved earlier still work.
+
 ## 1.3.0 - 2026-12-29
 
 In the middle of a race plan in Runna? You can now bring it over and go on here, in the same week.

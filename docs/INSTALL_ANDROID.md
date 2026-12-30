@@ -31,7 +31,7 @@ If Android says something else, or warns that the app is harmful, don't install 
 
 ## With your own server
 
-- It needs version 1.2.0 or later of Plan Says Run.
+- It needs version 1.4.0 or later of Plan Says Run.
 - Its certificate has to be one that Android trusts by itself, as all three ways in the
   [server guide](SELF_HOSTING.md#2-choose-the-address) give you. A certificate of your own private authority works only in an
   app that you built yourself.

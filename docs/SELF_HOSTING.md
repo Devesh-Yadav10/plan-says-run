@@ -22,7 +22,7 @@ before each update.
   ways to get one. Use a name that no other service shares, also not on another port: a browser sends
   the sign-in of Plan Says Run to every service with that name.
 - To use it on a phone, the iPhone or the Android app; a browser needs nothing. You can
-  [download the Android app](INSTALL_ANDROID.md). It needs a server of version 1.2.0 or later. The
+  [download the Android app](INSTALL_ANDROID.md). It needs a server of version 1.4.0 or later. The
   [iPhone app](#build-the-iphone-app) isn't in the App Store yet, so for now you build it yourself, on a Mac with
   Xcode.
 
@@ -478,9 +478,26 @@ It is optional. Without it, your runs are in the watch's own Workout app.
    bottom and tap your Mac. The Mac and the watch have to be on the same Wi-Fi.
 2. Build the app for your iPhone again, as in step 3 above, so that Apple's permission for it includes your watch.
 3. If the app doesn't appear on the watch by itself, open the Watch app on the iPhone. Under My Watch, scroll to
-   Available Apps and tap Install beside Plan Says Run.
+   Available Apps and tap Install beside Plan Says Run. If nothing happens, see below.
 4. Open Plan Says Run on the iPhone once, so that it sends your runs to the watch. Before your first treadmill
    run, the watch asks for access to Health. Allow all of it.
+
+**If Install does nothing,** put the app on the watch from the Mac. Keep the watch unlocked and on the same Wi-Fi as
+the Mac. This lists your devices:
+
+```
+xcrun devicectl list devices
+```
+
+Then run this, with the identifier of your watch from that list in place of `YOUR-WATCH`:
+
+```
+xcrun devicectl device install app --device YOUR-WATCH \
+  ~/Library/Developer/Xcode/DerivedData/App-*/Build/Products/Debug-iphoneos/App.app/Watch/WatchApp.app
+```
+
+The second line is the app that Xcode built in step 2. If you have more than one folder that starts with `App-`, write the
+name of the newest in place of `App-*`. Do the same after an update if the watch keeps the old version.
 
 ### With a free Apple account
 
