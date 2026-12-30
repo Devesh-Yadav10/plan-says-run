@@ -76,6 +76,35 @@ describe('importState', () => {
     expect(loadImportState(storage).treadmill).toEqual([]);
   });
 
+  it('keeps the speeds of our watch app, and drops only them when they make no sense', () => {
+    const storage = memoryStorage();
+    const item = { planId: 'p1', plannedId: 's2', date: '2026-12-02', workoutId: 'w2' };
+    const read = (speeds: unknown) => {
+      storage.setItem(
+        IMPORT_KEY,
+        JSON.stringify({ fromWatch: [], treadmill: [{ ...item, speeds }] }),
+      );
+      return loadImportState(storage).treadmill;
+    };
+    for (const speeds of [
+      { repKph: [11.8, 11.4], isComplete: true },
+      { repKph: [11.9], repUnit: 'mi', isComplete: false },
+    ]) {
+      expect(read(speeds)).toEqual([{ ...item, speeds }]);
+    }
+    for (const speeds of [
+      null,
+      7,
+      { isComplete: true },
+      { repKph: ['11'], isComplete: true },
+      { repKph: [11, null], isComplete: true },
+      { repKph: [11] },
+      { repKph: [11], repUnit: 'm', isComplete: true },
+    ]) {
+      expect(read(speeds)).toEqual([item]);
+    }
+  });
+
   it('keeps the first item per planned session', () => {
     const storage = memoryStorage();
     const entry = entryOn('s1', '2026-12-01');

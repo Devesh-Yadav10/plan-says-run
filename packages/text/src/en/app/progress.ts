@@ -107,7 +107,7 @@ export function progressText(f: Format, plural: Plural, plan: PlanText, change: 
 
     records: {
       note: 'Your fastest time over each distance, found inside any outdoor run, from Plan Says Run or another app.',
-      treadmillNote: "Treadmill runs don't count: their distance comes from your wrist.",
+      treadmillNote: "Treadmill runs don't count: their distance is only an estimate.",
       // Of runs from intervals.icu
       withoutDetails:
         'Past runs from intervals.icu only count with their whole distance until you open them.',

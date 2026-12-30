@@ -603,6 +603,11 @@ export const RECORD_DISTANCES_M: readonly number[] = [1000, 1609.344, 5000, 1000
 export const RECORD_FLOOR_S: readonly number[] = [131, 223, 755, 1571, 3402, 7235];
 // A recorded paced step may miss its time or distance goal by this fraction
 export const RECORDED_GOAL_TOLERANCE = 0.1;
+// Our watch app ends a step exactly at its goal: one off by more than this fraction was ended early, or is
+// a step of another session
+export const TREADMILL_GOAL_TOLERANCE = 0.02;
+// A rep ended before this part of its goal was skipped, not run
+export const LEAST_REP_RUN = 0.5;
 // Counted sessions that are still not pace-check evidence
 export const PACE_CHECK_EXCLUDED: readonly TemplateId[] = ['time-trial-5k'];
 

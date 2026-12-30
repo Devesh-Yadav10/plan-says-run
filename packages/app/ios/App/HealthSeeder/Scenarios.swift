@@ -1,7 +1,7 @@
 import HealthKit
 
 enum Scenario: String {
-    case outdoorRun, indoorRun, noHeartRate, oldRun, oldRunCopy, oldRunUnlinked, hike, deleteLast
+    case outdoorRun, indoorRun, noHeartRate, oldRun, oldRunCopy, oldRunUnlinked, hike, treadmillRun, deleteLast
 }
 
 enum ScenarioError: Error, CustomStringConvertible {
@@ -32,6 +32,7 @@ private struct RunSpec {
     var ascentM: Double?
     var descentM: Double?
     var linked = true
+    var treadmillLink = false // what our watch app saves with its runs
     var activityType = HKWorkoutActivityType.running
 }
 
@@ -52,6 +53,9 @@ private func spec(for scenario: Scenario) -> RunSpec? {
         RunSpec(startedAgo: 40 * 86_400, meters: 10_000, movingSeconds: 3300, linked: false)
     case .hike:
         RunSpec(startedAgo: 3 * 86_400, meters: 12_000, movingSeconds: 10_800, heartRate: 110...150, ascentM: 640, activityType: .hiking)
+    case .treadmillRun:
+        // The easy run of 6 km the script's plan has today, stopped by the runner after 5 km
+        RunSpec(startedAgo: 1860, meters: 5000, movingSeconds: 1800, indoor: true, heartRate: 140...150, treadmillLink: true)
     case .deleteLast:
         nil
     }
@@ -129,6 +133,7 @@ private func write(_ run: RunSpec, scenario: Scenario, store: HKHealthStore, now
     if let descent = run.descentM {
         workoutMeta[HKMetadataKeyElevationDescended] = HKQuantity(unit: .meter(), doubleValue: descent)
     }
+    if run.treadmillLink { workoutMeta["run.plansays.treadmill"] = treadmillLink(run, day: now) }
     try await builder.addMetadata(workoutMeta)
     try await builder.endCollection(at: end)
     guard let workout = try await builder.finishWorkout() else { throw ScenarioError.workoutNotSaved }
@@ -139,6 +144,13 @@ private func write(_ run: RunSpec, scenario: Scenario, store: HKHealthStore, now
             start: start, end: end, metadata: meta)
         try await store.relateWorkoutEffortSample(sample, with: workout, activity: nil)
     }
+}
+
+// Written out, so that the test notices when the app no longer reads what is in Health already
+private func treadmillLink(_ run: RunSpec, day: Date) -> String {
+    let date = day.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+    let step = #"{"distanceM":\#(run.meters),"durationS":\#(run.movingSeconds)}"#
+    return #"{"isComplete":false,"plannedId":"\#(date)-run-1","steps":[\#(step)],"unit":"km","version":1}"#
 }
 
 private func deleteLast(store: HKHealthStore) async throws {

@@ -162,13 +162,13 @@ starts_without_plan() {
 }
 
 # Written before each test, so the plan starts on the day the test runs. ServerConnectUITests skips
-# a missed run, so its plan started a week earlier. RunScreenTests needs a planned run today.
+# a missed run, so its plan started a week earlier. RunScreenTests and ActivityTests need a planned run today.
 write_plan() {
   local data days_back=0 days=baseDays
   data="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
   case "$1" in
     ServerConnectUITests/*) days_back=7 ;;
-    RunScreenTests/*) days=everyDay ;;
+    RunScreenTests/* | ActivityTests/*) days=everyDay ;;
   esac
   node "$root/packages/app/scripts/simtestPlan.ts" "$data/Library/plansays" "$days_back" "$days"
 }
@@ -199,6 +199,10 @@ check_files() {
       [ ! -e "$runs" ] || [ "$(tr -d '[:space:]' < "$runs")" = "[]" ] || { echo "plansays.runSummaries.json should be missing or empty" >&2; exit 1; }
       check_file "$data/Library/plansays/plansays.plan.json"
       [ -z "$(find "$data/tmp" -maxdepth 1 -name 'WKFileUploadPanel*' 2>/dev/null)" ] || { echo "A picked file tmp/WKFileUploadPanel* is left after the delete" >&2; exit 1; }
+      ;;
+    ActivityTests/testTreadmillRunOfTheWatchAppIsDone)
+      check_file "$data/Library/plansays/plansays.runSummaries.json"
+      grep -q '"distanceFrom":"speed"' "$data/Library/plansays/plansays.runSummaries.json" || { echo "The treadmill run should have its distance from the speed" >&2; exit 1; }
       ;;
     ActivityTests/*)
       check_file "$data/Library/plansays/plansays.activities.json"

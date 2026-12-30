@@ -155,7 +155,7 @@ describe('a first visit', () => {
   it('leaves training alone that another tab saved while the example was built', async () => {
     meanwhile.run = () => localStorage.setItem('plansays.plan', 'of the other tab');
     await launchDemo(TODAY);
-    expect(stored()).toEqual({ [FORMAT]: '9', 'plansays.plan': 'of the other tab' });
+    expect(stored()).toEqual({ [FORMAT]: '10', 'plansays.plan': 'of the other tab' });
   });
 });
 
@@ -204,7 +204,7 @@ describe('a return to an untouched example', () => {
       'plansays.theme': 'dark',
       'plansays.language': 'hu',
       'plansays.unit': 'mi',
-      [FORMAT]: '9',
+      [FORMAT]: '10',
     });
   });
 
@@ -364,7 +364,7 @@ describe('an unreadable marker', () => {
       localStorage.clear();
       localStorage.setItem(MARKER, value);
       await launchDemo(TOMORROW, 'build-2');
-      expect(stored()).toEqual({ [FORMAT]: '9', [MARKER]: value });
+      expect(stored()).toEqual({ [FORMAT]: '10', [MARKER]: value });
     },
   );
 });
@@ -388,7 +388,7 @@ describe('storage that refuses the example', () => {
     ['the fitness log', () => 'plansays.fitness', 'the example was not saved'],
     ['the marker', () => MARKER, 'the marker was not saved'],
   ])('leaves nothing half-written without room for %s', async (_, key, reason) => {
-    const kept = { [FORMAT]: '9', 'plansays.theme': 'dark', [DRAFT]: DRAFT_VALUE };
+    const kept = { [FORMAT]: '10', 'plansays.theme': 'dark', [DRAFT]: DRAFT_VALUE };
     for (const [name, value] of Object.entries(kept)) localStorage.setItem(name, value);
 
     let full = refuse(key());
@@ -427,7 +427,7 @@ describe('storage that refuses the example', () => {
     expect(stored()).toEqual(before);
     full.mockRestore();
     expect(await tab.retryStoredFormat()).toBe('saved');
-    expect(stored()).toEqual({ ...before, [FORMAT]: '9' });
+    expect(stored()).toEqual({ ...before, [FORMAT]: '10' });
   });
 
   it('leaves the earlier example when the new one cannot be built', async () => {
@@ -444,7 +444,7 @@ describe('storage that refuses the example', () => {
   it('says which step of the example failed', async () => {
     simulated.broken = true;
     await launchDemo(TODAY);
-    expect(stored()).toEqual({ [FORMAT]: '9' });
+    expect(stored()).toEqual({ [FORMAT]: '10' });
     expect(vi.mocked(console.error).mock.calls).toEqual([
       [
         expect.stringMatching(

@@ -48,7 +48,7 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         Task {
             await recorder.recover()
             #if DEBUG
-            await TryOut.run(recorder)
+            await TryOut.run(recorder, store)
             #endif
         }
     }

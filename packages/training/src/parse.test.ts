@@ -65,7 +65,7 @@ describe('parseOperation', () => {
   // call the kind invalid. Change both here together
   it('raises the engine version with every new kind', () => {
     expect({ version: ENGINE_VERSION, kinds: [...OPERATION_KINDS].sort() }).toEqual({
-      version: '0.8.14',
+      version: '0.8.15',
       kinds: [
         'addActivity',
         'addRunDetails',
@@ -251,6 +251,48 @@ describe('parseOperation', () => {
     expect(parsed(json(withMarker(true)))).toEqual(withMarker(true));
     for (const bad of [false, 1, 'true', null]) {
       expect(() => parsed(json(withMarker(bad)))).toThrow(/args\.fromWatch\[0\]\.matched/);
+    }
+  });
+
+  it('refuses what our watch app never says about a treadmill run', () => {
+    const op = fixture('importRuns') as Extract<Operation, { op: 'importRuns' }>;
+    const withRun = (change: object) => ({
+      ...op,
+      args: {
+        ...op.args,
+        runs: op.args.runs.map((r) =>
+          r.treadmill ? { ...r, treadmill: { ...r.treadmill, ...change } } : r,
+        ),
+      },
+    });
+    expect(parsed(json(withRun({ extra: 1 })))).toEqual(op);
+    const step = { durationS: 60, distanceM: 200 };
+    for (const bad of [
+      { plannedId: '' },
+      { unit: 'm' },
+      { steps: Array(201).fill(step) },
+      { steps: [{ ...step, durationS: -1 }] },
+      { steps: [{ ...step, distanceM: 1e9 }] },
+      { isComplete: 'yes' },
+    ]) {
+      expect(() => parsed(json(withRun(bad))), JSON.stringify(bad)).toThrow(
+        /args\.runs\[1\]\.treadmill/,
+      );
+    }
+    const withSpeeds = (speeds: unknown) => ({
+      ...op,
+      args: { ...op.args, treadmill: op.args.treadmill.map((t) => ({ ...t, speeds })) },
+    });
+    for (const bad of [
+      3,
+      {},
+      { repKph: ['x'], isComplete: true },
+      { repKph: [11], isComplete: 1 },
+      { repKph: [11], repUnit: 'km', isComplete: true },
+    ]) {
+      expect(() => parsed(json(withSpeeds(bad))), JSON.stringify(bad)).toThrow(
+        /args\.treadmill\[0\]\.speeds/,
+      );
     }
   });
 

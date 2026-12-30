@@ -1,7 +1,15 @@
-import { countsForPaceCheck, isInstant, logFor, paceCheck, plannedId } from '@plansays/engine';
+import {
+  InvalidRequestError,
+  checkTreadmillResult,
+  countsForPaceCheck,
+  isInstant,
+  logFor,
+  paceCheck,
+  plannedId,
+} from '@plansays/engine';
 import type { IsoDate, Plan, RunSummary, TrackPoint } from '@plansays/engine';
 import type { Text } from '@plansays/text';
-import { ImportInvariantError, recordOf, runAt } from '@plansays/training';
+import { ImportInvariantError, hasAllSpeeds, isOurs, recordOf, runAt } from '@plansays/training';
 import type {
   ImportInput,
   ImportOutcome,
@@ -31,6 +39,23 @@ export function dated<T extends { readonly end: string; readonly date?: string }
 ): T & { date: IsoDate } {
   if (run.date !== undefined && isValidIsoDate(run.date)) return { ...run, date: run.date };
   return { ...run, date: isInstant(run.end) ? localToday(new Date(run.end)) : today };
+}
+
+// A result that makes no sense is left out, so the run still comes in, as one of another app
+function withCheckedTreadmill<T extends Pick<NativeFoundRun, 'workoutId' | 'treadmill'>>(
+  run: T,
+): T {
+  if (run.treadmill === undefined) return run;
+  try {
+    checkTreadmillResult(run.treadmill);
+    return run;
+  } catch (e) {
+    if (!(e instanceof InvalidRequestError)) throw e;
+    console.warn(`Leaving out the treadmill result of the run ${run.workoutId}: ${e.message}`);
+    const rest = { ...run };
+    delete rest.treadmill;
+    return rest;
+  }
 }
 
 const hasHeartRate = (track: readonly TrackPoint[]) => track.some((p) => p.hr !== undefined);
@@ -94,8 +119,8 @@ export async function gatherImport(
       : await deps.plugin.efforts({ workoutIds });
   return {
     input: {
-      runs: runs.map((run) => dated(run, today)),
-      unreadable: unreadable.map((run) => {
+      runs: runs.map((run) => dated(withCheckedTreadmill(run), today)),
+      unreadable: unreadable.map(withCheckedTreadmill).map((run) => {
         const ended = Date.parse(run.end);
         return { ...run, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) };
       }),
@@ -122,7 +147,8 @@ const workoutRoute = (sessionId: string, date: IsoDate) =>
   toHash({ name: 'workout', id: sessionId }, date);
 
 // A notice per session: the effort question, a run of another app marked as done, the treadmill
-// speeds, a run that couldn't be logged, and a pace suggestion the import brought or turned.
+// speeds that are still missing, a run that couldn't be logged, and a pace suggestion the import
+// brought or turned.
 // found: the runs the import was given
 export function noticesOf(
   before: TrainingDocument,
@@ -145,9 +171,7 @@ export function noticesOf(
   const words = text.health.notification;
   const notice = (sessionId: string, said: Pick<Notice, 'title' | 'body'>, route: string) =>
     notices.set(sessionId, { id: `run-${sessionId}`, ...said, route });
-  const fromOtherApps = new Set(
-    found.filter((r) => r.planId === undefined).map((r) => r.workoutId),
-  );
+  const fromOtherApps = new Set(found.filter((r) => !isOurs(r)).map((r) => r.workoutId));
   const matched = new Set<string>();
   for (const { key, sessionId, date } of outcome.imported) {
     const plan = planOf(key);
@@ -169,7 +193,10 @@ export function noticesOf(
       (t) => t.planId === planId && t.plannedId === plannedId(session),
     );
     const isMatch = waits?.workoutId !== undefined && fromOtherApps.has(waits.workoutId);
-    notice(sessionId, words.treadmill(session.nameId, isMatch), workoutRoute(sessionId, date));
+    const said = hasAllSpeeds(session, waits?.speeds)
+      ? words.effort(session.nameId)
+      : words.treadmill(session.nameId, isMatch);
+    notice(sessionId, said, workoutRoute(sessionId, date));
   }
   for (const { workoutId, date } of outcome.unlogged) {
     notices.set(`unlogged-${workoutId}`, {

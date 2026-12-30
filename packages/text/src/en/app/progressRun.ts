@@ -44,6 +44,8 @@ export function progressRunText(f: Format, { details, session: { figure, page } 
       onPhone: 'The details of this run come when you open it on your phone.',
     },
     source: 'Source',
+    // Under the figures of a treadmill run whose distance is worked out from the speed
+    speedNote: 'The distance comes from the speed you set.',
     missing: RUN_GONE,
 
     // The reps of a planned run
@@ -69,6 +71,7 @@ export function progressRunText(f: Format, { details, session: { figure, page } 
       heading: 'Best efforts',
       record: 'Your record',
       indoorNote: "The distance comes from your watch, so these don't count as records.",
+      speedNote: "The distance comes from the speed you set, so these don't count as records.",
     },
 
     heartRate: {

@@ -30,6 +30,7 @@ import {
 import { canSetStartTime, startTimeOf } from '@plansays/training';
 import type { StartTime, StartTimes } from '@plansays/training';
 import { BackLink } from '../components/BackLink';
+import { waitingRow } from '../components/DayRows';
 import { HeatSheet } from '../components/HeatSheet';
 import { LinkSheet, runLinkRows } from '../components/LinkSheet';
 import type { RunLinkRequest } from '../components/LinkSheet';
@@ -358,8 +359,9 @@ function RunPage({
           )}
           {!log && loggable && (
             <Row
-              icon={pending ? 'sliders' : 'activity'}
-              title={pending ? words.addSpeeds : words.logRun}
+              {...(pending
+                ? waitingRow(run, pending, text)
+                : { icon: 'activity', title: words.logRun })}
               ownWords
               onClick={() => setOpen('log')}
             />

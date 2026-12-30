@@ -8,7 +8,7 @@ import { generatePlan } from '@plansays/engine';
 import type { PlanRequest, Weekday } from '@plansays/engine';
 
 // plansays.format as the app writes it; without it the data would look like a test version's
-export const STORED_FORMAT = '9';
+export const STORED_FORMAT = '10';
 
 const BASE_DAYS: readonly Weekday[] = ['tue', 'thu', 'sat', 'sun'];
 // With these a plan has a run on the day it starts, whatever the weekday

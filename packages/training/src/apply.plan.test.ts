@@ -391,7 +391,7 @@ describe('applyOperation: plan changes', () => {
     const { doc: kept, outcome: refused } = applyOperation(withStale, op);
     expect(refused).toEqual({
       kind: 'log',
-      warnings: ['A run keeps its details without the typed speeds'],
+      warnings: ['A run keeps its details without its speeds'],
     });
     expect(kept.runs).toBe(withStale.runs);
     expect(currentOf(kept).plan.log).toEqual(logSession(plan, entry, TODAY).log);

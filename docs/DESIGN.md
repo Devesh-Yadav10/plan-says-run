@@ -289,7 +289,7 @@ Seven days, Mon–Sun, each with a bar over its date number.
 | Day | Bar |
 | --- | --- |
 | Run done | full colour with a check |
-| Run recorded, waiting for its treadmill speeds | full colour, no check |
+| Run recorded, waiting for its treadmill speeds or effort | full colour, no check |
 | Today, not done yet | full colour |
 | To come | 40% |
 | Run skipped or missed | outline only |
@@ -491,7 +491,9 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - **Waiting for treadmill speeds:** "Recorded" without a check, as it is not done yet, and the
     planned figures. "Add your treadmill speeds" stands right under the panel, above the day's
     activities and "Add an activity", so it isn't behind the tab bar. Only a run whose speeds count for
-    the pace check waits; any other treadmill run is done as soon as it comes in.
+    the pace check waits; any other treadmill run is done as soon as it comes in. When the watch app
+    knows every speed, only the effort is missing: the row is then "How did it feel?" with its icon,
+    and its sheet has the speeds filled in.
   - **Skipped:** a neutral panel with the reason.
   - **Race and tune-up:** name and distance, with a flag. A race shows goal, fitness today and
     estimated finish; a tune-up its target.
@@ -653,8 +655,8 @@ Plan shows one week. The other weeks, the plans, the paces and the changes have 
   ran outdoors. On, it has a stepper per rep that starts at the planned pace, with the change from it.
   The left button is the faster one, as a faster pace is a lower number. The paces count for the pace
   check.
-- **Log:** "Log run" from the day of the run on, or "Add your treadmill speeds" as soon as it is
-  recorded, then the log with Edit and "View run". A time trial also has "Add your result", which opens
+- **Log:** "Log run" from the day of the run on, or "Add your treadmill speeds" ("How did it feel?" when
+  the watch app knows them all) as soon as it is recorded, then the log with Edit and "View run". A time trial also has "Add your result", which opens
   with the best 5K of its linked run when that was outdoors.
   - **Link a run,** with a plus icon, under "Log run" or a done log without a run. It shows when
     the week of the session, the week before or the week after has a run that isn't linked yet, also
@@ -737,12 +739,15 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
     first sentence, then "Check the connection in Settings."
   - In a browser: "The details of this run come when you open it on your phone."
   - A run that has none at intervals.icu has no line, and that phone doesn't ask for it again.
+- **Distance from the speed:** a treadmill run recorded by our watch app says under its figures "The
+  distance comes from the speed you set."
 - **Best efforts:** the run's fastest time over each record distance it covers (1K, 1 mile, 5K, 10K,
   half marathon, marathon), shortest first, as rows like the Records page. A row says "Your record"
   when this run holds the record for that distance; nothing is marked while Records is still being
   read. The same checks as Records apply. An indoor run's efforts come from the watch's distance: they
   show once its track is read, are never records, and a note says so ("The distance comes from
-  your watch, so these don't count as records."). An app may correct a treadmill run's distance without its samples
+  your watch, so these don't count as records."), or that it comes from the speed set, for a run
+  recorded by our watch app. An app may correct a treadmill run's distance without its samples
   (Runna's run 8-16 % longer), so the track is scaled to the run's distance; a track more than 25 % off,
   or one that stops counting before the last 5 % of the run, gives none. Hidden when the run has none.
 - **Heart rate:** the average and max, and a thin `ink` line over distance (outdoors) or time (indoors),

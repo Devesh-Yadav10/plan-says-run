@@ -49,9 +49,10 @@ public struct FinishedStep: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         durationS = try values.decode(Double.self, forKey: .durationS)
         distanceM = try values.decode(Double.self, forKey: .distanceM)
-        if durationS < 0 || distanceM < 0 {
+        // At most a day and 1000 km, as in the engine
+        guard (0...86_400).contains(durationS), (0...1_000_000).contains(distanceM) else {
             throw DecodingError.dataCorrupted(
-                .init(codingPath: values.codingPath, debugDescription: "a step can't be negative"))
+                .init(codingPath: values.codingPath, debugDescription: "not a step of a run"))
         }
     }
 }

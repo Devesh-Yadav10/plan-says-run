@@ -364,6 +364,21 @@ describe('RunScreen', () => {
     ).toBeTruthy();
   });
 
+  it('says when the distance comes from the speed set, also at the best efforts', () => {
+    const indoor: RunRecord = { ...tempo, location: 'indoor' };
+    show({ ...indoor, distanceFrom: 'speed' });
+    expect(screen.getByText('The distance comes from the speed you set.')).toBeTruthy();
+    expect(
+      within(region('Best efforts')).getByText(
+        "The distance comes from the speed you set, so these don't count as records.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/comes from your watch/)).toBeNull();
+    cleanup();
+    show(indoor);
+    expect(screen.queryByText('The distance comes from the speed you set.')).toBeNull();
+  });
+
   it('shows no indoor best efforts while the track loads', () => {
     show({ ...tempo, location: 'indoor' }, { track: { kind: 'loading' } });
     expect(screen.queryByRole('region', { name: 'Best efforts' })).toBeNull();

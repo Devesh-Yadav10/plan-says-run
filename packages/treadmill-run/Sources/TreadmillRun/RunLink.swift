@@ -26,6 +26,24 @@ public struct RunLink: Versioned, Equatable, Sendable {
         extra = run.extra?.rounded
     }
 
+    // The same limits as the engine's checkTreadmillResult
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decode(Int.self, forKey: .version)
+        plannedId = try values.decode(String.self, forKey: .plannedId)
+        unit = try values.decode(DistanceUnit.self, forKey: .unit)
+        steps = try values.decode([FinishedStep].self, forKey: .steps)
+        isComplete = try values.decode(Bool.self, forKey: .isComplete)
+        extra = try values.decodeIfPresent(FinishedStep.self, forKey: .extra)
+        guard (1...100).contains(plannedId.utf16.count) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .plannedId, in: values, debugDescription: "not the id of a planned run")
+        }
+        guard steps.count <= 200 else {
+            throw DecodingError.dataCorruptedError(forKey: .steps, in: values, debugDescription: "too many steps")
+        }
+    }
+
     public init(text: String) throws {
         self = try RunJSON.decode(RunLink.self, from: Data(text.utf8))
     }

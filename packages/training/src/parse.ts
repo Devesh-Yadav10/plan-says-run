@@ -14,6 +14,7 @@ import {
   checkHrSetting,
   checkRunRecord,
   checkTrack,
+  checkTreadmillResult,
   checkedSteps,
   daysBetween,
   isInstant,
@@ -38,6 +39,7 @@ import type {
   TakenWorkout,
   TakeoverInput,
   TreadmillEntry,
+  TreadmillSpeeds,
   WatchStep,
   WatchWorkout,
   Weekday,
@@ -251,6 +253,15 @@ function onlyTrue(v: unknown, path: string): true {
   return v;
 }
 
+function treadmillSpeeds(v: unknown, path: string): TreadmillSpeeds {
+  const o = object(v, path);
+  return {
+    repKph: list(o.repKph, `${path}.repKph`, num),
+    ...opt(o, 'repUnit', path, repUnit),
+    isComplete: bool(o.isComplete, `${path}.isComplete`),
+  };
+}
+
 function treadmillEntry(v: unknown, path: string): TreadmillEntry {
   const o = object(v, path);
   return {
@@ -352,6 +363,7 @@ function healthRun(o: Obj, path: string) {
     ...opt(o, 'ascentM', path, num),
     ...opt(o, 'descentM', path, num),
     ...opt(o, 'avgHr', path, num),
+    ...opt(o, 'treadmill', path, (x, at) => engine(() => checkTreadmillResult(x), 'treadmill', at)),
     date: day(o.date, p('date')),
   };
 }
@@ -412,6 +424,7 @@ function importInput(o: Obj, path: string): ImportInput {
         date: day(t.date, `${at}.date`),
         ...opt(t, 'workoutId', at, id),
         ...opt(t, 'effort', at, num),
+        ...opt(t, 'speeds', at, treadmillSpeeds),
       };
     }),
     efforts: list(o.efforts, p('efforts'), (x, at) => {

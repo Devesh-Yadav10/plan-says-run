@@ -77,9 +77,9 @@ describe('readExport', () => {
     }
   });
 
-  it('refuses a version newer than 9', () => {
-    expect(() => readExport({ ...example(), version: 10 }, TODAY)).toThrow(
-      'Export version 10 is newer than this connector reads (9).',
+  it('refuses a version newer than 10', () => {
+    expect(() => readExport({ ...example(), version: 11 }, TODAY)).toThrow(
+      'Export version 11 is newer than this connector reads (10).',
     );
   });
 
@@ -144,6 +144,16 @@ describe('readExport', () => {
       history: file.training.history,
     });
     expect(data.doc.runs).toHaveLength(file.runs.length);
+  });
+
+  it('reads the treadmill runs of the export of format 10 with nothing skipped', () => {
+    const url = new URL('../../training/src/fixtures/format10/export.json', import.meta.url);
+    const { data, skipped } = readExport(JSON.parse(readFileSync(url, 'utf8')), '2026-12-30');
+    expect(skipped).toEqual([]);
+    expect(data.doc.runs.map((r) => [r.id, r.distanceFrom])).toEqual([
+      ['w2', 'speed'],
+      ['w1', 'speed'],
+    ]);
   });
 
   it('reads the average heart rate of a run without a track', () => {

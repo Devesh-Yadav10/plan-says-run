@@ -4,10 +4,12 @@ import HealthKit
 import TreadmillRun
 
 // Records in the simulator without taps, and prints what Health has: SIMCTL_CHILD_TRY=run, start, long, crash, finish,
-// rescue, discard or check
+// rescue, discard, check, or today: the run the phone sent for today, to its end. With it, SIMCTL_CHILD_SLOWER=2 goes
+// 0.3 slower at the start of step 2 (they count from 0), and SIMCTL_CHILD_EFFORT=7 rates it
 enum TryOut {
-    @MainActor static func run(_ recorder: Recorder) async {
-        guard let name = ProcessInfo.processInfo.environment["TRY"] else { return }
+    @MainActor static func run(_ recorder: Recorder, _ store: RunStore) async {
+        let environment = ProcessInfo.processInfo.environment
+        guard let name = environment["TRY"] else { return }
         let steps = [
             Sample.step(.run, .time(seconds: 12), kph: 12, effort: 5, rep: .init(n: 1, of: 2)),
             Sample.step(.walk, .time(seconds: 12), effort: 1, rep: .init(n: 1, of: 2)),
@@ -42,6 +44,19 @@ enum TryOut {
             say("running \(recorder.state?.metres ?? -1) m")
         case "long": // to try the buttons by hand
             try? await recorder.start(Sample.intervals)
+        case "today":
+            guard case .runs(let next?, _, _, _) = store.page(at: .now) else { return say("no run for today") }
+            do { try await recorder.start(next.treadmill) } catch { say("start failed: \(error)") }
+            var slower = environment["SLOWER"].flatMap(Int.init)
+            while recorder.phase == .running, let state = recorder.state, state.phase != .planDone {
+                if state.stepIndex == slower {
+                    slower = nil
+                    recorder.add(.speed(kph: state.kph - 0.3))
+                }
+                await wait(0.2)
+            }
+            do { try await recorder.finish() } catch { say("finish failed: \(error)") }
+            await recorder.rate(environment["EFFORT"].flatMap(Int.init))
         case "discard":
             if recorder.phase == .idle { await start() }
             await wait(7)

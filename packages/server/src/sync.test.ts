@@ -470,6 +470,54 @@ describe('an operation', () => {
     });
   });
 
+  it('takes a treadmill run of our watch app to every other device', async () => {
+    await sendNow(ada, startPlan);
+    const { document, generation } = await current(ada);
+    const run = document.chain?.current.plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s): s is RunSession => s.kind === 'run' && !engine.countsForPaceCheck(s));
+    if (run === undefined) throw new Error('expected a run without paced reps');
+    const steps = engine.plannedSteps(run).map(({ goal }) => {
+      const distanceM = goal.type === 'distance' ? goal.metres : 1000;
+      return { durationS: goal.type === 'time' ? goal.seconds : 400, distanceM };
+    });
+    const operation = make({
+      op: 'importRuns',
+      args: {
+        runs: [
+          {
+            workoutId: 'w1',
+            source: { bundleId: 'run.plansays.watch', name: 'Plan Says Run' },
+            start: `${run.date}T07:00:00.000Z`,
+            end: `${run.date}T07:40:00.000Z`,
+            indoor: true,
+            distanceM: 6000,
+            movingS: 2300,
+            elapsedS: 2400,
+            steps: [],
+            track: [],
+            treadmill: { plannedId: run.id, unit: 'km', steps, isComplete: true },
+            date: run.date,
+          },
+        ],
+        unreadable: [],
+        sent: {},
+        recordOnly: false,
+        fromWatch: [],
+        treadmill: [],
+        efforts: [],
+        moveEntryId: 'm1',
+      },
+    });
+    const local = applyOperation(document, operation).doc;
+    expect(local.runs[0]).toMatchObject({ distanceFrom: 'speed', planned: { where: 'treadmill' } });
+    const sent = { id: 'treadmill', generation, base: 1, operation, expect: fingerprint(local) };
+    expect((await send(ada, sent)).body).toMatchObject({ status: 'applied' });
+    expect((await current(ada2)).document).toEqual(local);
+    const log = await call('GET', `/api/operations?generation=${generation}&after=1`, ada2);
+    expect(log.body.operations[0].operation).toEqual(operation);
+  });
+
   describe('that takes over a plan', () => {
     const NOW: IsoDate = '2026-12-29';
     const operations = JSON.parse(

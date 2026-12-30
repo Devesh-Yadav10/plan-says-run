@@ -18,6 +18,7 @@ it('has the labels of the page', () => {
     trackUnreadable: 'Die Details dieses Laufs ließen sich nicht lesen.',
     source: 'Quelle',
     missing: 'Diesen Lauf gibt es nicht mehr.',
+    speedNote: 'Die Distanz kommt aus der eingestellten Geschwindigkeit.',
     reps: {
       heading: 'Geplant und gelaufen',
       column: { rep: 'Wdh.', pace: 'Pace', target: 'Ziel', result: 'Ergebnis' },
@@ -34,6 +35,8 @@ it('has the labels of the page', () => {
       record: 'Dein Rekord',
       indoorNote:
         'Die Distanz kommt von deiner Uhr, deshalb zählen diese Zeiten nicht als Rekorde.',
+      speedNote:
+        'Die Distanz kommt aus der eingestellten Geschwindigkeit, deshalb zählen diese Zeiten nicht als Rekorde.',
     },
     heartRate: { heading: 'Puls', average: 'Schnitt', max: 'Max.' },
     zones: {

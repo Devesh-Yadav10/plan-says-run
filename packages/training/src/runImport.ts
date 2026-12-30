@@ -9,6 +9,7 @@ import {
   daysBetween,
   deepEqual,
   importRun,
+  importTreadmill,
   isInstant,
   isFromTakeover,
   linkRun,
@@ -18,6 +19,7 @@ import {
   logTreadmillRun,
   matchRuns,
   needsSpeeds,
+  pacedReps,
   plannedId,
   plannedSnapshot,
   relinkWithReps,
@@ -37,6 +39,8 @@ import type {
   RunSummary,
   SentWorkout,
   SessionLog,
+  TreadmillResult,
+  TreadmillSpeeds,
 } from '@plansays/engine';
 import type { ChainState } from './plan.js';
 import { shapeBars } from './shape.js';
@@ -67,6 +71,8 @@ export type FoundRun = {
   readonly descentM?: number;
   // For a run without a heart-rate curve
   readonly avgHr?: number;
+  // What our watch app says about a treadmill run it recorded
+  readonly treadmill?: TreadmillResult;
 };
 export type HistoryRun = Omit<FoundRun, 'planId' | 'steps'>;
 
@@ -93,6 +99,8 @@ export type ImportState = {
     date: IsoDate;
     workoutId?: string;
     effort?: number;
+    // From our watch app; an effort alone then logs a run with all of them
+    speeds?: TreadmillSpeeds;
   }[];
 };
 
@@ -215,20 +223,25 @@ export function recordOf(
   warn: Warn,
   planned?: RunPlanned,
 ): RunRecord | undefined {
+  const { treadmill } = run;
+  // A step skipped in a pause was not run, and a record takes no step without a time
+  const steps =
+    treadmill?.steps.filter((s) => s.durationS > 0) ?? ('steps' in run ? run.steps : []);
   const core = {
     id: run.workoutId,
     source: sourceOf(run.source),
     start: run.start,
     end: run.end,
     date,
-    location: run.indoor ? 'indoor' : 'outdoor',
+    location: run.indoor || treadmill ? 'indoor' : 'outdoor',
     distanceM: run.distanceM,
+    ...(treadmill && { distanceFrom: 'speed' }),
     movingS: run.movingS,
     elapsedS: run.elapsedS,
     ...(run.effort !== undefined && { effort: run.effort }),
   };
   let extras = {
-    ...('steps' in run && run.steps.length > 0 && { steps: run.steps }),
+    ...(steps.length > 0 && { steps }),
     ...(planned !== undefined && { planned }),
   };
   let climb = {
@@ -298,7 +311,24 @@ export function applyDeletions(
 const isAsWritten = (log: SessionLog, entry: SessionLog): boolean =>
   deepEqual({ ...log, sessionId: entry.sessionId, date: entry.date }, entry);
 
-type StoredRun = Pick<RunSummary, 'id' | 'start' | 'end' | 'steps' | 'location' | 'planned'>;
+// Done with a workout of ours: sent to the watch, or recorded by our watch app
+export const isOurs = (run: Pick<FoundRun, 'planId' | 'treadmill'>): boolean =>
+  run.planId !== undefined || run.treadmill !== undefined;
+
+// Whether a waiting run needs only its effort. The session can get other reps while the run waits
+export const hasAllSpeeds = (session: RunSession, speeds: TreadmillSpeeds | undefined): boolean =>
+  speeds?.isComplete === true && speeds.repKph.length === pacedReps(session, 'km').length;
+
+// Those of our watch app after the others, the longest first: it gets a session done twice
+const byLength = (runs: ImportInput['runs']): ImportInput['runs'] => [
+  ...runs.filter((r) => r.treadmill === undefined),
+  ...runs.filter((r) => r.treadmill !== undefined).sort((a, b) => b.distanceM - a.distanceM),
+];
+
+type StoredRun = Pick<
+  RunSummary,
+  'id' | 'start' | 'end' | 'steps' | 'location' | 'distanceM' | 'planned'
+>;
 
 // The runs of other apps that may be a planned run, one of each group of copies. A copy of a stored
 // run was matched, unlinked or left alone before, unless a takeover brought that run and no plan has
@@ -312,7 +342,7 @@ function runsToMatch(
   heldDays: ReadonlySet<IsoDate>,
 ) {
   if (unplanned.length === 0) return [];
-  const others = [...input.runs.filter((r) => r.planId !== undefined), ...input.unreadable]
+  const others = [...input.runs.filter(isOurs), ...input.unreadable]
     .filter((r) => isInstant(r.start) && isInstant(r.end))
     .map(({ workoutId, start, end }) => ({ id: workoutId, start, end }));
   const settled = stored.filter((r) => !isFromTakeover(r) || linked.has(r.id));
@@ -330,6 +360,8 @@ function runsToMatch(
 // mode every run is recorded and none is logged. A found run whose record is already stored (a
 // restore on a new phone) is acknowledged without a record unless the import logs it from a sent
 // workout. A new run of another app is logged as the planned run of its day it fits.
+// A run of our watch app names its session, so it needs no sent workout. Read again, it changes nothing once
+// it is linked, or was unlinked by hand.
 // A treadmill run that waited for speeds its session doesn't need is logged without being asked for.
 // A copy with laps takes the session over from one without, while the log is as the import wrote it.
 // stored: the runs the document holds; linked: the runs a log names, also one of a past plan.
@@ -342,7 +374,7 @@ export function importRuns(
   stored: readonly StoredRun[],
   linked: ReadonlySet<string>,
 ): { current: Plan; next?: Plan; outcome: ImportOutcome; replaced: ReadonlySet<string> } {
-  const storedIds = new Set(stored.map((r) => r.id));
+  const recorded = new Map(stored.map((r) => [r.id, r]));
   const readable = input.sent !== 'unreadable';
   const sent = input.sent === 'unreadable' ? {} : input.sent;
   const { recordOnly } = input;
@@ -393,6 +425,13 @@ export function importRuns(
   const unplannedIds = new Set<string>();
   const heldDays = new Set<IsoDate>();
   const replaced = new Set<string>();
+  // The first rating Health has for each workout
+  const ratings = new Map<string, number | undefined>();
+  for (const { workoutId, effort } of input.efforts) {
+    if (!ratings.has(workoutId)) ratings.set(workoutId, effort);
+  }
+  const ratingOf = (workoutId: string | undefined) =>
+    workoutId === undefined ? undefined : effortOf(ratings.get(workoutId));
 
   const idOf = (key: Key): string => {
     const id = ids[key];
@@ -407,17 +446,29 @@ export function importRuns(
         (s) => s.kind === 'run' && waitingTreadmill.has(treadmillKey(idOf(key), plannedId(s))),
       )
       .map((s) => s.id);
-  // The run of another app that an earlier import matched with the session, unless the runner changed
-  // its log. A sent workout is forgotten once its run is handled, so one that still has a run coming
-  // was not logged from our own workout
-  const matchedBefore = (key: Key, planned: string, workoutId: string): string | undefined => {
+  // The run of an earlier import that gives its session to this one, unless the runner changed its
+  // log. A sent workout is forgotten once its run is handled, so one that still has a run coming was
+  // not logged from our own workout: only another app's run can hold its session. Our watch app can
+  // record a session twice, as after a false start: the longer run then counts, unless the speeds of
+  // the other are logged
+  const matchedBefore = (key: Key, planned: string, run: FoundRun): string | undefined => {
+    const { workoutId } = run;
     const session = runByPlannedId(planOf(key), planned);
     const log = session && logFor(planOf(key), session.id);
     const item = log
       ? input.fromWatch.find((f) => f.workoutId === log.runId && isAsWritten(log, f.entry))
       : input.treadmill.find((t) => t.planId === idOf(key) && t.plannedId === planned);
     if (item?.workoutId === undefined || item.workoutId === workoutId) return undefined;
-    return replaced.has(item.workoutId) ? undefined : item.workoutId;
+    if (replaced.has(item.workoutId)) return undefined;
+    const other = recorded.get(item.workoutId);
+    if (run.treadmill && other && !('matched' in item)) {
+      const isCopy = withCopies([other, { ...run, id: workoutId }], new Set([workoutId])).has(
+        other.id,
+      );
+      const isLonger = run.distanceM > other.distanceM && log?.repKph === undefined;
+      if (!isCopy && !isLonger) return undefined;
+    }
+    return item.workoutId;
   };
   // Notes a session `plan` logs with the run, also in place of another run
   const noteRelogged = (
@@ -456,6 +507,7 @@ export function importRuns(
     session: RunSession,
     run: { workoutId: string; effort?: number | undefined },
     date: IsoDate,
+    speeds?: TreadmillSpeeds,
   ) => {
     const planId = idOf(key);
     const planned = plannedId(session);
@@ -467,6 +519,7 @@ export function importRuns(
       date,
       workoutId: run.workoutId,
       ...(run.effort !== undefined && { effort: run.effort }),
+      ...(speeds && { speeds }),
     });
     newTreadmill.push({ key, sessionId: session.id, date });
   };
@@ -475,31 +528,35 @@ export function importRuns(
   for (const found of input.unreadable) {
     const { date, ...run } = normalised(found, warn);
     handledWorkoutIds.push(run.workoutId);
-    if (storedIds.has(run.workoutId)) continue;
+    if (recorded.has(run.workoutId)) continue;
     warn(`Not logging the workout ${run.workoutId}: its plan stayed unreadable`);
     if (!Number.isNaN(Date.parse(run.end))) record(run, date);
     if (!recordOnly) unlogged.push({ workoutId: run.workoutId, date });
   }
-  for (const found of input.runs) {
+  for (const found of byLength(input.runs)) {
     const { date, ...run } = normalised(found, warn);
+    const { treadmill: result } = run;
     const hasEnd = isInstant(run.end);
     const entry = run.planId === undefined ? undefined : sent[run.planId];
-    // Logged from a sent workout, or held until the sent record can be read
-    const logs = run.planId !== undefined && !recordOnly && (entry !== undefined || !readable);
-    if (storedIds.has(run.workoutId) && (!logs || !hasEnd)) {
+    const planned = result?.plannedId ?? entry?.plannedId;
+    // Logged as its planned run, or held until the sent record can be read
+    const logs = isOurs(run) && !recordOnly && (planned !== undefined || !readable);
+    const held = recorded.get(run.workoutId);
+    const isSettled = result !== undefined && (linked.has(run.workoutId) || !held?.planned);
+    if (held && (!logs || !hasEnd || isSettled)) {
       handledWorkoutIds.push(run.workoutId);
       continue;
     }
     if (!hasEnd) {
       warn(`Skipping the run ${run.workoutId}: its end is not a date`);
       handledWorkoutIds.push(run.workoutId);
-      if (run.planId !== undefined && !recordOnly) {
+      if (isOurs(run) && !recordOnly) {
         unlogged.push({ workoutId: run.workoutId, date });
       }
       continue;
     }
     // A run of another app has no sent workout; it is matched after the runs that have one
-    if (run.planId === undefined || recordOnly) {
+    if (!isOurs(run) || recordOnly) {
       handledWorkoutIds.push(run.workoutId);
       // The first of two with one id counts
       if (unplannedIds.has(run.workoutId)) continue;
@@ -508,7 +565,7 @@ export function importRuns(
       if (made !== undefined && !recordOnly) unplanned.push(made);
       continue;
     }
-    if (entry === undefined) {
+    if (planned === undefined) {
       // Without the record the run may still match a sent workout: keep it for a later import
       if (!readable) {
         heldDays.add(date);
@@ -521,31 +578,25 @@ export function importRuns(
       continue;
     }
     handledWorkoutIds.push(run.workoutId);
-    for (const planId of planIdsOf.get(entry.plannedId) ?? []) handledPlanIds.add(planId);
-    const key = holderOf(entry.plannedId);
+    for (const planId of planIdsOf.get(planned) ?? []) handledPlanIds.add(planId);
+    const key = holderOf(planned);
     // No plan of the chain holds the session any more
     if (key === undefined) {
       unlogged.push({ workoutId: run.workoutId, date });
       record(run, date);
       continue;
     }
-    const matched = matchedBefore(key, entry.plannedId, run.workoutId);
+    const matched = matchedBefore(key, planned, run);
     let plan = matched === undefined ? planOf(key) : unlinkLog(planOf(key), matched);
-    let result: RunImport;
+    let taken: RunImport;
     try {
-      result = importRun(
-        plan,
-        { plannedId: entry.plannedId, workout: entry.workout },
-        {
-          runId: run.workoutId,
-          date,
-          steps: run.steps,
-          ...(run.effort !== undefined && { effort: run.effort }),
-        },
-        today,
-        waitingIn(key),
-        key === 'current' ? end : undefined,
-      );
+      const { workoutId: runId, steps } = run;
+      const effort = run.effort ?? ratingOf(runId);
+      const done = { runId, date, ...(effort !== undefined && { effort }) };
+      const context = [today, waitingIn(key), key === 'current' ? end : undefined] as const;
+      taken = result
+        ? importTreadmill(plan, result, done, ...context)
+        : importRun(plan, entry as SentEntry, { ...done, steps }, ...context);
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
       // Acked anyway, so data the engine rejects cannot stop every later import
@@ -554,19 +605,19 @@ export function importRuns(
       record(run, date);
       continue;
     }
-    if (matched !== undefined && result.kind !== 'skipped') {
+    if (matched !== undefined && taken.kind !== 'skipped') {
       replaced.add(matched);
       treadmill = treadmill.filter((t) => t.workoutId !== matched);
-      waitingTreadmill.delete(treadmillKey(idOf(key), entry.plannedId));
+      waitingTreadmill.delete(treadmillKey(idOf(key), planned));
     }
-    if (result.kind === 'skipped' && result.reason === 'gone') {
+    if (taken.kind === 'skipped' && taken.reason === 'gone') {
       unlogged.push({ workoutId: run.workoutId, date });
       record(run, date);
     }
-    if (result.kind === 'skipped' && result.reason === 'alreadyLogged') {
-      const session = runByPlannedId(plan, entry.plannedId);
+    if (taken.kind === 'skipped' && taken.reason === 'alreadyLogged') {
+      const session = runByPlannedId(plan, planned);
       if (session === undefined) {
-        throw new ImportInvariantError(`No run ${entry.plannedId} for an already logged run`);
+        throw new ImportInvariantError(`No run ${planned} for an already logged run`);
       }
       const log = logFor(plan, session.id);
       const kept = record(run, date, snapshot(plan, session, log));
@@ -584,22 +635,22 @@ export function importRuns(
         }
       }
     }
-    if (result.kind === 'logged') {
-      const { sessionId } = result;
-      plan = result.plan;
+    if (taken.kind === 'logged') {
+      const { sessionId } = taken;
+      plan = taken.plan;
       // A log carries a run id only when the run's record is kept
       if (!record(run, date, snapshot(plan, runAt(plan, sessionId), logOf(plan, sessionId)))) {
         plan = unlinkRun(plan, run.workoutId);
       }
-      if (result.movedFrom !== undefined && key === 'current') {
-        moved.push({ sessionId, fromDate: result.movedFrom.date });
+      if (taken.movedFrom !== undefined && key === 'current') {
+        moved.push({ sessionId, fromDate: taken.movedFrom.date });
       }
       noteLogged(key, plan, sessionId, run.workoutId, date, false);
-    } else if (result.kind === 'treadmill') {
-      const session = runAt(plan, result.sessionId);
+    } else if (taken.kind === 'treadmill') {
+      const session = runAt(plan, taken.sessionId);
       // The speeds come later, when the runner enters them
       record(run, date, { ...snapshot(plan, session, undefined), where: 'treadmill' });
-      noteWaiting(key, session, run, result.date);
+      noteWaiting(key, session, run, taken.date, taken.speeds);
     }
     plans[key] = plan;
   }
@@ -683,22 +734,27 @@ export function importRuns(
     }
   }
 
-  const recorded = new Map(stored.map((r) => [r.id, r]));
   const linkedOrCopy = treadmill.length === 0 ? linked : withCopies(stored, linked);
-  // Logs a run that waits for speeds its session doesn't need, as one from before 0.8.14 does. Not
-  // one that was unlinked or deleted since, as on another device: its record then has no planned run
+  // Logs a run that waits for nothing any more: its session needs no speeds, as with one from before
+  // 0.8.14, or our watch app gave them all and the effort is there now. Not one that was unlinked or
+  // deleted since, as on another device: its record then has no planned run
   const logWaiting = (item: ImportState['treadmill'][number]): boolean => {
-    const { planId, workoutId, date, effort } = item;
+    const { planId, workoutId, date, effort, speeds } = item;
     if (workoutId === undefined || linkedOrCopy.has(workoutId)) return false;
     if (recorded.get(workoutId)?.planned === undefined) return false;
     const key = holderOf(item.plannedId);
     if (key === undefined || idOf(key) !== planId) return false;
     const plan = planOf(key);
     const session = runByPlannedId(plan, item.plannedId);
-    if (session === undefined || logFor(plan, session.id) || countsForPaceCheck(session)) {
-      return false;
-    }
-    const run = { runId: workoutId, date, ...(effort !== undefined && { effort }) };
+    if (session === undefined || logFor(plan, session.id)) return false;
+    const asksSpeeds = countsForPaceCheck(session);
+    if (asksSpeeds && (effort === undefined || !hasAllSpeeds(session, speeds))) return false;
+    const run = {
+      runId: workoutId,
+      date,
+      ...(effort !== undefined && { effort }),
+      ...(asksSpeeds && speeds),
+    };
     const until = key === 'current' ? end : undefined;
     try {
       const after = logTreadmillRun(plan, session, run, today, waitingIn(key), until);
@@ -719,13 +775,6 @@ export function importRuns(
   const workoutIds = [...fromWatch.map((f) => f.workoutId), ...treadmillIds];
   // Record-only mode changes no log
   if (workoutIds.length > 0 && !recordOnly) {
-    // The first rating Health has for each workout
-    const ratings = new Map<string, number | undefined>();
-    for (const { workoutId, effort } of input.efforts) {
-      if (!ratings.has(workoutId)) ratings.set(workoutId, effort);
-    }
-    const ratingOf = (workoutId: string | undefined) =>
-      workoutId === undefined ? undefined : effortOf(ratings.get(workoutId));
     for (const [i, item] of treadmill.entries()) {
       const rating = ratingOf(item.workoutId);
       if (rating !== undefined) treadmill[i] = { ...item, effort: rating };

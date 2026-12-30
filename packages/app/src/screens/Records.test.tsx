@@ -76,7 +76,7 @@ describe('Records', () => {
     ).toBe('#/run/a%2Fb?date=2026-12-15');
     expect(screen.queryAllByRole('link', { name: /^(Half marathon|Marathon)/ })).toHaveLength(0);
     expect(
-      screen.getByText("Treadmill runs don't count: their distance comes from your wrist."),
+      screen.getByText("Treadmill runs don't count: their distance is only an estimate."),
     ).toBeTruthy();
   });
 

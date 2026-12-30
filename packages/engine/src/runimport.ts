@@ -10,7 +10,7 @@ import {
   runByPlannedId,
 } from './log.js';
 import { deepEqual, moveSession, relocated, sameWorkout } from './operations.js';
-import { matchRecording } from './recording.js';
+import { matchRecording, treadmillSpeeds } from './recording.js';
 import type {
   FoundRun,
   IsoDate,
@@ -21,6 +21,7 @@ import type {
   RunSession,
   SentWorkout,
   SessionLog,
+  TreadmillResult,
 } from './types.js';
 import { watchWorkout } from './watch.js';
 
@@ -67,11 +68,11 @@ export function onTreadmillDay(...args: Parameters<typeof onRunDay>): ReturnType
 // A run done before its planned day is logged on that day, even when it is after today
 export const logDay = (date: IsoDate, today: IsoDate): IsoDate => (date > today ? date : today);
 
-// Logs a treadmill run whose session needs no speeds. waiting, until: as in onRunDay
+// Logs a treadmill run with its speeds, when its session needs them. waiting, until: as in onRunDay
 export function logTreadmillRun(
   plan: Plan,
   session: RunSession,
-  run: Omit<FoundRun, 'steps'>,
+  run: Omit<FoundRun, 'steps'> & Pick<SessionLog, 'repKph' | 'repUnit'>,
   today: IsoDate,
   waiting: readonly string[],
   until?: IsoDate,
@@ -85,6 +86,8 @@ export function logTreadmillRun(
     where: 'treadmill',
     runId: run.runId,
     ...(run.effort !== undefined && { effort: run.effort }),
+    ...(run.repKph !== undefined && { repKph: run.repKph }),
+    ...(run.repUnit !== undefined && { repUnit: run.repUnit }),
   };
   return {
     plan: logSession(placed.plan, entry, logDay(date, today)),
@@ -141,5 +144,33 @@ export function importRun(
     plan: logSession(placed.plan, entry, logDay(date, today)),
     sessionId: id,
     ...(placed.movedFrom && { movedFrom: placed.movedFrom }),
+  };
+}
+
+// The same for a run of our watch app, which knows its session and speeds. It waits only for what the
+// watch could not tell: the effort, or the speeds of reps that were not run
+export function importTreadmill(
+  plan: Plan,
+  result: TreadmillResult,
+  run: Omit<FoundRun, 'steps'>,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+  until?: IsoDate,
+): RunImport {
+  const session = runByPlannedId(plan, result.plannedId);
+  if (!session) return { kind: 'skipped', reason: 'gone' };
+  if (logFor(plan, session.id)) return { kind: 'skipped', reason: 'alreadyLogged' };
+  const log = (speeds: Pick<SessionLog, 'repKph' | 'repUnit'>): RunImport => ({
+    kind: 'logged',
+    ...logTreadmillRun(plan, session, { ...run, ...speeds }, today, waiting, until),
+  });
+  if (!countsForPaceCheck(session)) return log({});
+  const speeds = treadmillSpeeds(session, result);
+  if (speeds?.isComplete && run.effort !== undefined) return log(speeds);
+  return {
+    kind: 'treadmill',
+    sessionId: session.id,
+    date: run.date,
+    ...(speeds && { speeds }),
   };
 }

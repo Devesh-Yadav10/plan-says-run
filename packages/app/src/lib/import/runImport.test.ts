@@ -6,6 +6,7 @@ import {
   logFor,
   logSession,
   pacedReps,
+  plannedSteps,
   runByPlannedId,
   plannedId,
   paceCheck,
@@ -776,6 +777,60 @@ describe('importPass', () => {
     expect(logFor(result.plan, easy.id)).toMatchObject({ status: 'done', where: 'treadmill' });
     expect(result.state.treadmill).toEqual([]);
     expect(result.notices).toEqual([]);
+  });
+
+  describe('a run of our watch app', () => {
+    // Every rep at 11.8 km/h
+    const steps = plannedSteps(first).map(({ goal }) => {
+      const mps = 11.8 / 3.6;
+      if (goal.type === 'distance') return { durationS: goal.metres / mps, distanceM: goal.metres };
+      const durationS = goal.type === 'time' ? goal.seconds : 300;
+      return { durationS, distanceM: durationS * mps };
+    });
+    const result = { plannedId: first.id, unit: 'km' as const, steps, isComplete: true };
+    const native = { indoor: true, distanceM: 8000, movingS: 2500, elapsedS: 2600 };
+
+    it('asks only how it felt when all its speeds are known', async () => {
+      const t = setup();
+      t.findsUnplanned('w1', endOn(first.date), { ...native, treadmill: result });
+      const once = await t.pass();
+      expect(once.notices).toEqual([
+        {
+          id: `run-${first.id}`,
+          title: 'How did it feel?',
+          body: text.health.notification.effort(first.nameId).body,
+          route: `#/workout/${first.id}?date=${first.date}`,
+        },
+      ]);
+      expect(once.state.treadmill[0]?.speeds?.isComplete).toBe(true);
+    });
+
+    it('asks for the speeds when a rep was not run, not as a run of another app', async () => {
+      const t = setup();
+      const treadmill = { ...result, steps: steps.slice(0, 2), isComplete: false };
+      t.findsUnplanned('w1', endOn(first.date), { ...native, treadmill });
+      const { notices } = await t.pass();
+      expect(notices).toMatchObject([text.health.notification.treadmill(first.nameId, false)]);
+    });
+
+    it('comes in as a plain run when what the watch says makes no sense', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const t = setup();
+      const treadmill = { ...result, steps: Array(500).fill(steps[0]) };
+      t.findsUnplanned('w1', endOn(TODAY), { ...native, treadmill });
+      const { records, handledWorkoutIds } = await t.pass();
+      expect(handledWorkoutIds).toEqual(['w1']);
+      expect(records[0]).not.toHaveProperty('distanceFrom');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('w1'));
+
+      t.findNothing();
+      const broken = { plannedId: first.id } as NonNullable<NativeHistoryRun['treadmill']>;
+      t.givesUpOn({ ...native, workoutId: 'w2', end: endOn(TODAY), treadmill: broken });
+      const later = await t.pass();
+      expect(later.records[0]).not.toHaveProperty('distanceFrom');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('w2'));
+      warn.mockRestore();
+    });
   });
 
   it('a pending treadmill run uses the run date', async () => {

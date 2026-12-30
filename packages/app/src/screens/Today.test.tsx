@@ -356,6 +356,31 @@ describe('Today rows under the panel', () => {
     });
   });
 
+  it('asks only how a treadmill run felt when our watch app gave all its speeds', () => {
+    const repKph = [11.8, 11.6, 11.4];
+    const waiting = (isComplete: boolean) => ({
+      planId: 'p1',
+      plannedId: cruise.id,
+      sessionId: cruise.id,
+      date: RUN_DAY,
+      speeds: { repKph, isComplete },
+    });
+    const { logged } = show(RUN_DAY, { pendingTreadmill: [waiting(true)] });
+    expect(screen.queryByRole('button', { name: 'Add your treadmill speeds' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'How did it feel?' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: '7' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    expect(logged()).toMatchObject({ where: 'treadmill', effort: 7, repKph });
+    cleanup();
+    show(RUN_DAY, { pendingTreadmill: [waiting(false)] });
+    expect(screen.getByRole('button', { name: 'Add your treadmill speeds' })).toBeTruthy();
+    cleanup();
+    // The session got another number of reps since
+    const speeds = { repKph: [11.8], isComplete: true };
+    show(RUN_DAY, { pendingTreadmill: [{ ...waiting(true), speeds }] });
+    expect(screen.getByRole('button', { name: 'Add your treadmill speeds' })).toBeTruthy();
+  });
+
   it('asks for the speeds right under the panel of the day, above adding an activity', () => {
     show(RUN_DAY, {
       pendingTreadmill: [

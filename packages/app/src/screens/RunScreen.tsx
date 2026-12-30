@@ -141,7 +141,11 @@ function BestEfforts({
           </li>
         ))}
       </ul>
-      {run.location === 'indoor' && <p className="activity-note">{bestEfforts.indoorNote}</p>}
+      {run.location === 'indoor' && (
+        <p className="activity-note">
+          {run.distanceFrom === 'speed' ? bestEfforts.speedNote : bestEfforts.indoorNote}
+        </p>
+      )}
     </Panel>
   );
 }
@@ -429,6 +433,7 @@ export function RunScreen({
                   ]),
             ]}
           />
+          {run.distanceFrom === 'speed' && <p className="activity-note">{words.speedNote}</p>}
           {planned?.shape && (
             <div className="planned-shape">
               <p className="figure-label">{words.planned}</p>

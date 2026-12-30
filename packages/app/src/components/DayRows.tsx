@@ -10,6 +10,7 @@ import type {
   SessionLog,
 } from '@plansays/engine';
 import type { Text } from '@plansays/text';
+import { hasAllSpeeds } from '@plansays/training';
 import { sessionsOn } from '../lib/dates';
 import { mainSession, sessionState, startTimeText } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
@@ -76,7 +77,17 @@ function SessionRow({
   );
 }
 
-// Asks for the speeds of a treadmill run that waits for them, right under the day's panel
+// What a waiting treadmill run still needs: only the effort when our watch app gave all its speeds
+export const waitingRow = (
+  run: RunSession,
+  pending: PendingTreadmill | undefined,
+  { plan: { session: words } }: Text,
+): { icon: IconName; title: string } =>
+  hasAllSpeeds(run, pending?.speeds)
+    ? { icon: 'feel', title: words.howDidItFeel }
+    : { icon: 'sliders', title: words.addSpeeds };
+
+// Asks for what a waiting treadmill run still needs, right under the day's panel
 export function SpeedsRow({
   plan,
   run,
@@ -90,12 +101,12 @@ export function SpeedsRow({
   runIds: readonly string[];
   onLog: (entry: SessionLog) => void;
 }) {
-  const { addSpeeds } = useText().plan.session;
+  const text = useText();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Panel>
-        <Row icon="sliders" title={addSpeeds} onClick={() => setOpen(true)} />
+        <Row {...waitingRow(run, pending, text)} onClick={() => setOpen(true)} />
       </Panel>
       {open && (
         <LogSheet

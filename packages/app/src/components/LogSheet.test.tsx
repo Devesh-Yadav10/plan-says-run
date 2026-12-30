@@ -1,14 +1,14 @@
 import { textFor } from '@plansays/text';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { PlanInvariantError, logFor, logSession, pacedReps } from '@plansays/engine';
-import type { DistanceUnit, Plan, RunSession, SessionLog } from '@plansays/engine';
+import type { DistanceUnit, Plan, RunSession, SessionLog, TreadmillSpeeds } from '@plansays/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
 import { TextContext } from '../lib/text';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { renderInRegion } from '../test/region';
-import { LogSheet } from './LogSheet';
+import { LogSheet, logStart } from './LogSheet';
 
 const text = textFor('en');
 
@@ -502,6 +502,47 @@ describe('LogSheet', () => {
     save(screen.getByRole('dialog', { name: 'Log run' }));
     const [plan] = onSave.mock.calls[0] ?? [];
     expect(plan && logFor(plan, CRUISE)).toMatchObject({ where: 'treadmill', runId: 'w1' });
+  });
+
+  describe('for a treadmill run with speeds from our watch app', () => {
+    const pending = {
+      planId: 'p1',
+      plannedId: CRUISE,
+      sessionId: CRUISE,
+      date: '2026-11-26',
+      workoutId: 'w1',
+      effort: 7,
+    };
+    const savedWith = (speeds: TreadmillSpeeds) => {
+      const onLog = vi.fn<(entry: SessionLog) => void>();
+      render(
+        <LogSheet
+          plan={benchmark}
+          run={run(CRUISE)}
+          {...logStart(true, { ...pending, speeds }, ['w1'])}
+          onLog={onLog}
+          onClose={vi.fn()}
+        />,
+      );
+      save(screen.getByRole('dialog', { name: 'Log run' }));
+      return onLog.mock.calls[0]?.[0];
+    };
+
+    it('starts from those speeds, in the unit they were set in', () => {
+      const repKph = [11.8, 11.6, 11.4];
+      const kilometres = savedWith({ repKph, isComplete: false });
+      expect(kilometres).toMatchObject({ repKph, runId: 'w1' });
+      expect(kilometres).not.toHaveProperty('repUnit');
+      cleanup();
+      const miles = { repKph: [11.9, 11.9, 11.9], repUnit: 'mi' } as const;
+      expect(savedWith({ ...miles, isComplete: true })).toMatchObject(miles);
+    });
+
+    it('starts from the planned speeds when the session has another number of reps', () => {
+      expect(savedWith({ repKph: [12], isComplete: true })).toMatchObject({
+        repKph: [11.4, 11.4, 11.4],
+      });
+    });
   });
 
   it('re-saving keeps the run id', () => {

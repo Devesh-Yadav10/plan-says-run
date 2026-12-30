@@ -77,6 +77,7 @@ const READS_A_MESSAGE: Record<string, string> = {
   './export/useExport.ts': 'console only',
   './import/activityImport.ts': 'console only',
   './import/importState.ts': 'console only',
+  './import/runImport.ts': 'console only',
   './restore/run.ts': 'console only',
   '../demo/launch.ts': 'console only',
   '../screens/LiveRun.tsx': 'the message of the watch, not of an error',

@@ -547,6 +547,21 @@ export interface RecordedStep {
 export interface RecordedRun {
   readonly steps: readonly RecordedStep[];
 }
+// What our watch app says about a treadmill run: the steps really run, in order. The last one of a run that
+// is not complete was still going on
+export interface TreadmillResult {
+  readonly plannedId: string;
+  readonly unit: DistanceUnit;
+  readonly steps: readonly RecordedStep[];
+  readonly isComplete: boolean;
+}
+// The speed of each paced rep. isComplete: every rep was run; if not, those that were not have the planned
+// speed, to start from
+export interface TreadmillSpeeds {
+  readonly repKph: readonly number[];
+  readonly repUnit?: 'mi';
+  readonly isComplete: boolean;
+}
 export interface TrackPoint {
   readonly t: number; // moving seconds since start
   readonly d: number; // cumulative metres
@@ -611,6 +626,7 @@ export interface RunRecord {
   readonly date: IsoDate; // local date the run ended
   readonly location: 'outdoor' | 'indoor';
   readonly distanceM: number;
+  readonly distanceFrom?: 'speed'; // the speed set on a treadmill, not a measurement; only indoors
   readonly movingS: number;
   readonly elapsedS: number;
   readonly ascentM?: number; // metres, from Health; absent when it has none
@@ -719,7 +735,12 @@ export type RunImport =
       readonly sessionId: string; // after any move
       readonly movedFrom?: MovedFrom;
     }
-  | { readonly kind: 'treadmill'; readonly sessionId: string; readonly date: IsoDate }
+  | {
+      readonly kind: 'treadmill';
+      readonly sessionId: string;
+      readonly date: IsoDate;
+      readonly speeds?: TreadmillSpeeds; // from our watch app, when its steps are those of the session
+    }
   | { readonly kind: 'skipped'; readonly reason: 'gone' | 'alreadyLogged' };
 export interface RunLink {
   readonly plan: Plan;

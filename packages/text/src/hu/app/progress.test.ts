@@ -137,8 +137,7 @@ describe('records', () => {
   it('say what counts', () => {
     expect(progress.records).toMatchObject({
       note: 'A leggyorsabb időd az egyes távokon, bármelyik szabadtéri futásodon belül, akár a Plan Says Run, akár más app rögzítette.',
-      treadmillNote:
-        'A futópados futások nem számítanak: ott a csuklód mozgásából becsüli a távot az óra.',
+      treadmillNote: 'A futópados futások nem számítanak: a távjuk csak becslés.',
       withoutDetails:
         'Az intervals.icu oldalról érkezett korábbi futásaid csak a teljes távjukkal számítanak, amíg meg nem nyitod őket.',
       pending: 'A rekordok akkor jelennek meg, ha már minden futást beolvastunk.',

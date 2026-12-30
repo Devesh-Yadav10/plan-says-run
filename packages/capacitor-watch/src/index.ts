@@ -90,6 +90,13 @@ export interface NativeFoundRun {
   date?: string;
   // Of the whole run, when its track has no heart rate
   avgHr?: number;
+  // Only for a treadmill run recorded by our watch app: its session and the steps really run
+  treadmill?: {
+    plannedId: string;
+    unit: 'km' | 'mi';
+    steps: { durationS: number; distanceM: number }[];
+    isComplete: boolean;
+  };
 }
 // A Health workout that is not a run; type is one of the engine's activity types
 export interface NativeActivity {

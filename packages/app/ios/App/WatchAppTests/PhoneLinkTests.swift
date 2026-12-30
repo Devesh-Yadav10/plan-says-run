@@ -146,10 +146,12 @@ final class PhoneLinkTests: XCTestCase {
         await run(recorder, until: 20)
         await recorder.discard()
         XCTAssertEqual(channel.arrived.last?.ended, .discarded)
+        let discarded = channel.arrived.last?.runId
         try await recorder.start(easy)
         await run(recorder, until: 40)
         try await recorder.finish()
-        XCTAssertEqual(channel.arrived.last?.ended, .saved)
+        // The end of the run before is still repeated
+        XCTAssertEqual(channel.arrived.last { $0.runId != discarded }?.ended, .saved)
     }
 
     func testAPhoneThatNeverAnswersDoesNotKeepARunFromEnding() async throws {

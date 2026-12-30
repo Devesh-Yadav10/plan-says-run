@@ -1,5 +1,5 @@
 import { EFFORT_RANGE, logFor, runByPlannedId } from '@plansays/engine';
-import type { IsoDate, Plan } from '@plansays/engine';
+import type { IsoDate, Plan, TreadmillSpeeds } from '@plansays/engine';
 import { followRenames } from '@plansays/training';
 import type { ImportState, Renames } from '@plansays/training';
 import { isValidIsoDate } from '../dates';
@@ -24,12 +24,23 @@ const isItem = (v: unknown): v is Record<string, unknown> & { plannedId: string;
 const isEffort = (v: unknown): v is number =>
   Number.isInteger(v) && (v as number) >= EFFORT_RANGE.min && (v as number) <= EFFORT_RANGE.max;
 
-// A bad effort only loses the rating; the run still waits for its speeds
+const isSpeeds = (v: unknown): v is TreadmillSpeeds =>
+  isRecord(v) &&
+  Array.isArray(v.repKph) &&
+  v.repKph.every(Number.isFinite) &&
+  (v.repUnit === undefined || v.repUnit === 'mi') &&
+  typeof v.isComplete === 'boolean';
+
+// A bad effort or bad speeds only lose themselves; the run still waits
 const treadmillItem = (v: unknown): ImportState['treadmill'][number] | undefined => {
   if (!isItem(v) || typeof v.planId !== 'string') return;
   if (v.workoutId !== undefined && typeof v.workoutId !== 'string') return;
-  const { effort, ...rest } = v;
-  return { ...(rest as ImportState['treadmill'][number]), ...(isEffort(effort) && { effort }) };
+  const { effort, speeds, ...rest } = v;
+  return {
+    ...(rest as ImportState['treadmill'][number]),
+    ...(isEffort(effort) && { effort }),
+    ...(isSpeeds(speeds) && { speeds }),
+  };
 };
 
 // The entry is only ever compared with the plan's log, so its shape needs no deeper check

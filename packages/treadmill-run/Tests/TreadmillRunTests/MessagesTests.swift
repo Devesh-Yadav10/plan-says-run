@@ -223,11 +223,37 @@ final class RunLinkTests: XCTestCase {
         XCTAssertEqual(link.extra, FinishedStep(durationS: 360, distanceM: 1000))
     }
 
-    func testRefusesImpossibleSteps() {
-        for step in [#"{"durationS":-5,"distanceM":10}"#, #"{"durationS":5,"distanceM":-10}"#] {
-            let text = #"{"version":1,"plannedId":"a","unit":"km","isComplete":true,"steps":[\#(step)]}"#
-            XCTAssertThrowsError(try RunLink(text: text))
+    private func link(
+        plannedId: String = "a", steps: [String] = [#"{"durationS":5,"distanceM":10}"#], extra: String = "null"
+    ) throws -> RunLink {
+        let list = steps.joined(separator: ",")
+        return try RunLink(text: """
+            {"version":1,"plannedId":"\(plannedId)","unit":"km","isComplete":true,"steps":[\(list)],"extra":\(extra)}
+            """)
+    }
+
+    func testRefusesImpossibleSteps() throws {
+        XCTAssertNoThrow(try link(steps: [#"{"durationS":86400,"distanceM":1000000}"#]))
+        for step in [
+            #"{"durationS":-5,"distanceM":10}"#, #"{"durationS":5,"distanceM":-10}"#,
+            #"{"durationS":86401,"distanceM":10}"#, #"{"durationS":5,"distanceM":1000001}"#,
+            #"{"durationS":5,"distanceM":1e999}"#,
+        ] {
+            XCTAssertThrowsError(try link(steps: [step]), step)
+            XCTAssertThrowsError(try link(extra: step), "extra \(step)")
         }
+    }
+
+    func testRefusesMoreStepsThanARunCanHave() throws {
+        let step = #"{"durationS":5,"distanceM":10}"#
+        XCTAssertEqual(try link(steps: Array(repeating: step, count: 200)).steps.count, 200)
+        XCTAssertThrowsError(try link(steps: Array(repeating: step, count: 201)))
+    }
+
+    func testRefusesAnEmptyOrEndlessPlannedId() throws {
+        XCTAssertNoThrow(try link(plannedId: String(repeating: "a", count: 100)))
+        XCTAssertThrowsError(try link(plannedId: ""))
+        XCTAssertThrowsError(try link(plannedId: String(repeating: "a", count: 101)))
     }
 
     func testStaysSmall() throws {

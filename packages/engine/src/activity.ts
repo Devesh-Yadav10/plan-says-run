@@ -118,6 +118,7 @@ const RUN_FIELDS = [
   'date',
   'location',
   'distanceM',
+  'distanceFrom',
   'movingS',
   'elapsedS',
   'ascentM',
@@ -160,6 +161,12 @@ function checkedRunFields(r: Record<string, unknown>, path: string): Omit<RunRec
   const date = isoDate(r.date, `${path}.date`);
   const location = oneOf(r.location, `${path}.location`, ['outdoor', 'indoor'] as const);
   const distanceM = num(r.distanceM, `${path}.distanceM`, 0, Infinity);
+  const distanceFrom =
+    r.distanceFrom === undefined
+      ? undefined
+      : oneOf(r.distanceFrom, `${path}.distanceFrom`, ['speed'] as const);
+  if (distanceFrom !== undefined && location !== 'indoor')
+    fail(`${path}.distanceFrom`, 'is only for an indoor run');
   const elapsedS = num(r.elapsedS, `${path}.elapsedS`, 0, Infinity);
   const movingS = num(r.movingS, `${path}.movingS`, 0, elapsedS);
   const ascentM =
@@ -185,6 +192,7 @@ function checkedRunFields(r: Record<string, unknown>, path: string): Omit<RunRec
     date,
     location,
     distanceM,
+    ...(distanceFrom !== undefined && { distanceFrom }),
     movingS,
     elapsedS,
     ...(ascentM !== undefined && { ascentM }),

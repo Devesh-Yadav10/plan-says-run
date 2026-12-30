@@ -123,7 +123,7 @@ export { undoPlan } from './undo.js';
 export { isStepLabel, runsAhead, watchSchedule, watchWorkout } from './watch.js';
 export { treadmillRun, watchRuns } from './treadmill.js';
 export type { TreadmillRun, TreadmillStep, WatchRun } from './treadmill.js';
-export { importRun, logDay, logTreadmillRun } from './runimport.js';
+export { importRun, importTreadmill, logDay, logTreadmillRun } from './runimport.js';
 export {
   leastToMatch,
   linkableRuns,
@@ -160,7 +160,12 @@ export {
 export { activityLoad, effortLoad, runLoad, trimp } from './load.js';
 export type { LoadHr } from './load.js';
 export { bestEfforts } from './bests.js';
-export { checkedSteps, matchRecording } from './recording.js';
+export {
+  checkedSteps,
+  checkTreadmillResult,
+  matchRecording,
+  treadmillSpeeds,
+} from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export type { ExerciseId } from './strengthLibrary.js';

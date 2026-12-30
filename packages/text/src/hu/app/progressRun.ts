@@ -44,6 +44,7 @@ export function progressRunText(
       onPhone: 'A futás részletes adatai akkor érkeznek meg, amikor megnyitod a telefonodon.',
     },
     source: 'Forrás',
+    speedNote: 'A távot a beállított sebességből számoltuk.',
     missing: RUN_GONE,
 
     reps: {
@@ -67,6 +68,7 @@ export function progressRunText(
       heading: 'Legjobb idők',
       record: 'Egyéni csúcs',
       indoorNote: 'A távot az órád becsülte, ezért ezek nem számítanak rekordnak.',
+      speedNote: 'A távot a beállított sebességből számoltuk, ezért ezek nem számítanak rekordnak.',
     },
 
     heartRate: {

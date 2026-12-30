@@ -45,6 +45,7 @@ export function progressRunText(
       onPhone: 'Die Details dieses Laufs kommen dazu, wenn du ihn auf deinem Telefon öffnest.',
     },
     source: 'Quelle',
+    speedNote: 'Die Distanz kommt aus der eingestellten Geschwindigkeit.',
     missing: RUN_GONE,
 
     reps: {
@@ -69,6 +70,8 @@ export function progressRunText(
       record: 'Dein Rekord',
       indoorNote:
         'Die Distanz kommt von deiner Uhr, deshalb zählen diese Zeiten nicht als Rekorde.',
+      speedNote:
+        'Die Distanz kommt aus der eingestellten Geschwindigkeit, deshalb zählen diese Zeiten nicht als Rekorde.',
     },
 
     heartRate: {

@@ -1,6 +1,7 @@
 import Capacitor
 import Foundation
 import HealthKit
+import TreadmillRun
 import UserNotifications
 import WorkoutKit
 
@@ -210,10 +211,13 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             var unreadable: [JSObject] = []
             for workout in workouts where !handled.contains(workout.uuid.uuidString) {
                 if endedBeforeRecovery(workout.endDate, handledBefore: handledBefore) { continue }
-                // A run started in the Workout app has no plan and no planned steps; one from before a
+                let isFromBeforeReset = startedBeforeReset(workout.startDate, resetAt: resetAt)
+                let own = Self.watchAppRun(workout).read(afterReset: isFromBeforeReset)
+                if own == .lostSession { continue }
+                // WorkoutKit knows no plan of a run our watch app recorded. A run started in the Workout app has no plan and no planned steps; one from before a
                 // reset counts as such, since its plan is deleted.
                 let planId: String?
-                switch try await startedBeforeReset(workout.startDate, resetAt: resetAt)
+                switch try await own.isLinked || isFromBeforeReset
                     ? .notFromPlan : lookUpPlan({ try await workout.workoutPlan }) {
                 case .found(let plan):
                     planId = plan.id.uuidString
@@ -228,7 +232,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                         failed += 1
                     case .giveUp:
                         // Sent whole, so the app records the run without its plan.
-                        guard let run = try await Self.runObject(workout, giveUpTrack: true) else {
+                        guard let run = try await Self.runObject(workout, own, giveUpTrack: true) else {
                             throw RunReadError.trackUnread
                         }
                         unreadable.append(run)
@@ -249,7 +253,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                     }
                 }
                 let giveUpTrack = failedLookupDecision(workoutEnd: workout.endDate, now: Date()) == .giveUp
-                guard var run = try await Self.runObject(workout, giveUpTrack: giveUpTrack) else {
+                guard var run = try await Self.runObject(workout, own, giveUpTrack: giveUpTrack) else {
                     // Not acked, so the workout is tried again on a later pass.
                     failed += 1
                     continue
@@ -298,7 +302,8 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForWorkouts(with: .running),
-                historyEnds(before: before)
+                historyEnds(before: before),
+                try await Self.leavingOut([])
             ])
             let workouts = try await HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [])
                 .result(for: Self.healthStore)
@@ -323,7 +328,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForWorkouts(with: .running),
                 historyEnds(before: before),
-                NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(with: Set(excluding)))
+                try await Self.leavingOut(excluding)
             ])
             let workouts = try await HKSampleQueryDescriptor(
                 predicates: [.workout(predicate)], sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
@@ -331,7 +336,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             ).result(for: Self.healthStore)
             var runs: [JSObject] = []
             for workout in workouts {
-                guard let run = try await Self.runObject(workout, giveUpTrack: true) else {
+                guard let run = try await Self.runObject(workout, Self.watchAppRun(workout), giveUpTrack: true) else {
                     throw RunReadError.trackUnread
                 }
                 runs.append(run)
@@ -522,9 +527,38 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         return activity
     }
 
+    private static func watchAppRun(_ workout: HKWorkout) -> WatchAppRun {
+        let bundleId = workout.sourceRevision.source.bundleIdentifier
+        #if targetEnvironment(simulator)
+        // The UI tests can't write as the watch app
+        if bundleId == "run.plansays.healthseeder", workout.metadata?[LinkKey.metadata] != nil {
+            return PlansaysCapacitorWatch.watchAppRun(from: appId, metadata: workout.metadata, app: appId)
+        }
+        #endif
+        return PlansaysCapacitorWatch.watchAppRun(from: bundleId, metadata: workout.metadata, app: appId)
+    }
+
+    private static var appId: String { Bundle.main.bundleIdentifier ?? "" }
+
+    // Without these ids and every .lostSession. Part of the query, as history is counted and read in pages
+    private static func leavingOut(_ ids: [UUID]) async throws -> NSPredicate {
+        let running = HKQuery.predicateForWorkouts(with: .running)
+        let sources = try await HKSourceQueryDescriptor(predicate: .workout(running)).result(for: healthStore)
+            .filter { isWatchApp($0.bundleIdentifier, of: appId) }
+        var lost: [UUID] = []
+        if !sources.isEmpty {
+            let own = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                running, HKQuery.predicateForObjects(from: Set(sources))
+            ])
+            lost = try await HKSampleQueryDescriptor(predicates: [.workout(own)], sortDescriptors: [])
+                .result(for: healthStore).filter { watchAppRun($0) == .lostSession }.map(\.uuid)
+        }
+        return NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(with: Set(ids + lost)))
+    }
+
     // The run as the web app reads it, without its plan id and steps; nil when its track could
     // not be read and giveUpTrack is false, so the caller tries again later.
-    private static func runObject(_ workout: HKWorkout, giveUpTrack: Bool) async throws -> JSObject? {
+    private static func runObject(_ workout: HKWorkout, _ own: WatchAppRun, giveUpTrack: Bool) async throws -> JSObject? {
         let pauses = Self.pauses(of: workout)
         let source = workout.sourceRevision.source
         var run: JSObject = [
@@ -537,6 +571,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             "elapsedS": workout.endDate.timeIntervalSince(workout.startDate),
             "source": ["bundleId": source.bundleIdentifier, "name": source.name]
         ]
+        if case .linked(let link) = own { run["treadmill"] = treadmillObject(link) }
         let climbed = climb(workout.metadata)
         if let ascent = climbed.ascentM { run["ascentM"] = ascent }
         if let descent = climbed.descentM { run["descentM"] = descent }

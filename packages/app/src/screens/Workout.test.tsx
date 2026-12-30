@@ -504,6 +504,29 @@ describe('Workout logging', () => {
     expect(pressed('Effort', '8')).toBe('true');
   });
 
+  it('asks only how a treadmill run felt when our watch app gave all its speeds', () => {
+    render(
+      <Workout
+        plan={benchmark}
+        date="2026-12-01"
+        id={CRUISE}
+        {...props}
+        pendingTreadmill={[
+          {
+            planId: 'p1',
+            plannedId: CRUISE,
+            sessionId: CRUISE,
+            date: '2026-11-26',
+            speeds: { repKph: [11.8, 11.6, 11.4], isComplete: true },
+          },
+        ]}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Add your treadmill speeds' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'How did it feel?' }));
+    expect(screen.getByRole('dialog', { name: 'Log run' }).textContent).toContain('11.8');
+  });
+
   it('takes the speeds of a treadmill run done before its planned day', () => {
     render(
       <Workout

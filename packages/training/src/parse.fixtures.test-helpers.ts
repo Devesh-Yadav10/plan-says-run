@@ -143,6 +143,25 @@ const importInput: ImportInput = {
       descentM: 12,
       date: second.date,
     },
+    {
+      workoutId: 'w3',
+      source: { bundleId: 'run.plansays.watch', name: 'Plan Says Run' },
+      start: `${TODAY}T08:00:00.000Z`,
+      end: `${TODAY}T08:30:00.000Z`,
+      indoor: true,
+      distanceM: 5000,
+      movingS: 1800,
+      elapsedS: 1800,
+      steps: [],
+      track: [],
+      treadmill: {
+        plannedId: 'gone',
+        unit: 'km',
+        steps: [{ durationS: 1800, distanceM: 5000 }],
+        isComplete: true,
+      },
+      date: TODAY,
+    },
   ],
   unreadable: [
     {
@@ -169,7 +188,15 @@ const importInput: ImportInput = {
       entry: { sessionId: first.id, date: first.date, status: 'done', runId: 'w0', effort: 4 },
     },
   ],
-  treadmill: [{ planId: 'c1', plannedId: 'gone', date: first.date, workoutId: 'w9', effort: 3 }],
+  treadmill: [
+    { planId: 'c1', plannedId: 'gone', date: first.date, workoutId: 'w9', effort: 3 },
+    {
+      planId: 'c1',
+      plannedId: 'gone-too',
+      date: first.date,
+      speeds: { repKph: [11.8, 11.4], repUnit: 'mi', isComplete: false },
+    },
+  ],
   efforts: [{ workoutId: 'w0', effort: 6 }],
   moveEntryId: 'm1',
 };

@@ -84,9 +84,9 @@ function dismissed(plan: Plan, op: Dismissal): Plan {
   }
 }
 
-// Treadmill speeds typed for a recorded run also go into that run's snapshot; speeds the snapshot
+// Treadmill speeds logged for a recorded run also go into that run's snapshot; speeds the snapshot
 // cannot take leave the run as it is, with a warning
-function withTypedSpeeds(
+function withLoggedSpeeds(
   runs: readonly RunSummary[],
   log: SessionLog | undefined,
 ): { runs: readonly RunSummary[]; warnings: string[] } {
@@ -100,7 +100,7 @@ function withTypedSpeeds(
   } catch (e) {
     if (!(e instanceof InvalidRequestError)) throw e;
     // The phone logs it, so it names no run
-    return { runs, warnings: ['A run keeps its details without the typed speeds'] };
+    return { runs, warnings: ['A run keeps its details without its speeds'] };
   }
   return { runs: runs.map((r) => (r === record ? withSpeeds : r)), warnings: [] };
 }
@@ -359,7 +359,17 @@ function imported(
   if (next !== undefined) after = withNext(after, next);
   const base = after === chain ? doc : written(doc, after, op.today, cause);
   const held = doc.runs.map((r) => (replaced.has(r.id) ? withoutPlanned(r) : r));
-  return { doc: { ...base, runs: withRuns(held, outcome.records) }, outcome };
+  // A run that waited gets the speeds it is logged with now
+  let runs: readonly RunSummary[] = withRuns(held, outcome.records);
+  const warnings = [...outcome.warnings];
+  for (const id of outcome.logged) {
+    for (const plan of [current, next]) {
+      const updated = withLoggedSpeeds(runs, plan && logFor(plan, id));
+      runs = updated.runs;
+      warnings.push(...updated.warnings);
+    }
+  }
+  return { doc: { ...base, runs }, outcome: { ...outcome, warnings } };
 }
 
 function logged(
@@ -372,7 +382,7 @@ function logged(
   const day = op.waiting.includes(entry.sessionId) ? logDay(entry.date, op.today) : op.today;
   const plan = logSession(chain.current.plan, entry, day);
   const after = withCurrent(chain, updatePlan(chain.current, plan), unitOf(doc));
-  const { runs, warnings } = withTypedSpeeds(doc.runs, logFor(plan, entry.sessionId));
+  const { runs, warnings } = withLoggedSpeeds(doc.runs, logFor(plan, entry.sessionId));
   return { doc: { ...written(doc, after, op.today), runs }, outcome: { kind: 'log', warnings } };
 }
 

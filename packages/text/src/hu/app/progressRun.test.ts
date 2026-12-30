@@ -18,6 +18,7 @@ it('has the labels of the page', () => {
     trackUnreadable: 'A futás részletes adatait nem sikerült beolvasni.',
     source: 'Forrás',
     missing: 'Ez a futás már nincs meg.',
+    speedNote: 'A távot a beállított sebességből számoltuk.',
     reps: {
       heading: 'Terv és valóság',
       column: { rep: 'Ismétlés', pace: 'Tempó', target: 'Cél', result: 'Eredmény' },
@@ -33,6 +34,7 @@ it('has the labels of the page', () => {
       heading: 'Legjobb idők',
       record: 'Egyéni csúcs',
       indoorNote: 'A távot az órád becsülte, ezért ezek nem számítanak rekordnak.',
+      speedNote: 'A távot a beállított sebességből számoltuk, ezért ezek nem számítanak rekordnak.',
     },
     heartRate: { heading: 'Pulzus', average: 'Átlag', max: 'Max.' },
     zones: {

@@ -26,7 +26,7 @@ import type { CoachData } from '../src/data.js';
 // The second is in files up to app version 1.0.1
 const FORMATS: readonly unknown[] = ['plansays-export', 'openrun-export'];
 const FIRST_VERSION = 5; // the ones before are from test versions
-const LATEST_VERSION = 9;
+const LATEST_VERSION = 10;
 const SOURCES = ['timeTrial', 'tuneUp', 'training'];
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>

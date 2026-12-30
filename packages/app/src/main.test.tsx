@@ -139,7 +139,7 @@ describe('a launch in a browser', () => {
   it('marks an empty browser and opens the app', async () => {
     await launch();
     screen.getByText('the app');
-    expect(web()).toEqual({ [FORMAT]: '9' });
+    expect(web()).toEqual({ [FORMAT]: '10' });
   });
 
   it.each([
@@ -183,7 +183,7 @@ describe('a launch in a browser', () => {
   });
 
   it('sweeps orphan tracks of marked data', async () => {
-    seedWeb({ ...OLD, [FORMAT]: '9' });
+    seedWeb({ ...OLD, [FORMAT]: '10' });
     await launch();
     screen.getByText('the app');
     expect(web()).not.toHaveProperty('plansays.track.gone');
@@ -215,7 +215,7 @@ describe('a launch in a browser', () => {
 
     await launch();
     screen.getByText('the app');
-    expect(web()).toEqual({ [FORMAT]: '9', 'other.app': 'x' });
+    expect(web()).toEqual({ [FORMAT]: '10', 'other.app': 'x' });
   });
 
   it('reloads instead of deleting when another tab replaced the old data meanwhile', async () => {
@@ -225,7 +225,7 @@ describe('a launch in a browser', () => {
     // The other tab deleted it, set up again and trained
     localStorage.clear();
     const trained = {
-      [FORMAT]: '9',
+      [FORMAT]: '10',
       'plansays.plan': '{"version":3,"plan":{},"history":[]}',
       'plansays.runSummaries': '[{"id":"new"}]',
       'plansays.track.new': '[]',
@@ -239,7 +239,7 @@ describe('a launch in a browser', () => {
   });
 
   it('only asks for an update when the data is newer', async () => {
-    const newer = { ...OLD, [FORMAT]: '10' };
+    const newer = { ...OLD, [FORMAT]: '11' };
     seedWeb(newer);
     await launch();
     screen.getByRole('heading', { level: 1, name: NEWER_TITLE });
@@ -278,13 +278,13 @@ describe('a launch on iOS', () => {
     let onDisk: string | undefined;
     app.rendered.mockImplementationOnce(() => (onDisk = files.get(path(FORMAT))));
     await launch();
-    expect(onDisk).toBe('9');
+    expect(onDisk).toBe('10');
   });
 
   it('has the recordings of waiting changes before the app opens, and removes those of no change', async () => {
     const point = { t: 1, d: 2 };
     seedFiles({
-      [FORMAT]: '9',
+      [FORMAT]: '10',
       'plansays.runSummaries': '[]',
       'plansays.sync': JSON.stringify({
         queue: [
@@ -339,13 +339,13 @@ describe('a launch on iOS', () => {
 
     await launch();
     screen.getByText('the app');
-    expect([...files]).toEqual([[path(FORMAT), '9']]);
+    expect([...files]).toEqual([[path(FORMAT), '10']]);
   });
 
   it.each(['plansays.plan', FORMAT])(
     'opens the app and writes no format when %s cannot be read',
     async (failing) => {
-      seedFiles(failing === FORMAT ? { ...OLD, [FORMAT]: '9' } : OLD);
+      seedFiles(failing === FORMAT ? { ...OLD, [FORMAT]: '10' } : OLD);
       const before = new Map(files);
       const read = fs.readFile.getMockImplementation();
       if (!read) throw new Error('no read');
@@ -377,7 +377,7 @@ describe('a launch on iOS', () => {
     app.rendered.mockClear();
     await launch();
     expect(app.rendered).toHaveBeenCalled();
-    expect(files.get(path(FORMAT))).toBe('9');
+    expect(files.get(path(FORMAT))).toBe('10');
     expect(files.has(path('plansays.plan'))).toBe(true);
   });
 
@@ -402,13 +402,13 @@ describe('a launch on iOS', () => {
     const file = readRestoreFile(JSON.stringify(exampleJson), '2026-12-16') as RestoreFile;
     expect(await runRestore(file, new Date('2026-12-16T12:00:00'))).toBe('restored');
     await launch();
-    expect(files.get(path(FORMAT))).toBe('9');
+    expect(files.get(path(FORMAT))).toBe('10');
     expect(files.has(path('plansays.plan'))).toBe(true);
   });
 
   it('gives an Android phone the stored theme, which a backup brings without the phone’s copy', async () => {
     const { AppSettings } = await import('@plansays/capacitor-watch');
-    seedFiles({ [FORMAT]: '9', 'plansays.theme': 'dark' });
+    seedFiles({ [FORMAT]: '10', 'plansays.theme': 'dark' });
     await launch();
     expect(AppSettings.setTheme).not.toHaveBeenCalled();
     native.platform = 'android';
@@ -419,7 +419,7 @@ describe('a launch on iOS', () => {
   it('leaves the theme of an Android phone alone when the stored one cannot be read', async () => {
     const { AppSettings } = await import('@plansays/capacitor-watch');
     native.platform = 'android';
-    seedFiles({ [FORMAT]: '9', 'plansays.theme': 'dark' });
+    seedFiles({ [FORMAT]: '10', 'plansays.theme': 'dark' });
     const read = fs.readFile.getMockImplementation();
     if (!read) throw new Error('no read');
     fs.readFile.mockImplementation(async (options) => {
@@ -444,6 +444,6 @@ describe('a launch on iOS', () => {
     expect(await runWipe()).toBe('deleted');
     fs.writeFile.mockImplementation(write);
     await launch();
-    expect([...files]).toEqual([[path(FORMAT), '9']]);
+    expect([...files]).toEqual([[path(FORMAT), '10']]);
   });
 });

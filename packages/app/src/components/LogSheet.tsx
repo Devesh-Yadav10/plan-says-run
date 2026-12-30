@@ -87,6 +87,8 @@ type LogStart = {
   initialWhere: Where;
   // The Watch rating of a treadmill run waiting for its speeds
   initialEffort?: number;
+  // The speeds our watch app knows of such a run
+  initialSpeeds?: Speeds;
   // The Watch run this log was recorded from.
   runId?: string;
 };
@@ -100,6 +102,9 @@ export const logStart = (
 ): LogStart => ({
   initialWhere: pending || treadmill ? 'treadmill' : 'outdoors',
   ...(pending?.effort !== undefined && { initialEffort: pending.effort }),
+  ...(pending?.speeds && {
+    initialSpeeds: speedsIn(pending.speeds.repKph, pending.speeds.repUnit ?? 'km'),
+  }),
   ...(pending?.workoutId !== undefined &&
     runIds.includes(pending.workoutId) && { runId: pending.workoutId }),
 });
@@ -112,7 +117,18 @@ type OnSave =
 
 export const LogSheet: FC<
   LogStart & OnSave & { plan: Plan; run: RunSession; onClose: () => void }
-> = ({ plan, run, initialWhere, initialEffort, runId, onLog, onLink, runDate, onClose }) => {
+> = ({
+  plan,
+  run,
+  initialWhere,
+  initialEffort,
+  initialSpeeds,
+  runId,
+  onLog,
+  onLink,
+  runDate,
+  onClose,
+}) => {
   const unit = useUnit();
   const text = useText();
   const words = text.adjust.log;
@@ -125,14 +141,14 @@ export const LogSheet: FC<
   const [where, setWhere] = useState<Where>(saved?.where ?? initialWhere);
   const [effort, setEffort] = useState(saved?.effort ?? initialEffort);
   const [skipReason, setSkipReason] = useState(saved?.skipReason);
-  const [speeds, setSpeeds] = useState<Speeds>(() =>
-    saved?.repKph
-      ? speedsIn(saved.repKph, saved.repUnit ?? 'km')
-      : speedsIn(
-          reps.map((r) => r.plannedKph),
-          unit,
-        ),
-  );
+  const [speeds, setSpeeds] = useState<Speeds>(() => {
+    if (saved?.repKph) return speedsIn(saved.repKph, saved.repUnit ?? 'km');
+    if (initialSpeeds?.repKph.length === reps.length) return initialSpeeds;
+    return speedsIn(
+      reps.map((r) => r.plannedKph),
+      unit,
+    );
+  });
   const savedOutdoors = saved?.where === 'outdoors' ? saved.repKph : undefined;
   const [withPaces, setWithPaces] = useState(savedOutdoors !== undefined);
   // In km/h whatever the unit, as a log takes a speed run outdoors only on the km/h grid

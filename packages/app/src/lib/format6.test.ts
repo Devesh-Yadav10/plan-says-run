@@ -38,7 +38,7 @@ it('the start times on a phone are read as they are', () => {
   const storage = storageOf(phone);
   const setItem = vi.fn(() => true);
   expect(checkStoredFormat({ ...storage, setItem })).toBe('ok');
-  expect(setItem.mock.calls).toEqual([['plansays.format', '9']]);
+  expect(setItem.mock.calls).toEqual([['plansays.format', '10']]);
   expect(loadTrainingDocument(storage, today).doc.startTimes).toEqual(
     JSON.parse(phone[START_TIMES_KEY] ?? ''),
   );
