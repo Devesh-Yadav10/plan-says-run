@@ -77,6 +77,16 @@ describe('sync state', () => {
     },
   );
 
+  it('keeps the mark of a phone that lacks tracks, which can only be true', () => {
+    const storage = memoryStorage();
+    saveSyncState(storage, { ...state, lacksTracks: true });
+    expect(loadSyncState(storage, today)).toEqual({ ...state, lacksTracks: true });
+    const other = storedWith((raw) => {
+      raw.lacksTracks = 'yes';
+    });
+    expect(loadSyncState(other, today)).toBe('unreadable');
+  });
+
   it('nothing stored loads undefined', () => {
     expect(loadSyncState(memoryStorage(), today)).toBeUndefined();
   });

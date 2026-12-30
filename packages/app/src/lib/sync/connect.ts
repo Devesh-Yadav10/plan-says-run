@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import type { TrackPoint } from '@plansays/engine';
 import type { ConnectProblem } from '@plansays/text';
+import { MAX_UPLOAD_BYTES } from '@plansays/training';
 import type { TrainingDocument } from '@plansays/training';
 import { forgetReplacedHealth } from '../health/forget';
 import { BACKFILL_KEY } from '../import/backfill';
@@ -11,7 +12,7 @@ import { loadTrack } from '../runStore';
 import { flushStorage } from '../storage';
 import type { TrackStore } from '../trackStore';
 import type { TrainingStore } from '../trainingStore';
-import { checkAddress } from './client';
+import { checkAddress, uploadBytes } from './client';
 import type { Client } from './client';
 import { hasTraining, summaryOf } from './controller';
 import type { ServerConnectPlugin } from './serverConnect';
@@ -34,7 +35,7 @@ export type ConnectDeps = {
   plugin: ServerConnectPlugin;
   store: Pick<TrainingStore, 'doc'>;
   storage: PlanStorage & { loaded(): boolean };
-  tracks: Pick<TrackStore, 'read'>;
+  tracks: Pick<TrackStore, 'read' | 'write'>;
   now: () => string;
   newId: () => string;
   // The language in use with the region, such as "hu-HU"
@@ -113,9 +114,8 @@ export function readCallback(url: string, sentState: string): { code: string } |
 type Tracks = ReadonlyMap<string, TrackPoint[]>;
 
 // Kept in memory between a choose result and finishChoice, the key with it: a flow never reads
-// its bearer from the Keychain, which another connect may have written meanwhile.
-// tracks: those the account held before it was cleared, for a retry
-let pending: { address: string; account: string; key: string; tracks?: Tracks } | undefined;
+// its bearer from the Keychain, which another connect may have written meanwhile
+let pending: { address: string; account: string; key: string } | undefined;
 // One connect or finishChoice at a time
 let running = false;
 
@@ -130,21 +130,25 @@ type Download = { generation: string } & Confirmed;
 
 const nameOf = (e: unknown): string => (e instanceof Error ? e.name : typeof e);
 
-// elsewhere: the server's, for a run whose track is not on this phone. Android's cloud backup leaves
-// the tracks out
+// elsewhere: the server's, for a run whose track is not on this phone, as a cloud backup leaves the
+// tracks out. lacking: those taken from there
 async function phoneTracks(
   deps: ConnectDeps,
   doc: TrainingDocument,
-  elsewhere: Tracks = new Map(),
-) {
+  elsewhere: Tracks,
+): Promise<{ tracks: Tracks; lacking: Tracks }> {
   const tracks = new Map<string, TrackPoint[]>();
+  const lacking = new Map<string, TrackPoint[]>();
   for (const run of doc.runs) {
     if (!run.hasTrack) continue;
     // One that is missing or damaged everywhere goes without. Rejects when a file can't be read
-    const track = (await loadTrack(deps.tracks, run.id)) ?? elsewhere.get(run.id);
-    if (track !== undefined) tracks.set(run.id, track);
+    const own = await loadTrack(deps.tracks, run.id);
+    const track = own ?? elsewhere.get(run.id);
+    if (track === undefined) continue;
+    tracks.set(run.id, track);
+    if (own === undefined) lacking.set(run.id, track);
   }
-  return tracks;
+  return { tracks, lacking };
 }
 
 async function serverTracks(
@@ -172,28 +176,39 @@ const stateOf = (
   syncedAt: deps.now(),
 });
 
-// clear: the account holds a document, which the upload would refuse. tracks: those the
-// account holds, or held before it was cleared
+// clear: the account holds a document, which the upload would refuse. held: the account's tracks
 async function upload(
   s: Session,
   deps: ConnectDeps,
   clear: boolean,
-  tracks?: Tracks,
+  held: Tracks = new Map(),
 ): Promise<ConnectResult> {
-  // All that is sent is read first, so nothing here can fail once the account is empty
+  // All that is sent is read and measured first, so nothing here can fail once the account is empty
   const doc = deps.store.doc();
-  let sent: Tracks;
+  let sent: Awaited<ReturnType<typeof phoneTracks>>;
   try {
-    sent = await phoneTracks(deps, doc, tracks);
+    sent = await phoneTracks(deps, doc, held);
   } catch (e) {
     console.error('Could not read a track to upload', nameOf(e));
     return failed('unreadableHere');
+  }
+  if (uploadBytes(doc, sent.tracks) > MAX_UPLOAD_BYTES) return failed('tooLarge');
+  // Once the account is empty, this phone may be the only place that has them
+  try {
+    for (const [id, track] of sent.lacking) {
+      // A newer one can have come in meanwhile
+      if ((await loadTrack(deps.tracks, id)) !== undefined) continue;
+      await deps.tracks.write(id, JSON.stringify(track));
+    }
+  } catch (e) {
+    console.error("Could not save the server's tracks before the upload", nameOf(e));
+    return failed('detailsNotSaved');
   }
   if (clear) {
     const cleared = await s.client.clear();
     if (cleared !== 'cleared') return failed(cleared);
   }
-  const done = await s.client.upload(doc, sent);
+  const done = await s.client.upload(doc, sent.tracks);
   if ('status' in done) return failed(done.status);
   const state = stateOf(s, deps, { generation: done.generation, version: 0, doc });
   // A failed save keeps the state in memory, as the controller does; its next change saves it whole
@@ -384,20 +399,18 @@ export async function resumeChoice(
 ): Promise<void> {
   const { key } = await deps.plugin.getKey();
   if (key === undefined) throw new Error('No device key is stored for the connected server');
-  const isSame = pending?.address === c.address && pending.account === c.account;
-  const tracks = isSame ? pending?.tracks : undefined;
-  pending = { address: c.address, account: c.account, key, ...(tracks && { tracks }) };
+  pending = { address: c.address, account: c.account, key };
 }
 
 async function finishOnce(keep: 'phone' | 'server', deps: ConnectDeps): Promise<ConnectResult> {
   if (pending === undefined) throw new Error('No connect is waiting for a choice');
-  const { address, account, key, tracks: kept } = pending;
+  const { address, account, key } = pending;
   const s: Session = { address, account, key, client: deps.client(address, key) };
   const got = await s.client.document();
   if ('status' in got && got.status !== 'empty') return failed(got.status);
   // Cleared on another device meanwhile, or by an attempt that failed after it: only the phone has
   // training
-  if ('status' in got) return upload(s, deps, false, kept);
+  if ('status' in got) return upload(s, deps, false);
 
   if (keep === 'server') {
     const saved = await exported(() => deps.exportPhone());
@@ -408,7 +421,6 @@ async function finishOnce(keep: 'phone' | 'server', deps: ConnectDeps): Promise<
   if ('status' in tracks) return failed(tracks.status);
   const saved = await exported(() => deps.exportServer(got.doc, tracks));
   if (saved !== true) return saved;
-  pending = { address, account, key, tracks };
   return upload(s, deps, true, tracks);
 }
 

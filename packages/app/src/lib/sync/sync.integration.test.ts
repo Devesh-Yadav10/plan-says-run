@@ -249,6 +249,7 @@ const syncDeps = (phone: Phone): SyncDeps => ({
   replaceAll: replaceAllOf(phone),
   onError: (e) => phone.errors.push(e),
   recordings: recordingStore(() => phone.tracks),
+  tracks: () => phone.tracks,
 });
 
 const exports = { phone: 0, server: 0 };
@@ -870,6 +871,20 @@ describe('sync against the real server', () => {
       expect(doc.unit).toBe('km');
       expect(doc.runs.filter((r) => r.id === 'run-waiting')).toHaveLength(1);
       expect(phone.restarts).toBe(0);
+    });
+
+    it('gets the tracks back that the cloud backup left out', async () => {
+      const { phone, again } = await restored();
+      const had = await phone.tracks.list();
+      const ids = had.filter((id) => !id.startsWith('waiting.'));
+      for (const id of had) await phone.tracks.remove(id);
+      expect(ids.length).toBeGreaterThan(0);
+      await again();
+      await phone.sync.resume();
+      for (const id of ids.filter((id) => exampleTracks.has(id))) {
+        expect(JSON.parse((await phone.tracks.read(id)) ?? 'null')).toEqual(exampleTracks.get(id));
+      }
+      expect(phone.storage.getItem(SYNC_KEY)).not.toContain('lacksTracks');
     });
 
     it('sends nothing to another account, also after a restart halfway', async () => {

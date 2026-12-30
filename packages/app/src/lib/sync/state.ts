@@ -105,6 +105,7 @@ function checkState(v: unknown, today: IsoDate, recordings: Kept): SyncState {
   const hold = o.hold === undefined ? undefined : checkHold(o.hold);
   if (hold?.kind === 'recheck' && !ids.has(hold.id)) fail('hold id');
   if (o.noKey !== undefined && o.noKey !== true) fail('noKey');
+  if (o.lacksTracks !== undefined && o.lacksTracks !== true) fail('lacksTracks');
   return {
     connection: checkConnection(o.connection),
     confirmed: {
@@ -116,6 +117,7 @@ function checkState(v: unknown, today: IsoDate, recordings: Kept): SyncState {
     ...(hold !== undefined && { hold }),
     ...(o.syncedAt !== undefined && { syncedAt: instant(o.syncedAt, 'syncedAt') }),
     ...(o.noKey === true && { noKey: true }),
+    ...(o.lacksTracks === true && { lacksTracks: true }),
   };
 }
 

@@ -4,6 +4,8 @@ import type { SyncedChange } from '@plansays/text';
 import { applyOperation, fingerprint, recordsToStore, trackToStore } from '@plansays/training';
 import type { Operation, TrainingDocument } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
+import { loadTrack } from '../runStore';
+import type { TrackStore } from '../trackStore';
 import { trackJson, trackedIds } from '../trainingStore';
 import type { TrainingStore } from '../trainingStore';
 import { isAtLeast } from '../version';
@@ -62,6 +64,7 @@ export type SyncDeps = {
   // An unexpected error in a run; the run has stopped syncing until syncNow
   onError: (e: unknown) => void;
   recordings: RecordingStore;
+  tracks: () => Pick<TrackStore, 'read' | 'write'>;
 };
 
 // A change made while a sync was retired, with what was shown before and after it
@@ -81,7 +84,8 @@ export type Sync = {
   changed(op: Operation, seen?: TrainingDocument): void;
   // Catches up, then sends until the queue is empty, held, or stopped by an error
   syncNow(): Promise<void>;
-  // After the runner signed in to this account again: syncs as before the key was missing
+  // After the runner signed in to this account again: syncs as before the key was missing, and
+  // fetches the tracks this phone lacks
   resume(): Promise<void>;
   // before: the confirmed plan, the server's before the change once caught up; after: the
   // server's plan with the change
@@ -619,6 +623,56 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     if (['updateServer', 'updateApp', 'broken'].includes(hold?.kind ?? '')) commit(rest);
   }
 
+  // The runs whose track is here or nowhere, since this app started
+  const settled = new Set<string>();
+
+  // Fetches the tracks this phone lacks, once nothing waits to be sent. Whatever fails keeps the mark, and
+  // the next pass goes on from there; the sync itself goes on as if nothing happened
+  async function fetchTracks(): Promise<void> {
+    if (!state?.lacksTracks || state.queue.length > 0) return;
+    const failed = (what: string, why: string) =>
+      console.warn(`Could not ${what} a track this phone lacks`, why);
+    let isComplete = true;
+    for (const id of trackedIds(state.confirmed.doc)) {
+      if (settled.has(id)) continue;
+      try {
+        if ((await loadTrack(deps.tracks(), id)) !== undefined) {
+          settled.add(id);
+          continue;
+        }
+      } catch (e) {
+        failed('look for', errorName(e));
+        isComplete = false;
+        continue;
+      }
+      let what = 'fetch';
+      try {
+        const track = await client.track(id);
+        // A change made meanwhile goes first, and can have brought a newer track
+        if (state === undefined || retired !== undefined || again) return;
+        if (Array.isArray(track)) {
+          what = 'save';
+          await deps.tracks().write(id, JSON.stringify(track));
+        } else if (track.status === 'invalid' || track.status === 'updateApp') {
+          failed(what, track.status);
+          isComplete = false;
+          continue;
+        } else {
+          failed(what, track.status);
+          // The server lacks it too, so it is not asked for again
+          if (track.status !== 'notFound') return;
+        }
+      } catch (e) {
+        return failed(what, errorName(e));
+      }
+      settled.add(id);
+    }
+    if (state === undefined || again || !isComplete) return;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { lacksTracks, ...rest } = state;
+    commit(rest);
+  }
+
   async function pass(): Promise<void> {
     // Not even to look for a key: the one stored by now may be another account's
     if (state?.noKey) return;
@@ -630,7 +684,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     for (;;) {
       if (state === undefined || choosing !== undefined) return;
       const entry = nextToSend(state);
-      if (entry === undefined) return;
+      if (entry === undefined) return fetchTracks();
       const answer = await client.send(entry, state.connection.generation, state.confirmed);
       if (!(await handle(entry, answer))) return;
     }
@@ -720,7 +774,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     resume() {
       if (state !== undefined) {
         const { noKey, ...rest } = state;
-        if (noKey) commit(rest);
+        if (noKey) commit({ ...rest, lacksTracks: true });
       }
       return syncNow();
     },

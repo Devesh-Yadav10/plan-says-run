@@ -42,6 +42,9 @@ export type SyncState = {
   readonly syncedAt?: string; // ISO instant of the last answer that left nothing to send
   // The key was missing: nothing is sent until the runner signs in to this account again
   readonly noKey?: true;
+  // Signed in to this account again: a cloud backup leaves the tracks out, so those missing here are
+  // still to be fetched
+  readonly lacksTracks?: true;
 };
 
 // One side of the which-training-to-keep question

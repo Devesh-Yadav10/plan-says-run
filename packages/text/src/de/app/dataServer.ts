@@ -27,6 +27,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
     'Die Exportdatei ließ sich nicht speichern, deshalb wurde nichts geändert. Versuche es erneut.',
   notReplaced:
     'Das Training auf diesem Telefon ließ sich nicht ersetzen, deshalb wurde nichts geändert.',
+  detailsNotSaved:
+    'Die Details zu deinen Läufen auf dem Server ließen sich auf diesem Telefon nicht speichern, deshalb wurde nichts geändert. Versuche es erneut.',
   busy: 'Plan Says Run stellt gerade schon eine Verbindung her. Warte, bis das fertig ist.',
   unknown: 'Das Verbinden hat nicht geklappt. Versuche es erneut.',
   // The answers of the server

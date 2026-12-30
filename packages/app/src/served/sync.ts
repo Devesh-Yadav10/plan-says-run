@@ -1,4 +1,4 @@
-import { readWriteStorage } from '../lib/storage';
+import { readWriteStorage, trackStore } from '../lib/storage';
 import { createClient } from '../lib/sync/client';
 import { createSync } from '../lib/sync/controller';
 import type { Sync, SyncDeps } from '../lib/sync/controller';
@@ -22,5 +22,6 @@ export function createServedSync(
     onError: (e) => console.error('Sync stopped', e instanceof Error ? e.name : typeof e),
     // The page keeps its sync state in memory only
     recordings: { write: () => Promise.resolve(), remove: () => Promise.resolve() },
+    tracks: trackStore,
   });
 }

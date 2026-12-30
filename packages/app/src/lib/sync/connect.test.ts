@@ -1,5 +1,5 @@
 import type { ActivityRecord, IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
-import { applyOperation, emptyDocument, makeOperation } from '@plansays/training';
+import { MAX_UPLOAD_BYTES, applyOperation, emptyDocument, makeOperation } from '@plansays/training';
 import type { TrainingDocument } from '@plansays/training';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
@@ -11,6 +11,7 @@ import { PAST_KEY } from '../intervals/past';
 import { createPause } from '../intervals/pause';
 import { RUNS_KEY, createRunsCheck } from '../intervals/runs';
 import type { PlanStorage } from '../planStore';
+import { uploadBytes } from './client';
 import type { Client } from './client';
 import {
   abandonChoice,
@@ -187,13 +188,20 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
     calls.push('replaceAll');
     return Promise.resolve();
   });
+  // The tracks on the phone, by run id
+  const files = new Map([['phone-run', JSON.stringify(track)]]);
   const deps = {
     client: vi.fn((_address: string, key?: string) => bound(key)),
     plugin,
     store: { doc: () => o.phone ?? emptyDocument },
     storage,
     tracks: {
-      read: (id: string) => Promise.resolve(id === 'phone-run' ? JSON.stringify(track) : undefined),
+      read: (id: string) => Promise.resolve(files.get(id)),
+      write: vi.fn<ConnectDeps['tracks']['write']>((id, data) => {
+        calls.push(`write ${id}`);
+        files.set(id, data);
+        return Promise.resolve();
+      }),
     },
     now: () => later,
     newId: () => 'state-1',
@@ -208,7 +216,7 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
     replaceAll,
     language: () => 'hu-HU',
   } satisfies ConnectDeps;
-  return { client, plugin, storage, replaceAll, deps, calls, bearers };
+  return { client, plugin, storage, replaceAll, deps, calls, bearers, files };
 }
 
 const server: Server = { generation: 'gen-1', version: 7, doc: serverDoc };
@@ -945,8 +953,10 @@ describe('failures while finishing the choice', () => {
 
   describe('with a run whose track only the server has', () => {
     const both = withRun(phoneDoc, 'server-run');
-    const phoneOnly = new Map([['phone-run', track]]);
-    const all = new Map([...phoneOnly, ['server-run', track]]);
+    const all = new Map([
+      ['phone-run', track],
+      ['server-run', track],
+    ]);
 
     it.each([
       ['the upload fails after the clear', 'upload'],
@@ -979,26 +989,87 @@ describe('failures while finishing the choice', () => {
       expect(client.upload).toHaveBeenLastCalledWith(both, all);
     });
 
-    it.each([
-      ['another server', { address: 'https://other.example.com', account: 'Ana' }],
-      ['another account', { address, account: 'Ben' }],
-    ])('the track is not sent to %s', async (_, connection) => {
-      const { client, deps } = setup({ phone: both, server });
-      await resumeChoice({ address, account: 'Ana' }, deps);
-      client.upload.mockResolvedValueOnce({ status: 'offline' });
-      expect((await finishChoice('phone', deps)).kind).toBe('failed');
-      await resumeChoice(connection, deps);
+    it('is on the phone before the account is cleared', async () => {
+      const { calls, files, deps } = setup({ phone: both, server });
+      await connect(address, deps);
       expect((await finishChoice('phone', deps)).kind).toBe('connected');
-      expect(client.upload).toHaveBeenLastCalledWith(both, phoneOnly);
+      expect(calls.slice(calls.indexOf('exportServer') + 1)).toEqual([
+        'write server-run',
+        'clear',
+        'upload',
+      ]);
+      expect(files.get('server-run')).toBe(JSON.stringify(track));
     });
 
-    it('the track is not sent to a server the runner signs in to anew', async () => {
+    it('a track that came in while the others were read is not replaced', async () => {
+      const newer = JSON.stringify([...track, { t: 120, d: 400 }]);
+      const { files, deps } = setup({ phone: withRun(both, 'last-run'), server });
+      await connect(address, deps);
+      const read = deps.tracks.read;
+      deps.tracks.read = async (id) => {
+        if (id === 'last-run') files.set('server-run', newer);
+        return read(id);
+      };
+      expect((await finishChoice('phone', deps)).kind).toBe('connected');
+      expect(files.get('server-run')).toBe(newer);
+    });
+
+    it('a new sign-in still sends it after the app was closed halfway', async () => {
       const { client, deps } = setup({ phone: both, server });
       await connect(address, deps);
       client.upload.mockResolvedValueOnce({ status: 'offline' });
       expect((await finishChoice('phone', deps)).kind).toBe('failed');
-      expect((await connect('https://other.example.com', deps)).kind).toBe('connected');
-      expect(client.upload).toHaveBeenLastCalledWith(both, phoneOnly);
+      await abandonChoice(deps);
+      expect((await connect(address, deps)).kind).toBe('connected');
+      expect(client.upload).toHaveBeenLastCalledWith(both, all);
+    });
+
+    it('the server stays as it was when the track can’t be saved here', async () => {
+      const { client, deps } = setup({ phone: both, server });
+      await connect(address, deps);
+      deps.tracks.write.mockRejectedValueOnce(new Error('disk full'));
+      expect(await finishChoice('phone', deps)).toEqual({
+        kind: 'failed',
+        problem: 'detailsNotSaved',
+      });
+      expect(client.clear).not.toHaveBeenCalled();
+      expect(client.upload).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with training near the limit of the server', () => {
+    const both = withRun(phoneDoc, 'server-run');
+    const all = new Map([
+      ['phone-run', track],
+      ['server-run', track],
+    ]);
+    // A source name of two bytes a letter fills the upload up to that many bytes
+    const sized = (bytes: number): TrainingDocument => {
+      const named = (name: string): TrainingDocument => ({
+        ...both,
+        runs: both.runs.map((r) =>
+          r.id === 'phone-run' ? { ...r, source: { bundleId: 'org.example', app: name } } : r,
+        ),
+      });
+      const left = bytes - uploadBytes(named(''), all);
+      return named('ő'.repeat(Math.floor(left / 2)) + 'x'.repeat(left % 2));
+    };
+
+    it('clears nothing when it is too large', async () => {
+      const phone = sized(MAX_UPLOAD_BYTES + 1);
+      const { client, calls, storage, deps } = setup({ phone, server });
+      await connect(address, deps);
+      expect(await finishChoice('phone', deps)).toEqual({ kind: 'failed', problem: 'tooLarge' });
+      expect(calls.at(-1)).toBe('exportServer');
+      expect(client.clear).not.toHaveBeenCalled();
+      expect(stored(storage)).toBeNull();
+    });
+
+    it('sends what just fits', async () => {
+      const { client, deps } = setup({ phone: sized(MAX_UPLOAD_BYTES), server });
+      await connect(address, deps);
+      expect((await finishChoice('phone', deps)).kind).toBe('connected');
+      expect(client.upload).toHaveBeenCalledTimes(1);
     });
   });
 

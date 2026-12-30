@@ -16,6 +16,7 @@ export {
   needsExpect,
   parseOperation,
 } from './parse.js';
+export * from './limits.js';
 export * from './note.js';
 export * from './plan.js';
 export * from './read.js';

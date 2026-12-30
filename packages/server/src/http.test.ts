@@ -1,15 +1,8 @@
 import { createServer, request, type Server } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
+import { MAX_UPLOAD_BYTES } from '@plansays/training';
 import { html } from './html.js';
-import {
-  MAX_BODY_BYTES,
-  MAX_FORM_BYTES,
-  MAX_UPLOAD_BYTES,
-  Router,
-  htmlReply,
-  json,
-  type LogLine,
-} from './http.js';
+import { MAX_BODY_BYTES, MAX_FORM_BYTES, Router, htmlReply, json, type LogLine } from './http.js';
 
 let server: Server;
 let base: string;

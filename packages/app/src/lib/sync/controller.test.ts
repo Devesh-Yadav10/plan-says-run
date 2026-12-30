@@ -159,6 +159,12 @@ function setup(initial: SyncState, client: Partial<Client> = {}, inPlace = false
     write: vi.fn<SyncDeps['recordings']['write']>(async (id, r) => void recorded.set(id, r)),
     remove: vi.fn<SyncDeps['recordings']['remove']>(async (id) => void recorded.delete(id)),
   };
+  // The tracks on the phone, by run id
+  const files = new Map<string, string>();
+  const tracks = {
+    read: vi.fn(async (id: string) => files.get(id)),
+    write: vi.fn(async (id: string, data: string) => void files.set(id, data)),
+  };
   let ids = 0;
   const sync = createSync(initial, {
     client: fullClient,
@@ -170,6 +176,7 @@ function setup(initial: SyncState, client: Partial<Client> = {}, inPlace = false
     replaceAll: inPlace ? 'inPlace' : replaceAll,
     onError,
     recordings,
+    tracks: () => tracks,
   });
   const change = (op: Operation) => {
     store.apply(op);
@@ -186,6 +193,8 @@ function setup(initial: SyncState, client: Partial<Client> = {}, inPlace = false
     change,
     recorded,
     recordings,
+    files,
+    tracks,
   };
 }
 
@@ -818,6 +827,155 @@ describe('sync controller', () => {
       expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
       expect(stored(storage)).toMatchObject({ queue: [], confirmed: { version: 5 } });
       expect(stored(storage)).not.toHaveProperty('noKey');
+    });
+
+    describe('after a restore that left the tracks out', () => {
+      const points: TrackPoint[] = [
+        { t: 0, d: 0 },
+        { t: 60, d: 200 },
+      ];
+      const json = JSON.stringify(points);
+      const confirmed = { version: 3, doc: after(doc, runsOf('r1'), runsOf('r2'), runsOf('r3')) };
+      const restored: SyncState = { ...empty, confirmed, noKey: true };
+      const lacking: SyncState = { ...empty, confirmed, lacksTracks: true };
+      const giving = () => vi.fn<Client['track']>(async () => points);
+
+      it('resume fetches the tracks the phone lacks, and only once', async () => {
+        const track = giving();
+        const { sync, storage, files } = setup(restored, { track });
+        files.set('r2', json);
+        await sync.resume();
+        expect(track.mock.calls).toEqual([['r1'], ['r3']]);
+        expect([...files]).toEqual([
+          ['r2', json],
+          ['r1', json],
+          ['r3', json],
+        ]);
+        expect(stored(storage)).not.toHaveProperty('lacksTracks');
+        files.clear();
+        await sync.syncNow();
+        expect(track).toHaveBeenCalledTimes(2);
+      });
+
+      it('a sync without that sign-in fetches none', async () => {
+        const track = giving();
+        const { sync } = setup({ ...empty, confirmed }, { track });
+        await sync.syncNow();
+        expect(track).not.toHaveBeenCalled();
+      });
+
+      it.each(['offline', 'updateServer', 'unauthorized', 'noKey'] as const)(
+        'the connection stays when a track is answered %s, and the next sync goes on',
+        async (status) => {
+          const track = giving().mockResolvedValueOnce(points).mockResolvedValueOnce({ status });
+          const { sync, storage, files, onError } = setup(restored, { track });
+          await sync.resume();
+          expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+          expect(stored(storage)?.lacksTracks).toBe(true);
+          expect([...files.keys()]).toEqual(['r1']);
+          await sync.syncNow();
+          expect(track.mock.calls).toEqual([['r1'], ['r2'], ['r2'], ['r3']]);
+          expect(stored(storage)).not.toHaveProperty('lacksTracks');
+          expect(onError).not.toHaveBeenCalled();
+        },
+      );
+
+      it('goes on after a restart', async () => {
+        const { sync, files, storage } = setup(lacking, { track: giving() });
+        await sync.syncNow();
+        expect([...files.keys()]).toEqual(['r1', 'r2', 'r3']);
+        expect(stored(storage)).not.toHaveProperty('lacksTracks');
+      });
+
+      it('a track the server lacks too is not asked for again', async () => {
+        const track = giving().mockResolvedValueOnce({ status: 'notFound' });
+        const { sync, storage, files } = setup(lacking, { track });
+        await sync.syncNow();
+        expect([...files.keys()]).toEqual(['r2', 'r3']);
+        expect(stored(storage)).not.toHaveProperty('lacksTracks');
+      });
+
+      it('an answer that cannot be read keeps back only that track', async () => {
+        const track = giving().mockResolvedValueOnce({ status: 'invalid' });
+        const { sync, storage, files } = setup(lacking, { track });
+        await sync.syncNow();
+        expect([...files.keys()]).toEqual(['r2', 'r3']);
+        expect(stored(storage)?.lacksTracks).toBe(true);
+      });
+
+      it('a file that cannot be read is left alone, and the others still come', async () => {
+        const track = giving();
+        const { sync, storage, files, tracks, onError } = setup(lacking, { track });
+        tracks.read.mockRejectedValueOnce(new Error('disk error'));
+        await sync.syncNow();
+        expect([...files.keys()]).toEqual(['r2', 'r3']);
+        expect(stored(storage)?.lacksTracks).toBe(true);
+        expect(onError).not.toHaveBeenCalled();
+      });
+
+      it('a track that cannot be saved stops nothing, and is tried again', async () => {
+        const track = giving();
+        const { sync, storage, files, tracks, onError } = setup(lacking, { track });
+        tracks.write.mockRejectedValueOnce(new Error('disk full'));
+        await sync.syncNow();
+        expect(track).toHaveBeenCalledTimes(1);
+        expect(sync.status().kind).toBe('upToDate');
+        expect(stored(storage)?.lacksTracks).toBe(true);
+        expect(onError).not.toHaveBeenCalled();
+        await sync.syncNow();
+        expect([...files.keys()]).toEqual(['r1', 'r2', 'r3']);
+      });
+
+      it('a change made meanwhile is sent first, and the track it came with stays', async () => {
+        const newer = JSON.stringify([...points, { t: 120, d: 400 }]);
+        const order: string[] = [];
+        const first = deferred<TrackPoint[]>();
+        const track = vi.fn<Client['track']>((id) => {
+          order.push(`track ${id}`);
+          return order.length === 1 ? first.promise : Promise.resolve(points);
+        });
+        const send: Client['send'] = async (entry) => {
+          order.push(`send ${entry.id}`);
+          return applied(4, after(confirmed.doc, g1));
+        };
+        const { sync, change, files } = setup(lacking, { track, send });
+        const syncing = sync.syncNow();
+        await vi.waitFor(() => expect(order).toEqual(['track r1']));
+        change(g1);
+        // What the change could have saved
+        files.set('r1', newer);
+        first.resolve(points);
+        await syncing;
+        expect(order).toEqual(['track r1', 'send new-0', 'track r2', 'track r3']);
+        expect([...files]).toEqual([
+          ['r1', newer],
+          ['r2', json],
+          ['r3', json],
+        ]);
+      });
+
+      it('fetches nothing until the change waiting for an answer is gone', async () => {
+        const track = giving();
+        const hold = { kind: 'recheck', id: 'id-0', version: 3, document: after(doc, g1) } as const;
+        const waiting: SyncState = { ...withQueue(g1), confirmed, hold, lacksTracks: true };
+        const { sync } = setup(waiting, { track });
+        await sync.syncNow();
+        expect(track).not.toHaveBeenCalled();
+        await sync.dropRecheck();
+        expect(track).toHaveBeenCalledTimes(3);
+      });
+
+      it('saves nothing after a disconnect', async () => {
+        const first = deferred<TrackPoint[]>();
+        const track = vi.fn<Client['track']>(() => first.promise);
+        const { sync, files } = setup(lacking, { track });
+        const syncing = sync.syncNow();
+        await vi.waitFor(() => expect(track).toHaveBeenCalled());
+        await sync.disconnect();
+        first.resolve(points);
+        await syncing;
+        expect(files.size).toBe(0);
+      });
     });
 
     it('a re-check waits through a missing key', async () => {

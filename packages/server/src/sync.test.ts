@@ -5,6 +5,7 @@ import { ENGINE_VERSION } from '@plansays/engine';
 import type { IsoDate, PlanRequest, RunRecord, RunSession, TrackPoint } from '@plansays/engine';
 import * as training from '@plansays/training';
 import {
+  MAX_UPLOAD_BYTES,
   applyOperation,
   emptyDocument,
   fingerprint,
@@ -14,7 +15,7 @@ import {
   type OperationBody,
   type TrainingDocument,
 } from '@plansays/training';
-import { MAX_BODY_BYTES, MAX_UPLOAD_BYTES } from './http.js';
+import { MAX_BODY_BYTES } from './http.js';
 import { PasswordHasher } from './passwords.js';
 import { hashSecret } from './secrets.js';
 import { createDevice } from './devices.js';

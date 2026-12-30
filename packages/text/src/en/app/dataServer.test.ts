@@ -112,6 +112,8 @@ it('says why a connect failed', () => {
     keyNotSaved: "Plan Says Run couldn't save the sign-in on this phone. Try again.",
     exportFailed: "The export file couldn't be saved, so nothing was changed. Try again.",
     notReplaced: "The training on this phone couldn't be replaced, so nothing was changed.",
+    detailsNotSaved:
+      "The details of your runs on the server couldn't be saved on this phone, so nothing was changed. Try again.",
     busy: 'Plan Says Run is already connecting. Wait for it to finish.',
     unreadableHere:
       "Some stored files can't be read right now. Reopen Plan Says Run and try again.",

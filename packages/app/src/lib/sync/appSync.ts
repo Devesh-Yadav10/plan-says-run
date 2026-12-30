@@ -35,6 +35,7 @@ export function createAppSync(
     // The name only: a message can carry a document or the key
     onError: (e) => console.error('Sync stopped', e instanceof Error ? e.name : typeof e),
     recordings: recordingStore(trackStore),
+    tracks: trackStore,
   });
 }
 

@@ -9,8 +9,6 @@ import { InvalidDocumentError, InvalidOperationError } from '@plansays/training'
 import type { Html } from './html.js';
 
 export const MAX_BODY_BYTES = 8 * 1024 * 1024;
-// A first upload of a long history, or a big import, carries tracks
-export const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 // Page forms and the token exchange are tiny; signed-out visitors must not send megabytes
 export const MAX_FORM_BYTES = 64 * 1024;
 const LINGER_MS = 1000;

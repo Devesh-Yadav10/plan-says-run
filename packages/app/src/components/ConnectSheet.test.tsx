@@ -70,7 +70,7 @@ describe('ConnectSheet', () => {
         removeItem: () => true,
         loaded: () => true,
       },
-      tracks: { read: () => Promise.resolve(undefined) },
+      tracks: { read: () => Promise.resolve(undefined), write: unused },
       now: () => '2026-12-16T09:30:00.000Z',
       newId: () => 'state-1',
       language: () => 'en',

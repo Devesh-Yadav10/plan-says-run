@@ -19,6 +19,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   exportFailed: 'Az exportfájlt nem sikerült menteni, ezért semmi nem változott. Próbáld újra.',
   notReplaced:
     'Az ezen a telefonon lévő edzésadatokat nem sikerült lecserélni, ezért semmi nem változott.',
+  detailsNotSaved:
+    'A szervereden lévő futásaid részleteit nem sikerült menteni erre a telefonra, ezért semmi nem változott. Próbáld újra.',
   busy: 'A Plan Says Run már csatlakozik. Várd meg, amíg befejezi.',
   unknown: 'Nem sikerült csatlakozni. Próbáld újra.',
   // The answers of the server

@@ -227,7 +227,8 @@ experimental: it hasn't been tried with a real watch yet.
 
 - **In sync (iPhone or Android).** Your phone and your browsers show the same training. Changes
   you make on the phone without a connection wait and are sent later. After a restore from a phone
-  backup, the app asks you to connect again and goes on where it was.
+  backup, the app asks you to connect again, goes on where it was, and gets the details of your runs back
+  from the server where the backup left them out.
 - **The app in any browser.** Follow and change your plan on a computer or any phone. A browser can't
   send runs to a watch, and the only runs it can bring in are those from Runna.
 - **Room for others.** Invite other runners with a link. Each has their own account and training.

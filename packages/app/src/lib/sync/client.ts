@@ -181,6 +181,15 @@ function common(code: number): Failure | 'tooLarge' | undefined {
   return undefined;
 }
 
+// The body of an upload, which uploadBytes measures as it is sent
+const uploadBody = (doc: TrainingDocument, tracks: ReadonlyMap<string, TrackPoint[]>) => ({
+  document: doc,
+  tracks: Object.fromEntries(tracks),
+});
+
+export const uploadBytes = (...of: Parameters<typeof uploadBody>): number =>
+  new TextEncoder().encode(JSON.stringify(uploadBody(...of))).length;
+
 export function createClient(opts: ClientOptions): Client {
   const version = opts.version ?? SYNC_VERSION;
   // A redirect could carry the bearer key elsewhere: it is refused, and reads as offline
@@ -460,7 +469,7 @@ export function createClient(opts: ClientOptions): Client {
     tracks: ReadonlyMap<string, TrackPoint[]>,
   ): ReturnType<Client['upload']> {
     const reply = await call('POST', '/api/document', {
-      body: { document: doc, tracks: Object.fromEntries(tracks) },
+      body: uploadBody(doc, tracks),
     });
     if (typeof reply === 'string') return { status: reply };
     const b = reply.body;

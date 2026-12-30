@@ -138,6 +138,8 @@ it('says why a connect failed', () => {
       'Die Exportdatei ließ sich nicht speichern, deshalb wurde nichts geändert. Versuche es erneut.',
     notReplaced:
       'Das Training auf diesem Telefon ließ sich nicht ersetzen, deshalb wurde nichts geändert.',
+    detailsNotSaved:
+      'Die Details zu deinen Läufen auf dem Server ließen sich auf diesem Telefon nicht speichern, deshalb wurde nichts geändert. Versuche es erneut.',
     busy: 'Plan Says Run stellt gerade schon eine Verbindung her. Warte, bis das fertig ist.',
     unreadableHere:
       'Einige gespeicherte Dateien lassen sich gerade nicht lesen. Öffne Plan Says Run neu und versuche es erneut.',

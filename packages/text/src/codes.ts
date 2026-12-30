@@ -108,6 +108,8 @@ export type ConnectProblem =
   | 'keyNotSaved'
   | 'exportFailed'
   | 'notReplaced'
+  // The detailed recordings that only the server has
+  | 'detailsNotSaved'
   | 'busy'
   | 'unreadableHere'
   | 'unknown'
