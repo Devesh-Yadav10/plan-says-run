@@ -1,4 +1,4 @@
-import { isChangingPage } from './pageTransition';
+import { followPageAnimation, isAnimatingPage, isChangingPage } from './pageTransition';
 import { parseHash } from './route';
 import { followSheets, isSheetOpen } from './sheets';
 import type { Route, SetupPage } from './route';
@@ -445,9 +445,9 @@ let onSwipe: ((allowed: boolean) => void) | undefined;
 let told: boolean | undefined;
 
 // The swipe does what the page's Back does, so only where that goes back in the history: never on a
-// tab, which has no Back, and never under a sheet
+// tab, which has no Back, and never under a sheet or while a page still moves
 export function swipeGoesBack(): boolean {
-  if (isSheetOpen()) return false;
+  if (isSheetOpen() || isAnimatingPage()) return false;
   const { route } = parseHash(here.hash);
   if (isTab(route)) return false;
   if (route.name !== 'setup') return cameFromHash() !== undefined;
@@ -480,10 +480,12 @@ export function showSetupBack(
 export function followSwipeBack(listener: (allowed: boolean) => void): () => void {
   onSwipe = listener;
   const unfollowSheets = followSheets(tellSwipe);
+  const unfollowAnimation = followPageAnimation(tellSwipe);
   told = swipeGoesBack();
   listener(told);
   return () => {
     onSwipe = undefined;
     unfollowSheets();
+    unfollowAnimation();
   };
 }

@@ -70,6 +70,44 @@ test.describe('page changes', () => {
     );
   });
 
+  test('the swipe back is off until the opened page stands still', async ({ page }) => {
+    await createRacePlan(page);
+    // What the iOS app is told, and whether a page still moves then
+    await page.evaluate(async () => {
+      const told: string[] = [];
+      Object.assign(window, { told });
+      let moving = false;
+      const start = document.startViewTransition.bind(document);
+      document.startViewTransition = (update) => {
+        const transition = start(update);
+        moving = true;
+        void transition.finished.then(() => (moving = false));
+        return transition;
+      };
+      // The module the page itself runs
+      const path = '/src/lib/navigation.ts';
+      const { followSwipeBack } = (await import(path)) as typeof import('../src/lib/navigation');
+      followSwipeBack((allowed) =>
+        told.push(`${allowed ? 'on' : 'off'}${moving ? ' while moving' : ''}`),
+      );
+    });
+    const told = () => page.evaluate(() => (window as unknown as { told: string[] }).told);
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect.poll(told).toEqual(['off', 'on']);
+
+    // A page skipped on its way in
+    await page.evaluate(() => {
+      const start = document.startViewTransition.bind(document);
+      document.startViewTransition = (update) => {
+        const transition = start(update);
+        transition.skipTransition();
+        return transition;
+      };
+    });
+    await page.locator('a[href^="#/settings/"]').first().click();
+    await expect.poll(told).toEqual(['off', 'on', 'off while moving', 'on']);
+  });
+
   test('setup steps slide in, and Back slides them out', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Start a plan' }).click();

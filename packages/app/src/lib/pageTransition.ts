@@ -4,12 +4,25 @@ import { parseHash } from './route';
 
 const root = document.documentElement;
 
+// The transition of the last page change, until its animation has ended
 let latest: ViewTransition | undefined;
 // The page of the latest transition is not on screen yet: the browser still takes its picture of
 // the old one
 let waiting = false;
+let onEnd: (() => void) | undefined;
 
 export const isChangingPage = (): boolean => waiting;
+
+// Longer than isChangingPage: also while the new page moves in
+export const isAnimatingPage = (): boolean => latest !== undefined;
+
+// Calls listener when an animation has ended with no other after it
+export function followPageAnimation(listener: () => void): () => void {
+  onEnd = listener;
+  return () => {
+    onEnd = undefined;
+  };
+}
 
 // A sheet has its own motion, which a moving page would carry along. The loading screen covers the
 // page, but the parts that move on their own would show above it
@@ -54,6 +67,7 @@ export function changePage(
   const overtakes = waiting;
   waiting = false;
   latest?.skipTransition();
+  latest = undefined;
   if (overtakes || !animated || !canAnimate()) {
     show();
     return;
@@ -72,5 +86,13 @@ export function changePage(
   latest = transition;
   // Rejects when the transition is skipped, which changes the page all the same
   transition.ready.catch(() => undefined);
+  const end = () => {
+    if (latest !== transition) return;
+    latest = undefined;
+    onEnd?.();
+  };
+  // Also comes when the transition is skipped, and rejects when show throws, which the browser
+  // reports itself
+  transition.finished.then(end, end);
   if (nav === 'tab') takeTapsDuring(transition);
 }

@@ -401,9 +401,9 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
 - A moved session takes the place of the old one, so Back never lands on a session that is gone.
 - On iPhone a swipe from the left edge does what the back button does, with the page behind it
   showing underneath. It is off on the tabs (Today, Plan, Activity), on a page opened with nothing
-  behind it, in setup after a jump back from the preview, and while a sheet is open. A swipe from
-  the right edge (forward) or from the middle of the page does nothing. Browsers keep their
-  own Back.
+  behind it, in setup after a jump back from the preview, while a sheet is open, and while a page
+  still moves in. A swipe from the right edge (forward) or from the middle of the page does nothing.
+  Browsers keep their own Back.
 - Android's Back, the button and the gesture, closes the open sheet first, then does what the back
   button on the page does. On a page without one it leaves the app, which stays as it was. It does
   nothing while a restore, a delete or the saving of a file runs, but while the page is busy for a

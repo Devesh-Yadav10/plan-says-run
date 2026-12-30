@@ -1586,6 +1586,7 @@ describe('App', () => {
       // A view transition that never gets to its update, so the old page stays rendered
       const startViewTransition = vi.fn(() => ({
         ready: Promise.resolve(),
+        finished: new Promise<void>(() => undefined),
         skipTransition: () => undefined,
       }));
       Object.defineProperty(document, 'startViewTransition', {

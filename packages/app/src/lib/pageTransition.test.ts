@@ -1,12 +1,27 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { useHashRoute } from '../useHashRoute';
-import { followPlace, goBack, openPlace, pushHash, replaceHash } from './navigation';
+import {
+  followPlace,
+  followSwipeBack,
+  goBack,
+  openPlace,
+  pushHash,
+  replaceHash,
+} from './navigation';
 import { changePage } from './pageTransition';
+import { showSheet } from './sheets';
 
 const root = document.documentElement;
 
-type Transition = { nav: string | undefined; update: () => void; skip: ReturnType<typeof vi.fn> };
+type Transition = {
+  nav: string | undefined;
+  update: () => void;
+  skip: Mock<() => void>;
+  end: () => void;
+  fail: () => void;
+};
 let started: Transition[] = [];
 
 // The browser calls update a moment after the start, once it has its picture of the old page
@@ -25,8 +40,14 @@ beforeEach(() => {
       let refuse: (reason: Error) => void = () => undefined;
       const ready = new Promise<void>((_, reject) => (refuse = reject));
       const skip = vi.fn(() => refuse(new Error('Transition was skipped')));
-      started.push({ nav: root.dataset.nav, update: callback, skip });
-      return { ready, skipTransition: skip };
+      let end: () => void = () => undefined;
+      let fail: () => void = () => undefined;
+      const finished = new Promise<void>((resolve, reject) => {
+        end = resolve;
+        fail = () => reject(new Error('The update failed'));
+      });
+      started.push({ nav: root.dataset.nav, update: callback, skip, end, fail });
+      return { ready, finished, skipTransition: skip };
     },
   });
 });
@@ -252,5 +273,109 @@ describe('the panel of a session', () => {
     showPanel('b');
     update();
     expect(grows()).toBe(false);
+  });
+});
+
+describe('the swipe back', () => {
+  let told: boolean[] = [];
+  let unfollow: () => void;
+  // Settings, opened from Plan: a page the swipe can leave
+  const openSettings = () => {
+    openAt('#/plan');
+    told = [];
+    unfollow = followSwipeBack((allowed) => told.push(allowed));
+    act(() => pushHash('#/settings'));
+  };
+  // By then the app has heard of the end
+  const settle = () => act(async () => Promise.resolve());
+  afterEach(() => unfollow());
+
+  it('is off until the page has stopped moving, not only until it is on screen', async () => {
+    openSettings();
+    update();
+    await settle();
+    expect(told).toEqual([false]);
+    last().end();
+    await settle();
+    expect(told).toEqual([false, true]);
+  });
+
+  it('is off while the next page moves in', async () => {
+    openSettings();
+    update();
+    last().end();
+    await settle();
+    act(() => pushHash('#/zones'));
+    expect(told).toEqual([false, true, false]);
+    update();
+    last().end();
+    await settle();
+    expect(told).toEqual([false, true, false, true]);
+  });
+
+  it('stays off after Back to a tab', async () => {
+    openSettings();
+    update();
+    last().end();
+    await settle();
+    act(() => goBack('#/plan'));
+    update();
+    last().end();
+    await settle();
+    expect(told).toEqual([false, true, false]);
+  });
+
+  it('comes back when the browser skips the animation', async () => {
+    openSettings();
+    last().skip();
+    await settle();
+    expect(told).toEqual([false]);
+    // The browser still changes the page, and then calls the transition finished
+    update();
+    last().end();
+    await settle();
+    expect(told).toEqual([false, true]);
+  });
+
+  it('comes back when the change of the page fails', async () => {
+    openSettings();
+    last().fail();
+    await settle();
+    expect(told).toEqual([false, true]);
+  });
+
+  it('comes back at once when a page shown at once overtakes the animation', async () => {
+    openSettings();
+    act(() => pushHash('#/zones'));
+    expect(started).toHaveLength(1);
+    expect(told).toEqual([false, true]);
+    last().end();
+    await settle();
+    expect(told).toEqual([false, true]);
+  });
+
+  it('waits for the later of two animations', async () => {
+    openSettings();
+    update();
+    act(() => pushHash('#/zones'));
+    const [first, second] = started;
+    first?.end();
+    await settle();
+    expect(told).toEqual([false]);
+    update(second);
+    second?.end();
+    await settle();
+    expect(told).toEqual([false, true]);
+  });
+
+  it('stays off at the end of the animation under an open sheet', async () => {
+    openSettings();
+    update();
+    const hide = showSheet();
+    last().end();
+    await settle();
+    expect(told).toEqual([false]);
+    hide();
+    expect(told).toEqual([false, true]);
   });
 });
