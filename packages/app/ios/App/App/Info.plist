@@ -39,6 +39,8 @@
 	<string>Plan Says Run adds your sessions to a calendar of its own and keeps them up to date. It needs full access because, without it, iOS doesn't let an app change its own entries.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Plan Says Run reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Plan Says Run saves the treadmill runs you record on your Apple Watch, with distance, energy and how hard they felt.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

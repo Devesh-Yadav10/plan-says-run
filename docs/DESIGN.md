@@ -1135,7 +1135,9 @@ The server's own pages, plain HTML in its own style, not the app's screens.
   "Disconnect", which ends all its access at once. Empty: "No assistants connected." Device keys stay
   in Devices.
 
-## 6. On the watch (WorkoutKit)
+## 6. On the watch
+
+### In Apple's Workout app
 
 The Workout app controls the screens, so Plan Says Run can only shape:
 - **Names:** short and clear, e.g. "Tempo 2-1-1", "Long 16k".
@@ -1145,8 +1147,33 @@ The Workout app controls the screens, so Plan Says Run can only shape:
 - **Not built yet:** open steps for "open warm-up" and "track mode", and heart rate zone alerts for
   easy runs when pace targets are off.
 
-Our own watch app, if built later, follows this design system: neutral, with the effort colour
-filling the screen per step, and tabular numbers.
+### Our own watch app: a treadmill run
+
+The speed to set is always the largest thing on the screen, 39 % of its width on every watch. The step's
+effort colour fills the screen, with near-black text as on the phone. Questions and buttons are white on
+black. The system draws the clock and its colour can't be set.
+
+- **During a step,** from the top: its name ("Rep 3 of 6", "Easy", "Paused"), the speed, the unit with
+  "at most" for a limit or "plan 12.1" after a change, what is left, what comes next, and one line with
+  distance, time and heart rate.
+- **Changing the speed:** tap it, and the crown sets it in steps of 0.1. The speed gets a darker field
+  while the crown is on it. It lets go after 3 seconds or at the next step, so that a sleeve changes
+  nothing.
+- **The last 10 seconds before another speed:** the next speed and its colour take over the lower part,
+  with a countdown. The wrist gets a tap then, another at the change and one when the plan is done.
+- **Wrist down:** light grey on black, with the name in the effort colour, the speed and what is left,
+  without seconds. What comes next shows in the last 10 seconds only.
+- **One swipe to the left:** Pause (white), Next step, Finish, and "Back to 12.1" after a changed speed.
+  The page goes back to the speed at each new step and when the wrist goes down.
+- **Plan done:** the distance stands still until the runner taps Finish or Keep running.
+- **Finish before that** asks: Save, Go on or Discard. Discard asks once more.
+- **How hard was it?** The crown sets 1 to 10, with Skip and Save. The run is saved before this.
+- **Couldn't save:** the run stays on the watch, with Try again and Discard. A run from before an empty
+  battery comes back as "Unsaved run" with Save and Discard.
+
+Buttons are at least 44 points high. Text follows the watch's text size. When there is no room, the line
+with the figures goes first and then what comes next. The title and the speed keep their size beside the
+clock. VoiceOver reads the speed with what is left and what comes next, and can change it.
 
 ## 7. Accessibility
 

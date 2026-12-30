@@ -50,6 +50,12 @@ it('has no transparency in the standard icon', () => {
   expect(pngHeader(`${iconSet}/AppIcon.png`).colourType).toBe(2);
 });
 
+it('gives the watch app an icon without transparency', () => {
+  expect(
+    pngHeader(`${appDir}ios/App/WatchApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png`),
+  ).toMatchObject({ width: 1024, height: 1024, colourType: 2 });
+});
+
 it('has a transparent background in the dark icon', () => {
   expect(pngHeader(`${iconSet}/AppIcon-dark.png`).colourType).toBe(6);
 });

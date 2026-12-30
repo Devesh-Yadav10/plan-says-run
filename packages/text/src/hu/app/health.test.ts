@@ -93,6 +93,12 @@ it('explains to iOS what Health is read for', () => {
   );
 });
 
+it('explains to iOS what is written to Health', () => {
+  expect(health.writePurpose).toBe(
+    'A Plan Says Run elmenti az Apple Watchon rögzített futópados futásaidat, a távval, az elégetett energiával és az intenzitással együtt.',
+  );
+});
+
 it('says from when on runs may be missing', () => {
   const { title, body } = health.notification.missedRuns;
   expect([title, body('14:02', 'december 13., vasárnap')]).toEqual([

@@ -99,6 +99,12 @@ it('explains to iOS what Health is read for', () => {
   );
 });
 
+it('explains to iOS what is written to Health', () => {
+  expect(health.writePurpose).toBe(
+    'Plan Says Run speichert die Laufbandläufe, die du mit deiner Apple Watch aufzeichnest, mit Distanz, Energie und Anstrengung.',
+  );
+});
+
 it('says from when on runs may be missing', () => {
   const { title, body } = health.notification.missedRuns;
   expect([title, body('14:02', 'Sonntag, 13. Dezember')]).toEqual([

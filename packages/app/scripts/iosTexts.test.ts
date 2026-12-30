@@ -17,6 +17,7 @@ it.each(OFFERED)('asks for access in the words of the text package: %s', (langua
   expect(texts).toEqual([
     ['NSCalendarsFullAccessUsageDescription', textFor(language).calendar.purpose],
     ['NSHealthShareUsageDescription', textFor(language).health.purpose],
+    ['NSHealthUpdateUsageDescription', textFor(language).health.writePurpose],
   ]);
 });
 
@@ -25,6 +26,7 @@ it('has no other permission text, and falls back to English', () => {
   expect([...texts].map(([, key, text]) => [key, text])).toEqual([
     ['NSCalendarsFullAccessUsageDescription', textFor('en').calendar.purpose],
     ['NSHealthShareUsageDescription', textFor('en').health.purpose],
+    ['NSHealthUpdateUsageDescription', textFor('en').health.writePurpose],
   ]);
   expect(infoPlist).toMatch(/<key>CFBundleDevelopmentRegion<\/key>\s*<string>en<\/string>/);
 });
@@ -54,4 +56,66 @@ it('has the English notification in iOS until the app has handed over its words'
   expect(swift).toContain(`body: "${body('{time}', '{day}')}"`);
   const { dayFormat, timeFormat } = FORMATS.en;
   expect(swift).toContain(`dayFormat: "${dayFormat}", timeFormat: "${timeFormat}"`);
+});
+
+interface Catalog {
+  sourceLanguage: string;
+  strings: Record<
+    string,
+    { localizations?: Record<string, { stringUnit: { state: string; value: string } }> }
+  >;
+}
+const catalog = (name: string) => JSON.parse(read(`WatchApp/${name}.xcstrings`)) as Catalog;
+
+it.each(['Localizable', 'InfoPlist'])(
+  'has every text of the watch app in every language: %s',
+  (name) => {
+    const { sourceLanguage, strings } = catalog(name);
+    expect(sourceLanguage).toBe('en');
+    expect(Object.keys(strings)).not.toHaveLength(0);
+    for (const [key, { localizations = {} }] of Object.entries(strings)) {
+      expect([key, Object.keys(localizations).sort()]).toEqual([key, [...OFFERED].sort()]);
+      const units = Object.values(localizations).map(({ stringUnit }) => stringUnit);
+      expect(units.filter(({ state, value }) => state !== 'translated' || value === '')).toEqual(
+        [],
+      );
+      // The same places for numbers and names in every language
+      const places = units.map(({ value }) => (value.match(/%(\d\$)?@/g) ?? []).sort().join());
+      expect([key, new Set(places).size]).toEqual([key, 1]);
+    }
+  },
+);
+
+it.each(OFFERED)(
+  'asks for Health on the watch in the same words as on the phone: %s',
+  (language) => {
+    const { strings } = catalog('InfoPlist');
+    expect(
+      strings.NSHealthUpdateUsageDescription?.localizations?.[language]?.stringUnit.value,
+    ).toBe(textFor(language).health.writePurpose);
+  },
+);
+
+it('names steps and efforts on the watch as in the app', () => {
+  const { strings } = catalog('Localizable');
+  for (const language of OFFERED) {
+    const said = (key: string) => strings[key]?.localizations?.[language]?.stringUnit.value;
+    const t = textFor(language);
+    expect([1, 2, 3, 4, 5].map((effort) => said(`effort.${effort}`))).toEqual(
+      ([1, 2, 3, 4, 5] as const).map((effort) => t.effortName[effort]),
+    );
+    expect(['warmup', 'cooldown', 'walk', 'recover'].map(said)).toEqual(
+      (['warmup', 'cooldown', 'walk', 'recover'] as const).map((step) => t.watchStep({ step })),
+    );
+  }
+});
+
+it('has the colours of the effort scale on the watch', () => {
+  const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
+  const colour = (name: string) => new RegExp(`--${name}: #(\\w{6});`).exec(tokens)?.[1];
+  const names = ['fill-1', 'fill-2', 'fill-3', 'fill-4', 'fill-5', 'on-fill'];
+  const watch = [...read('WatchApp/Look.swift').matchAll(/0x(\w{6})/g)].map(([, hex]) =>
+    hex?.toLowerCase(),
+  );
+  expect(watch.slice(0, 6)).toEqual(names.map(colour));
 });

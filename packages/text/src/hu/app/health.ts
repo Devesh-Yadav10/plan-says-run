@@ -20,6 +20,8 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
     title: 'Apple Egészség',
     purpose:
       'A Plan Says Run azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal és az edzés intenzitásával együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.',
+    writePurpose:
+      'A Plan Says Run elmenti az Apple Watchon rögzített futópados futásaidat, a távval, az elégetett energiával és az intenzitással együtt.',
     access: {
       asked: 'Már kértük',
       allow: 'Engedélyezés',

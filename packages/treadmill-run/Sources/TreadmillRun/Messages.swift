@@ -66,7 +66,34 @@ public struct LiveMessage: Versioned, Equatable, Sendable {
     }
 }
 
-// A button pressed on the phone, for the step the runner saw
+// Numbers the messages of a run, and remembers when it sent the latest ones: a press on an older one comes too
+// late. A number is the milliseconds since the run started, so it also rises after the app was started again
+public struct SentMessages: Sendable {
+    private static let recentS = 3.0
+
+    private var last = 0
+    private var recent: [Int: Date] = [:]
+
+    public init() {}
+
+    public mutating func next(at time: Date, since start: Date) -> Int {
+        last = max(last + 1, Int((time.timeIntervalSince(start) * 1000).rounded()))
+        recent = recent.filter { Self.isRecent($0.value, at: time) }
+        recent[last] = time
+        return last
+    }
+
+    func isRecent(_ number: Int, at time: Date) -> Bool {
+        recent[number].map { Self.isRecent($0, at: time) } ?? false
+    }
+
+    // Both ways, as a clock can be set back
+    private static func isRecent(_ sent: Date, at time: Date) -> Bool {
+        abs(time.timeIntervalSince(sent)) <= recentS
+    }
+}
+
+// A button pressed on the phone, for the message and the step the runner saw
 public struct Command: Versioned, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable { case faster, slower, pause, resume, nextStep }
 
@@ -75,13 +102,15 @@ public struct Command: Versioned, Equatable, Sendable {
     public let version: Int
     public let id: UUID
     public let runId: UUID
+    public let number: Int // of the message
     public let stepIndex: Int
     public let kind: Kind
 
-    public init(id: UUID, runId: UUID, stepIndex: Int, kind: Kind) {
+    public init(id: UUID, runId: UUID, number: Int, stepIndex: Int, kind: Kind) {
         version = Self.currentVersion
         self.id = id
         self.runId = runId
+        self.number = number
         self.stepIndex = stepIndex
         self.kind = kind
     }
@@ -90,9 +119,12 @@ public struct Command: Versioned, Equatable, Sendable {
 extension RunRecordLog {
     // Whether the command changed the run. Every command for this run is added to `seen`, which has to be
     // stored beside the log: the phone waits for that answer, and a repeated one is known by it
-    public mutating func carryOut(_ command: Command, at time: Date, seen: inout [UUID]) -> Bool {
+    public mutating func carryOut(
+        _ command: Command, at time: Date, sent: SentMessages, seen: inout [UUID]
+    ) -> Bool {
         guard command.runId == id, !seen.contains(command.id) else { return false }
         seen.append(command.id)
+        guard sent.isRecent(command.number, at: time) else { return false }
         // The moment `add` will use, so that both look at the same step
         let now = state(at: max(time, entries.last?.at ?? start))
         let isForThisStep = command.stepIndex == now.stepIndex

@@ -32,5 +32,10 @@ final class FixtureTests: XCTestCase {
         try check(message, "state.json")
     }
 
+    func testAPressOnThePhone() throws {
+        let id = UUID(uuidString: "0E984725-C51C-4BF4-9960-E1C80E27ABA0")!
+        try check(Command(id: id, runId: run.id, number: 1500, stepIndex: 5, kind: .slower), "command.json")
+    }
+
     func testTheLink() throws { try check(RunLink(run, at: at(1500)), "link.json") }
 }

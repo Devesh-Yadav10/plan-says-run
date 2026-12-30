@@ -1,0 +1,52 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSHealthShareUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan Says Run zeigt bei einem Laufbandlauf deine Herzfrequenz und speichert sie mit der verbrauchten Energie im Lauf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan Says Run shows your heart rate during a treadmill run, and saves it with the run and the energy you used."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Plan Says Run futópados futás közben mutatja a pulzusodat, és az elégetett energiával együtt a futással menti."
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan Says Run speichert die Laufbandläufe, die du mit deiner Apple Watch aufzeichnest, mit Distanz, Energie und Anstrengung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan Says Run saves the treadmill runs you record on your Apple Watch, with distance, energy and how hard they felt."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Plan Says Run elmenti az Apple Watchon rögzített futópados futásaidat, a távval, az elégetett energiával és az intenzitással együtt."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

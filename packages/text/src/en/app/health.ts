@@ -27,6 +27,8 @@ export function healthText(f: Format, { session }: PlanText) {
     // Shown by iOS when it asks for the access. The InfoPlist.strings of the iOS app have a copy
     purpose:
       'Plan Says Run reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
+    writePurpose:
+      'Plan Says Run saves the treadmill runs you record on your Apple Watch, with distance, energy and how hard they felt.',
     // The row in Settings and its sheet
     access: {
       asked: 'Asked',

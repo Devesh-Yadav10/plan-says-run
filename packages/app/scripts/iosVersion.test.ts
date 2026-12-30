@@ -10,17 +10,28 @@ it.each([
   );
 });
 
-it('leaves the version of the App target to the xcconfig files', () => {
+it('leaves the version of the app and the watch app to the xcconfig files', () => {
   // Vitest runs in packages/app. A value in the project file would win over them
   const project = readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8');
-  // Debug and Release of the two test targets and the seeder
-  expect(project.match(/MARKETING_VERSION =/g)).toHaveLength(6);
-  expect(project.match(/CURRENT_PROJECT_VERSION =/g)).toHaveLength(6);
+  // Debug and Release of the three test targets and the seeder
+  expect(project.match(/MARKETING_VERSION =/g)).toHaveLength(8);
+  expect(project.match(/CURRENT_PROJECT_VERSION =/g)).toHaveLength(8);
 });
 
 it('has a version to fall back on, before the file that ios:sync writes', () => {
   // The last value counts
   expect(readFileSync('ios/App/Signing.xcconfig', 'utf8')).toContain(
     'MARKETING_VERSION = 0.0.0\nCURRENT_PROJECT_VERSION = 1\n#include? "Version.local.xcconfig"\n',
+  );
+});
+
+it('gives the watch app the id of the app with an ending, also with an id of your own', () => {
+  const project = readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8');
+  // Debug and Release
+  expect(
+    project.match(/PRODUCT_BUNDLE_IDENTIFIER = "\$\(inherited\)\.watchkitapp";/g),
+  ).toHaveLength(2);
+  expect(readFileSync('ios/App/WatchApp/Info.plist', 'utf8')).toMatch(
+    /<key>WKCompanionAppBundleIdentifier<\/key>\s*<string>\$\(PRODUCT_BUNDLE_IDENTIFIER:base\)<\/string>/,
   );
 });

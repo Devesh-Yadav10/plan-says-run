@@ -29,6 +29,8 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
     title: 'Apple Health',
     purpose:
       'Plan Says Run liest deine Läufe und anderen Trainings mit Herzfrequenz und Anstrengung, um sie einzutragen und deine Paces zu prüfen, und dein Geburtsdatum, um deine maximale Herzfrequenz zu schätzen.',
+    writePurpose:
+      'Plan Says Run speichert die Laufbandläufe, die du mit deiner Apple Watch aufzeichnest, mit Distanz, Energie und Anstrengung.',
     access: {
       asked: 'Angefragt',
       allow: 'Erlauben',

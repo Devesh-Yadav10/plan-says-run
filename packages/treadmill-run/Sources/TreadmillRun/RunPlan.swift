@@ -6,20 +6,16 @@ public enum DistanceUnit: String, Codable, Sendable {
     // One km/h or mph, in km/h
     var kph: Double { self == .mi ? 1.609344 : 1 }
 
-    // The nearest speed the runner can set: whole tenths of the unit, from 1 to 25 km/h
-    public func onGrid(_ kph: Double) -> Double {
-        speed(tenths: (kph / self.kph * 10).rounded())
-    }
+    // Speeds are whole tenths of the unit, from 1 to 25 km/h
+    public var lowestTenths: Double { (1 / kph * 10).rounded(.up) }
+    public var highestTenths: Double { (25 / kph * 10).rounded(.down) }
+    public func tenths(_ kph: Double) -> Double { (kph / self.kph * 10).rounded() }
+    public func kph(tenths: Double) -> Double { min(highestTenths, max(lowestTenths, tenths)) / 10 * kph }
 
-    public func stepped(_ kph: Double, by tenths: Int) -> Double {
-        speed(tenths: (kph / self.kph * 10).rounded() + Double(tenths))
-    }
+    // The nearest speed the runner can set
+    public func onGrid(_ kph: Double) -> Double { self.kph(tenths: tenths(kph)) }
 
-    private func speed(tenths: Double) -> Double {
-        let lowest = (1 / kph * 10).rounded(.up)
-        let highest = (25 / kph * 10).rounded(.down)
-        return min(highest, max(lowest, tenths)) / 10 * kph
-    }
+    public func stepped(_ kph: Double, by steps: Int) -> Double { self.kph(tenths: tenths(kph) + Double(steps)) }
 }
 
 // The engine's TreadmillRun (packages/engine/src/treadmill.ts) with the run's name as text
@@ -114,8 +110,9 @@ extension RunPlan.Goal: Codable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         func size(_ key: CodingKeys) throws -> Double {
             let size = try values.decode(Double.self, forKey: key)
-            guard size > 0 else {
-                throw DecodingError.dataCorruptedError(forKey: key, in: values, debugDescription: "must be positive")
+            // The largest is 1000 km, or 11 days
+            guard size > 0, size <= 1_000_000 else {
+                throw DecodingError.dataCorruptedError(forKey: key, in: values, debugDescription: "not a goal for a run")
             }
             return size
         }

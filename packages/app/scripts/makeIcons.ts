@@ -133,13 +133,16 @@ async function main(): Promise<void> {
   const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
   const ASSETS = join(APP, 'ios/App/App/Assets.xcassets');
   const ICON_SET = join(ASSETS, 'AppIcon.appiconset');
+  const WATCH_ICON = join(APP, 'ios/App/WatchApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png');
   const LAUNCH_LOGO = join(ASSETS, 'LaunchLogo.imageset');
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
     // Chromium writes an RGB PNG, with no alpha, when the whole page is opaque
     const opaque = (svg: string, size: number) => render(page, svg, size, false);
-    writeFileSync(join(ICON_SET, 'AppIcon.png'), await opaque(iconSvg(standard), 1024));
+    const appIcon = await opaque(iconSvg(standard), 1024);
+    writeFileSync(join(ICON_SET, 'AppIcon.png'), appIcon);
+    writeFileSync(WATCH_ICON, appIcon);
     writeFileSync(
       join(ICON_SET, 'AppIcon-dark.png'),
       await render(page, iconSvg(plain), 1024, true),

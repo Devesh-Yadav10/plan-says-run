@@ -92,6 +92,12 @@ it('explains to iOS what Health is read for', () => {
   );
 });
 
+it('explains to iOS what is written to Health', () => {
+  expect(health.writePurpose).toBe(
+    'Plan Says Run saves the treadmill runs you record on your Apple Watch, with distance, energy and how hard they felt.',
+  );
+});
+
 it('says from when on runs may be missing', () => {
   const { title, body } = health.notification.missedRuns;
   expect([title, body('14:02', 'Sunday 13 December')]).toEqual([

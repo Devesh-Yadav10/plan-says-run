@@ -33,6 +33,7 @@ packages/text/     All text the app shows, one entry per sentence: pure TypeScri
 packages/text/cli/          Plan preview CLI
 packages/app/      Web app: React + Vite (`@plansays/app`), phone layout
 packages/app/ios/  iOS shell from Capacitor (Swift Package Manager); generated, not linted
+packages/app/ios/App/WatchApp/  Our own watch app (SwiftUI), part of the iPhone app; records treadmill runs
 packages/app/android/  Android shell from Capacitor, from Android 9; generated, not linted
 packages/site/     Website plansays.run: plain HTML and CSS (`@plansays/site`)
 packages/capacitor-watch/  Swift plugin that schedules workouts on the Apple Watch (WorkoutKit)
@@ -79,12 +80,15 @@ npm run ios:simtest [-- <TestClass>]  # simulator UI tests with seeded Health da
                                         # always use the script (it does the fresh installs, the plan and the seeder install)
                                         # while working, run only the affected class; do one full run before a PR that changes native code, storage, import or setup
 xcodebuild -downloadPlatform iOS  # one-time iOS simulator download for the Swift tests
+xcodebuild -downloadPlatform watchOS  # the same for the watch app, which every build of the iPhone app holds
 npm run connector -w @plansays/coach -- <export.json>  # local MCP test connector (preview only)
 ```
 
 Swift tests of the treadmill run: `swift test --package-path packages/treadmill-run` on a Mac, no simulator needed. `WRITE_FIXTURES=1` before it writes `packages/treadmill-run/fixtures` anew.
 
 Swift tests of the watch plugin: `xcodebuild test -scheme PlansaysCapacitorWatch -destination 'platform=iOS Simulator,name=<an available iPhone>'` from `packages/capacitor-watch`, after `npm ci` (it builds against `@capacitor/ios` in `node_modules`).
+
+Swift tests of the watch app: `xcodebuild test -project packages/app/ios/App/App.xcodeproj -scheme WatchApp -destination 'platform=watchOS Simulator,name=<an available Apple Watch>'`, after `npm run ios:sync`.
 
 Device builds: put your `DEVELOPMENT_TEAM` and a unique `PRODUCT_BUNDLE_IDENTIFIER` in `packages/app/ios/App/Signing.local.xcconfig` (git-ignored; see `Signing.xcconfig`). Don't set the team in Xcode's Signing tab: Xcode writes it into the shared project file.
 

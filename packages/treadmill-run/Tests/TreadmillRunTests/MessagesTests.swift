@@ -2,39 +2,43 @@ import XCTest
 @testable import TreadmillRun
 
 final class CommandTests: XCTestCase {
-    private func command(_ kind: Command.Kind, step: Int, of run: RunRecordLog, id: UUID = UUID()) -> Command {
-        Command(id: id, runId: run.id, stepIndex: step, kind: kind)
+    private var sent = SentMessages()
+
+    // Pressed on a message the watch sent at that moment
+    private func command(_ kind: Command.Kind, step: Int, of run: RunRecordLog, sentAt seconds: Double) -> Command {
+        Command(
+            id: UUID(), runId: run.id, number: sent.next(at: at(seconds), since: run.start), stepIndex: step, kind: kind)
     }
 
     func testChangesTheSpeedByATenthOfTheUnit() {
         var seen: [UUID] = []
         var km = log(easy)
-        XCTAssertTrue(km.carryOut(command(.slower, step: 0, of: km), at: at(10), seen: &seen))
+        XCTAssertTrue(km.carryOut(command(.slower, step: 0, of: km, sentAt: 10), at: at(10), sent: sent, seen: &seen))
         XCTAssertEqual(km.state(at: at(10)).kph, 9.9)
-        XCTAssertTrue(km.carryOut(command(.faster, step: 0, of: km), at: at(11), seen: &seen))
-        XCTAssertTrue(km.carryOut(command(.faster, step: 0, of: km), at: at(12), seen: &seen))
+        XCTAssertTrue(km.carryOut(command(.faster, step: 0, of: km, sentAt: 11), at: at(11), sent: sent, seen: &seen))
+        XCTAssertTrue(km.carryOut(command(.faster, step: 0, of: km, sentAt: 12), at: at(12), sent: sent, seen: &seen))
         XCTAssertEqual(km.state(at: at(12)).kph, 10.1)
 
         var miles = log(plan([step(.run, .open, kph: 6 * 1.609344)], unit: .mi))
-        XCTAssertTrue(miles.carryOut(command(.faster, step: 0, of: miles), at: at(10), seen: &seen))
+        XCTAssertTrue(miles.carryOut(command(.faster, step: 0, of: miles, sentAt: 10), at: at(10), sent: sent, seen: &seen))
         XCTAssertEqual(miles.state(at: at(10)).kph, 6.1 * 1.609344, accuracy: 1e-9)
     }
 
     func testPausesAndGoesOn() {
         var seen: [UUID] = []
         var run = log(easy)
-        XCTAssertTrue(run.carryOut(command(.pause, step: 0, of: run), at: at(10), seen: &seen))
+        XCTAssertTrue(run.carryOut(command(.pause, step: 0, of: run, sentAt: 10), at: at(10), sent: sent, seen: &seen))
         XCTAssertEqual(run.state(at: at(20)).phase, .paused)
-        XCTAssertTrue(run.carryOut(command(.resume, step: 0, of: run), at: at(20), seen: &seen))
+        XCTAssertTrue(run.carryOut(command(.resume, step: 0, of: run, sentAt: 20), at: at(20), sent: sent, seen: &seen))
         XCTAssertEqual(run.state(at: at(20)).phase, .running)
     }
 
     func testCarriesOutTheSameCommandOnce() {
         var seen: [UUID] = []
         var run = log(easy)
-        let slower = command(.slower, step: 0, of: run)
-        XCTAssertTrue(run.carryOut(slower, at: at(10), seen: &seen))
-        XCTAssertFalse(run.carryOut(slower, at: at(11), seen: &seen))
+        let slower = command(.slower, step: 0, of: run, sentAt: 10)
+        XCTAssertTrue(run.carryOut(slower, at: at(10), sent: sent, seen: &seen))
+        XCTAssertFalse(run.carryOut(slower, at: at(11), sent: sent, seen: &seen))
         XCTAssertEqual(run.state(at: at(11)).kph, 9.9)
         XCTAssertEqual(seen, [slower.id])
     }
@@ -45,8 +49,8 @@ final class CommandTests: XCTestCase {
             var (run, now) = intervalsAtStep(3)
             let before = run
             now += 1
-            let late = command(kind, step: 2, of: run)
-            XCTAssertFalse(run.carryOut(late, at: at(now), seen: &seen))
+            let late = command(kind, step: 2, of: run, sentAt: now)
+            XCTAssertFalse(run.carryOut(late, at: at(now), sent: sent, seen: &seen))
             XCTAssertEqual(run, before)
             XCTAssertEqual(seen, [late.id])
         }
@@ -55,7 +59,7 @@ final class CommandTests: XCTestCase {
     func testPausesAlsoWhenTheStepJustChanged() {
         var seen: [UUID] = []
         var (run, now) = intervalsAtStep(3)
-        XCTAssertTrue(run.carryOut(command(.pause, step: 2, of: run), at: at(now), seen: &seen))
+        XCTAssertTrue(run.carryOut(command(.pause, step: 2, of: run, sentAt: now), at: at(now), sent: sent, seen: &seen))
         now += 1
         XCTAssertEqual(run.state(at: at(now)).phase, .paused)
     }
@@ -63,10 +67,69 @@ final class CommandTests: XCTestCase {
     func testIgnoresAnotherRun() {
         var seen: [UUID] = []
         var run = log(easy)
-        let other = Command(id: UUID(), runId: UUID(), stepIndex: 0, kind: .pause)
-        XCTAssertFalse(run.carryOut(other, at: at(10), seen: &seen))
+        let other = Command(
+            id: UUID(), runId: UUID(), number: sent.next(at: at(10), since: t0), stepIndex: 0, kind: .pause)
+        XCTAssertFalse(run.carryOut(other, at: at(10), sent: sent, seen: &seen))
         XCTAssertEqual(run.entries, [])
         XCTAssertEqual(seen, [])
+    }
+
+    func testRefusesAPressOnAMessageOlderThanThreeSeconds() {
+        for kind in [Command.Kind.faster, .slower, .pause, .nextStep] {
+            var seen: [UUID] = []
+            var (run, now) = intervalsAtStep(3)
+            now += 1
+            let before = run
+            let press = command(kind, step: 3, of: run, sentAt: now)
+            XCTAssertFalse(run.carryOut(press, at: at(now + 3.001), sent: sent, seen: &seen))
+            XCTAssertEqual(run, before)
+            XCTAssertEqual(seen, [press.id]) // answered, so that the phone stops waiting
+            XCTAssertFalse(run.carryOut(press, at: at(now + 3.001), sent: sent, seen: &seen))
+            let inTime = command(kind, step: 3, of: run, sentAt: now)
+            XCTAssertTrue(run.carryOut(inTime, at: at(now + 3), sent: sent, seen: &seen))
+        }
+    }
+
+    func testRefusesALateResume() {
+        var seen: [UUID] = []
+        var run = log(easy)
+        run.add(.pause, at: at(10))
+        let resume = command(.resume, step: 0, of: run, sentAt: 11)
+        XCTAssertFalse(run.carryOut(resume, at: at(15), sent: sent, seen: &seen))
+        XCTAssertEqual(run.state(at: at(15)).phase, .paused)
+        XCTAssertEqual(seen, [resume.id])
+    }
+
+    func testRefusesAPressOnAMessageItDoesNotKnow() {
+        var seen: [UUID] = []
+        var run = log(easy)
+        let press = command(.pause, step: 0, of: run, sentAt: 10)
+        // The app was started again in between
+        XCTAssertFalse(run.carryOut(press, at: at(11), sent: SentMessages(), seen: &seen))
+        XCTAssertEqual(seen, [press.id])
+    }
+}
+
+final class SentMessagesTests: XCTestCase {
+    func testNumbersRiseAlsoWithinAMillisecondAndWithAClockSetBack() {
+        var sent = SentMessages()
+        let numbers = [1, 1, 1.0001, 0.5, 2].map { sent.next(at: at($0), since: t0) }
+        XCTAssertEqual(numbers, numbers.sorted())
+        XCTAssertEqual(Set(numbers).count, numbers.count)
+    }
+
+    func testNumbersGoOnRisingAfterTheAppWasStartedAgain() {
+        var before = SentMessages()
+        var last = 0
+        for i in 0..<500 { last = before.next(at: at(Double(i) * 0.2), since: t0) }
+        var after = SentMessages()
+        XCTAssertGreaterThan(after.next(at: at(101), since: t0), last)
+    }
+
+    func testAMessageFromAClockThatWasSetBackIsNotNew() {
+        var sent = SentMessages()
+        let number = sent.next(at: at(3600), since: t0)
+        XCTAssertFalse(sent.isRecent(number, at: at(10)))
     }
 }
 
@@ -78,7 +141,7 @@ final class LiveMessageTests: XCTestCase {
     }
 
     func testReadsFieldsItDoesNotKnow() throws {
-        let command = Command(id: UUID(), runId: UUID(), stepIndex: 2, kind: .pause)
+        let command = Command(id: UUID(), runId: UUID(), number: 7, stepIndex: 2, kind: .pause)
         let read = try RunJSON.decode(Command.self, from: edited(command) { $0["later"] = ["a": 1] })
         XCTAssertEqual(read, command)
         let message = LiveMessage(log(intervals), number: 7, at: at(12.5), heartRate: 141, seen: [], ended: .saved)
@@ -86,11 +149,12 @@ final class LiveMessageTests: XCTestCase {
     }
 
     func testRefusesAHigherVersionAndAnUnknownKind() throws {
-        let command = Command(id: UUID(), runId: UUID(), stepIndex: 2, kind: .pause)
+        let command = Command(id: UUID(), runId: UUID(), number: 7, stepIndex: 2, kind: .pause)
         XCTAssertThrowsError(try RunJSON.decode(Command.self, from: edited(command) { $0["version"] = 2 })) {
             XCTAssertEqual($0 as? RunJSON.UnknownVersion, .init(version: 2))
         }
         XCTAssertThrowsError(try RunJSON.decode(Command.self, from: edited(command) { $0["kind"] = "sprint" }))
+        XCTAssertThrowsError(try RunJSON.decode(Command.self, from: edited(command) { $0["number"] = nil }))
         XCTAssertThrowsError(try RunJSON.decode(Command.self, from: Data("no".utf8)))
         let link = try RunLink(log(easy), at: at(10)).text()
         XCTAssertThrowsError(try RunLink(text: link.replacingOccurrences(of: "\"version\":1", with: "\"version\":2")))
@@ -100,6 +164,8 @@ final class LiveMessageTests: XCTestCase {
         let decoder = JSONDecoder()
         XCTAssertEqual(try decoder.decode(RunPlan.self, from: JSONEncoder().encode(intervals)), intervals)
         XCTAssertThrowsError(try decoder.decode(RunPlan.self, from: edited(easy) { $0["steps"] = [Any]() }))
+        let endless = Data(#"{"type": "time", "seconds": 1e300}"#.utf8)
+        XCTAssertThrowsError(try decoder.decode(RunPlan.Goal.self, from: endless))
         XCTAssertThrowsError(try decoder.decode(RunPlan.self, from: edited(easy) {
             $0["steps"] = [["step": "run", "goal": ["type": "distance", "metres": 0], "effort": 2]]
         }))
