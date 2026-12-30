@@ -77,7 +77,10 @@ final class FakeWorkouts: WorkoutStore {
 
     func rate(_ effort: Int, of run: UUID) async throws { ratings.append(effort) }
 
+    var onDiscard: (() -> Void)?
+
     func discard(_ run: UUID) async throws {
+        onDiscard?()
         hasSession = false
         pieces = []
     }

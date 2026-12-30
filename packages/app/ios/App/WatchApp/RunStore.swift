@@ -1,0 +1,156 @@
+import Foundation
+import Observation
+import WatchConnectivity
+import WatchRuns
+import os
+
+// The coming runs as the phone sent them, and what the runner chose and did here
+@MainActor @Observable
+final class RunStore {
+    typealias Run = WatchRunList.Run
+    typealias Choice = WatchRunList.Choice
+
+    enum Page {
+        case openPhone // nothing was ever sent, or too long ago
+        case empty // turned off, no plan, or a plan without a run in the next days
+        // next: today's run to start. alsoToday: those done, and a second one
+        case runs(next: Run?, isDoneToday: Bool, alsoToday: [Run], later: [Run])
+    }
+
+    // A later change on the phone counts more than an earlier choice here
+    private struct Chosen: Codable {
+        let choice: Choice
+        let phoneHad: Choice
+    }
+
+    private static let choicesKey = "choices"
+    private static let doneKey = "doneRuns"
+    private static let keepS = 14 * 86_400.0
+    private static let staleS = 7 * 86_400.0
+    private static let logger = Logger(subsystem: "run.plansays.app.watchkitapp", category: "runs")
+
+    private(set) var words: Words
+    private var list: WatchRunList?
+    private var choices: [String: Chosen]
+    private var done: [String: Date] // by planned id, when it was recorded here
+    @ObservationIgnored private let url: URL
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(url: URL = .documentsDirectory.appending(path: "runs.json"), defaults: UserDefaults = .standard) {
+        self.url = url
+        self.defaults = defaults
+        let sent = Self.read(url)
+        list = sent
+        choices = Self.stored(Self.choicesKey, in: defaults)
+        done = Self.stored(Self.doneKey, in: defaults)
+        words = Words(language: sent?.language)
+    }
+
+    private static func read(_ url: URL) -> WatchRunList? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        do { return try WatchRunList(Data(contentsOf: url)) } catch {
+            logger.error("stored runs not readable: \(error, privacy: .public)")
+            return nil
+        }
+    }
+
+    private static func stored<Value: Decodable>(_ key: String, in defaults: UserDefaults) -> [String: Value] {
+        guard let data = defaults.data(forKey: key) else { return [:] }
+        do { return try JSONDecoder().decode([String: Value].self, from: data) } catch {
+            logger.error("\(key, privacy: .public) not readable: \(error, privacy: .public)")
+            return [:]
+        }
+    }
+
+    private func keep(_ values: some Encodable, _ key: String) {
+        do { defaults.set(try JSONEncoder().encode(values), forKey: key) } catch {
+            Self.logger.error("\(key, privacy: .public) not stored: \(error, privacy: .public)")
+        }
+    }
+
+    // MARK: From the phone
+
+    func receive(_ data: Data, at time: Date = .now) {
+        let new: WatchRunList
+        do { new = try WatchRunList(data) } catch {
+            // The older list is still of use
+            Self.logger.error("runs of the phone not readable: \(error, privacy: .public)")
+            return
+        }
+        if new.language != list?.language { words = Words(language: new.language) }
+        list = new
+        do { try data.write(to: url, options: .atomic) } catch {
+            Self.logger.error("runs not stored: \(error, privacy: .public)")
+        }
+        let phoneHas = Dictionary(new.runs.map { ($0.id, $0.choice) }) { first, _ in first }
+        choices = choices.filter { phoneHas[$0.key] == $0.value.phoneHad }
+        // One that the phone logged is no longer in the list, but it was still done today
+        done = new.runs.isEmpty ? [:] : done.filter { time.timeIntervalSince($0.value) < Self.keepS }
+        keep(choices, Self.choicesKey)
+        keep(done, Self.doneKey)
+    }
+
+    // MARK: The start page
+
+    func page(at time: Date) -> Page {
+        guard let list, time.timeIntervalSince(list.sentAt) < Self.staleS else { return .openPhone }
+        guard !list.runs.isEmpty else { return .empty }
+        let today = Self.day(time)
+        let ofToday = list.runs.filter { $0.treadmill.date == today }
+        let next = ofToday.first { !isDone($0) }
+        return .runs(
+            next: next, isDoneToday: done.values.contains { Self.day($0) == today },
+            alsoToday: ofToday.filter { $0.id != next?.id }, later: list.runs.filter { $0.treadmill.date > today })
+    }
+
+    // As the phone writes it, in the time zone of the runner
+    private static func day(_ time: Date) -> String {
+        let day = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: time)
+        return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
+    }
+
+    func choice(for run: Run) -> Choice {
+        choices[run.id]?.choice ?? run.choice
+    }
+
+    func choose(_ choice: Choice, for run: Run) {
+        choices[run.id] = Chosen(choice: choice, phoneHad: run.choice)
+        keep(choices, Self.choicesKey)
+    }
+
+    func run(_ id: String) -> Run? { list?.runs.first { $0.id == id } }
+
+    func isDone(_ run: Run) -> Bool { done[run.id] != nil }
+
+    // Known here at once. The phone finds the run in Health later
+    func markDone(_ plannedId: String, at time: Date = .now) {
+        done[plannedId] = time
+        keep(done, Self.doneKey)
+    }
+}
+
+// Listens for the newest list, which the system also keeps for the next launch
+final class RunReceiver: NSObject, WCSessionDelegate {
+    private static let logger = Logger(subsystem: "run.plansays.app.watchkitapp", category: "receiver")
+    private let store: RunStore
+
+    init(store: RunStore) {
+        self.store = store
+        super.init()
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+        if let error { Self.logger.error("not listening to the phone: \(error, privacy: .public)") }
+        if state == .activated { take(session.receivedApplicationContext) }
+    }
+
+    func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) { take(context) }
+
+    private func take(_ context: [String: Any]) {
+        guard let data = context[WatchRunList.contextKey] as? Data else { return }
+        // Not a Task: these have to stay in order
+        DispatchQueue.main.async { self.store.receive(data) }
+    }
+}

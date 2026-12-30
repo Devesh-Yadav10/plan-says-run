@@ -1147,6 +1147,23 @@ The Workout app controls the screens, so Plan Says Run can only shape:
 - **Not built yet:** open steps for "open warm-up" and "track mode", and heart rate zone alerts for
   easy runs when pace targets are off.
 
+### Our own watch app: the runs to start
+
+White on black, with "Today" on the line of the clock.
+
+- **Today's run:** its name, distance and time, the shape of the run in the effort colours, Treadmill or
+  Outdoor, and a white Start. On the 40 mm watch Start shows without scrolling. A long name takes a
+  second line in smaller letters instead of being cut, and Start then shows in part.
+- **Treadmill or Outdoor** starts with the choice on the phone. A change on the watch holds for that run
+  only, until the phone changes it. Outdoor opens Apple's Workout app.
+- **The next days** are rows with the weekday and the name. A tap on a row, or on today's run, shows its
+  steps: repeats once, with "6 ×" above them, and the speed to set when it is on the treadmill. Every run
+  can be started from there.
+- **Done:** a run recorded here gets a tick at once, and "Done today" takes the place of the run.
+- **Nothing to start** always says why: no run today, no runs in the next days, or open the app on the
+  iPhone, which also shows when the runs are a week old.
+- **A start that fails** says what to do, such as where to allow Health.
+
 ### Our own watch app: a treadmill run
 
 The speed to set is always the largest thing on the screen, 39 % of its width on every watch. The step's

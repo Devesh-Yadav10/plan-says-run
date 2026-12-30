@@ -30,6 +30,14 @@ final class FitTests: XCTestCase {
         }
     }
 
+    func testTheStartPageFits() {
+        for words in languages.map(Words.init(language:)) {
+            for label in ["treadmill", "outdoor"] { assertFits(words(label), in: 60, at: 10) }
+            assertFits(words("start"), in: 137, at: 14)
+            assertFits(words("today"), in: 84, at: 14)
+        }
+    }
+
     func testButtonsFit() {
         for words in languages.map(Words.init(language:)) {
             let wide = ["pause", "resume", "nextStep", "finish", "keepRunning", "save", "goOn", "discard", "keep", "tryAgain"]

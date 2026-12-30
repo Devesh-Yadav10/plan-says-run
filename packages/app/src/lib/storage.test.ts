@@ -61,7 +61,7 @@ const plugins = vi.hoisted(() => ({
   reset: vi.fn(async () => undefined),
   setTheme: vi.fn(async () => undefined),
   status: vi.fn(async () => ({ supported: false, authorization: 'notDetermined' })),
-  replaceAll: vi.fn(async () => ({ scheduled: [], missing: [] })),
+  replaceAll: vi.fn(async () => ({ scheduled: [], missing: [], offered: [] })),
   removeCalendar: vi.fn(async () => undefined),
 }));
 const keychain = vi.hoisted(() => ({ getKey: vi.fn(async (): Promise<{ key?: string }> => ({})) }));
@@ -523,7 +523,7 @@ describe('a delete at launch on native storage', () => {
     files.set(MARKER, 'delete');
     plugins.status.mockResolvedValueOnce({ supported: true, authorization: 'authorized' });
     expect((await launch()).wiped).toBe('done');
-    expect(plugins.replaceAll).toHaveBeenCalledExactlyOnceWith({ workouts: [] });
+    expect(plugins.replaceAll).toHaveBeenCalledExactlyOnceWith({ workouts: [], watchRuns: [] });
     expect([...files.keys()]).toEqual([]);
   });
 

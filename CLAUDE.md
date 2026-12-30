@@ -33,12 +33,12 @@ packages/text/     All text the app shows, one entry per sentence: pure TypeScri
 packages/text/cli/          Plan preview CLI
 packages/app/      Web app: React + Vite (`@plansays/app`), phone layout
 packages/app/ios/  iOS shell from Capacitor (Swift Package Manager); generated, not linted
-packages/app/ios/App/WatchApp/  Our own watch app (SwiftUI), part of the iPhone app; records treadmill runs
+packages/app/ios/App/WatchApp/  Our own watch app (SwiftUI), part of the iPhone app; starts every run and records treadmill runs
 packages/app/android/  Android shell from Capacitor, from Android 9; generated, not linted
 packages/site/     Website plansays.run: plain HTML and CSS (`@plansays/site`)
 packages/capacitor-watch/  Swift plugin that schedules workouts on the Apple Watch (WorkoutKit)
 packages/capacitor-watch/android/  Kotlin part of the same plugin: settings, saving files and sign-in on Android
-packages/treadmill-run/  Swift package without UI for a treadmill run: speeds, distance, messages between watch and phone
+packages/treadmill-run/  Swift package without UI for the watch app: a treadmill run (speeds, distance, messages between watch and phone) and `WatchRuns` (the coming runs, workouts for WorkoutKit)
 docs/              Product, design, research, benchmark and features documents (committed)
 docs/superpowers/  Specs and plans (working documents, gitignored)
 design/mockups/    Design canvas sources (committed)

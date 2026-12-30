@@ -1,0 +1,143 @@
+import Foundation
+import TreadmillRun
+import WatchRuns
+import XCTest
+@testable import WatchApp
+
+@MainActor
+final class RunStoreTests: XCTestCase {
+    private let url = URL.temporaryDirectory.appending(path: "\(UUID()).json")
+    private let defaults = UserDefaults(suiteName: "RunStoreTests")!
+    private let noon = Calendar(identifier: .gregorian).date(from: .init(year: 2026, month: 12, day: 15, hour: 12))!
+
+    override func setUp() async throws { defaults.removePersistentDomain(forName: "RunStoreTests") }
+    override func tearDown() async throws { try? FileManager.default.removeItem(at: url) }
+
+    // A new one is the app at its next launch
+    private func store() -> RunStore { RunStore(url: url, defaults: defaults) }
+
+    private func after(days: Double, hours: Double = 0) -> Date { noon.addingTimeInterval(days * 86_400 + hours * 3600) }
+
+    private func today(_ page: RunStore.Page) -> String? { if case .runs(let run, _, _, _) = page { run?.id } else { nil } }
+    private func later(_ page: RunStore.Page) -> [String]? {
+        if case .runs(_, _, _, let later) = page { later.map(\.id) } else { nil }
+    }
+    private func alsoToday(_ page: RunStore.Page) -> [String]? {
+        if case .runs(_, _, let runs, _) = page { runs.map(\.id) } else { nil }
+    }
+    private func isDoneToday(_ page: RunStore.Page) -> Bool? { if case .runs(_, let done, _, _) = page { done } else { nil } }
+
+    func testShowsTodaysRunAndTheNextDays() throws {
+        let store = store()
+        store.receive(try message([("a", "2026-12-15"), ("b", "2026-12-17")], at: noon))
+        let page = store.page(at: noon)
+        XCTAssertEqual(today(page), "a")
+        XCTAssertEqual(later(page), ["b"])
+        XCTAssertEqual(isDoneToday(page), false)
+        XCTAssertEqual(later(self.store().page(at: noon)), ["b"])
+    }
+
+    func testMovesOnAfterMidnight() throws {
+        let store = store()
+        store.receive(try message([("a", "2026-12-15"), ("b", "2026-12-16"), ("c", "2026-12-18")], at: noon))
+        XCTAssertEqual(today(store.page(at: after(days: 0, hours: 11.9))), "a")
+        let page = store.page(at: after(days: 0, hours: 12.1))
+        XCTAssertEqual(today(page), "b")
+        XCTAssertEqual(later(page), ["c"])
+        XCTAssertNil(today(store.page(at: after(days: 2))))
+    }
+
+    func testAsksForThePhoneWithoutAListAndWithAnOldOne() throws {
+        let store = store()
+        guard case .openPhone = store.page(at: noon) else { return XCTFail("nothing was sent yet") }
+        store.receive(try message([("a", "2026-12-15")], at: noon))
+        guard case .runs = store.page(at: after(days: 6.9)) else { return XCTFail("not old yet") }
+        guard case .openPhone = store.page(at: after(days: 7)) else { return XCTFail("too old") }
+    }
+
+    func testAnEmptyListTakesTheRunsAway() throws {
+        let store = store()
+        store.receive(try message([("a", "2026-12-15")], at: noon))
+        store.markDone("a", at: noon)
+        store.receive(try message([], at: noon))
+        guard case .empty = store.page(at: noon) else { return XCTFail("expected no runs") }
+        store.receive(try message([("a", "2026-12-15")], at: noon))
+        XCTAssertEqual(today(store.page(at: noon)), "a")
+    }
+
+    func testKeepsTheChoiceOfEachRunUntilThePhoneChangesIt() throws {
+        let store = store()
+        store.receive(try message([("a", "2026-12-15"), ("b", "2026-12-17")], at: noon))
+        let (a, b) = (try XCTUnwrap(store.run("a")), try XCTUnwrap(store.run("b")))
+        XCTAssertEqual(store.choice(for: a), .outdoor)
+        store.choose(.treadmill, for: a)
+        XCTAssertEqual(store.choice(for: a), .treadmill)
+        XCTAssertEqual(store.choice(for: b), .outdoor)
+
+        // The same again from the phone, and the app started anew
+        let next = self.store()
+        next.receive(try message([("a", "2026-12-15"), ("b", "2026-12-17")], at: noon))
+        XCTAssertEqual(next.choice(for: try XCTUnwrap(next.run("a"))), .treadmill)
+
+        next.choose(.outdoor, for: try XCTUnwrap(next.run("a")))
+        next.receive(try message([("a", "2026-12-15")], choice: "treadmill", at: noon))
+        XCTAssertEqual(next.choice(for: try XCTUnwrap(next.run("a"))), .treadmill)
+        next.choose(.outdoor, for: try XCTUnwrap(next.run("a")))
+        for choice in ["outdoor", "treadmill"] {
+            next.receive(try message([("a", "2026-12-15")], choice: choice, at: noon))
+            XCTAssertEqual(next.choice(for: try XCTUnwrap(next.run("a"))).rawValue, choice)
+        }
+    }
+
+    func testMarksARunRecordedHereAsDoneAtOnce() throws {
+        let store = store()
+        store.receive(try message([("a", "2026-12-15"), ("b", "2026-12-17")], at: noon))
+        store.markDone("a", at: noon)
+        var page = store.page(at: noon)
+        XCTAssertNil(today(page))
+        XCTAssertEqual(isDoneToday(page), true)
+        XCTAssertEqual(alsoToday(page), ["a"])
+        XCTAssertEqual(later(page), ["b"])
+        XCTAssertTrue(store.isDone(try XCTUnwrap(store.run("a"))))
+
+        // The phone has logged it and no longer sends it
+        store.receive(try message([("b", "2026-12-17")], at: noon), at: noon)
+        page = self.store().page(at: noon)
+        XCTAssertEqual(isDoneToday(page), true)
+        XCTAssertEqual(isDoneToday(self.store().page(at: after(days: 1))), false)
+    }
+
+    func testShowsTheSecondRunOfADayOnceTheFirstIsDone() throws {
+        let store = store()
+        store.receive(try message([("a", "2026-12-15"), ("b", "2026-12-15")], at: noon))
+        XCTAssertEqual(alsoToday(store.page(at: noon)), ["b"])
+        store.markDone("a", at: noon)
+        XCTAssertEqual(today(store.page(at: noon)), "b")
+    }
+
+    func testSpeaksTheLanguageOfThePhone() throws {
+        let store = store()
+        store.receive(try message([], language: "hu", at: noon))
+        XCTAssertEqual(store.words("today"), "Ma")
+        XCTAssertEqual(self.store().words("today"), "Ma")
+        store.receive(try message([], language: "de", at: noon))
+        XCTAssertEqual(store.words("today"), "Heute")
+    }
+
+    func testKeepsTheListWhenTheNextOneCannotBeRead() throws {
+        let store = store()
+        store.receive(try message([("a", "2026-12-15")], at: noon))
+        store.receive(Data("{}".utf8))
+        XCTAssertEqual(today(store.page(at: noon)), "a")
+    }
+
+    func testTheOutdoorWorkoutHasTheIdOfThePhone() throws {
+        let store = store()
+        let id = UUID()
+        store.receive(try message([("a", "2026-12-15")], ids: ["a": id], at: noon))
+        let plan = try OutdoorStart.plan(try XCTUnwrap(store.run("a")))
+        XCTAssertEqual(plan.id, id)
+        guard case .custom(let workout) = plan.workout else { return XCTFail("expected a custom workout") }
+        XCTAssertEqual(workout.location, .outdoor)
+    }
+}

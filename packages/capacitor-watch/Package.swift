@@ -10,13 +10,15 @@ let package = Package(
             targets: ["PlansaysCapacitorWatch"])
     ],
     dependencies: [
-        .package(name: "capacitor-ios", path: "../app/ios/App/CapApp-SPM/symlinks/capacitor-ios")
+        .package(name: "capacitor-ios", path: "../app/ios/App/CapApp-SPM/symlinks/capacitor-ios"),
+        .package(path: "../treadmill-run")
     ],
     targets: [
         .target(
             name: "PlansaysCapacitorWatch",
             dependencies: [
-                .product(name: "Capacitor", package: "capacitor-ios")
+                .product(name: "Capacitor", package: "capacitor-ios"),
+                .product(name: "WatchRuns", package: "treadmill-run")
             ],
             path: "ios/Sources/PlansaysCapacitorWatch"),
         .testTarget(

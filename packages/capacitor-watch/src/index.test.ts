@@ -107,6 +107,14 @@ it('takes workouts with their names as text, not as codes', () => {
   expectTypeOf<NativeStep>().not.toHaveProperty('label');
 });
 
+it('takes a run for our watch app with its name as text and its outdoor workout', () => {
+  type Runs = NonNullable<Parameters<WatchSchedulerPlugin['replaceAll']>[0]['watchRuns']>;
+  type Run = Runs[number];
+  expectTypeOf<Run['run']>().toHaveProperty('name').toEqualTypeOf<string>();
+  expectTypeOf<Run['run']['steps'][number]>().toHaveProperty('kph');
+  expectTypeOf<Run['outdoor']>().toEqualTypeOf<NativeWorkout>();
+});
+
 it('takes calendar events with a day, a planned time or the time of a finished run', () => {
   const events: readonly NativeCalendarEvent[] = [
     { id: 'p/a', title: 'Strength', when: { kind: 'day', date: '2026-12-29' } },

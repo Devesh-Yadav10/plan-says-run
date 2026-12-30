@@ -3,16 +3,16 @@ import HealthKit
 import WorkoutKit
 
 // Mirrors WatchWorkout in packages/engine/src/types.ts. The engine makes every training choice;
-// this file only translates it into WorkoutKit.
-struct WatchWorkoutInput: Decodable {
-    enum Location: String, Decodable { case outdoor, indoor }
+// this file only translates it into WorkoutKit, on the phone and on the watch.
+public struct WatchWorkoutInput: Decodable, Sendable {
+    enum Location: String, Decodable, Sendable { case outdoor, indoor }
 
-    struct Block: Decodable {
+    struct Block: Decodable, Sendable {
         let `repeat`: Int
         let steps: [Step]
     }
 
-    let sessionId: String
+    public let sessionId: String
     let date: String
     let name: String
     let location: Location
@@ -22,7 +22,7 @@ struct WatchWorkoutInput: Decodable {
 }
 
 extension WatchWorkoutInput {
-    enum Goal: Decodable, Equatable {
+    enum Goal: Decodable, Equatable, Sendable {
         case distance(metres: Double)
         case time(seconds: Double)
         case open
@@ -42,16 +42,16 @@ extension WatchWorkoutInput {
         }
     }
 
-    enum GoalUnit: String, Decodable { case mi }
+    enum GoalUnit: String, Decodable, Sendable { case mi }
 
-    enum Purpose: String, Decodable { case work, recovery }
+    enum Purpose: String, Decodable, Sendable { case work, recovery }
 
-    struct SpeedAlert: Decodable {
+    struct SpeedAlert: Decodable, Sendable {
         let minKph: Double
         let maxKph: Double
     }
 
-    struct Step: Decodable {
+    struct Step: Decodable, Sendable {
         let goal: Goal
         let goalUnit: GoalUnit?
         let purpose: Purpose
@@ -60,11 +60,11 @@ extension WatchWorkoutInput {
     }
 }
 
-enum WatchMappingError: Error, Equatable {
+public enum WatchMappingError: Error, Equatable {
     case invalid(String)
 }
 
-func decodeWatchWorkouts(_ data: Data) throws -> [WatchWorkoutInput] {
+public func decodeWatchWorkouts(_ data: Data) throws -> [WatchWorkoutInput] {
     do {
         return try JSONDecoder().decode([WatchWorkoutInput].self, from: data)
     } catch let error as DecodingError {
@@ -72,7 +72,7 @@ func decodeWatchWorkouts(_ data: Data) throws -> [WatchWorkoutInput] {
     }
 }
 
-func scheduleDate(_ w: WatchWorkoutInput) throws -> DateComponents {
+public func scheduleDate(_ w: WatchWorkoutInput) throws -> DateComponents {
     guard let match = w.date.wholeMatch(of: #/(\d{4})-(\d{2})-(\d{2})/#),
           let year = Int(match.1), let month = Int(match.2), let dayOfMonth = Int(match.3) else {
         throw WatchMappingError.invalid("\(w.sessionId): date \(w.date) is not YYYY-MM-DD")
@@ -84,7 +84,7 @@ func scheduleDate(_ w: WatchWorkoutInput) throws -> DateComponents {
     return day
 }
 
-func makeCustomWorkout(_ w: WatchWorkoutInput) throws -> CustomWorkout {
+public func makeCustomWorkout(_ w: WatchWorkoutInput) throws -> CustomWorkout {
     let location: HKWorkoutSessionLocationType = w.location == .outdoor ? .outdoor : .indoor
     if w.warmup == nil && w.cooldown == nil && !w.blocks.contains(where: { !$0.steps.isEmpty }) {
         throw WatchMappingError.invalid("\(w.sessionId): a workout needs at least one step")

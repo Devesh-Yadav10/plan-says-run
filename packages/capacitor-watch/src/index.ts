@@ -1,11 +1,12 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import type { WatchStep, WatchWorkout } from '@plansays/engine';
+import type { TreadmillRun, WatchStep, WatchWorkout } from '@plansays/engine';
 
 export type WatchAuthorization = 'notDetermined' | 'denied' | 'restricted' | 'authorized';
 export interface WatchStatus {
   supported: boolean;
   // Absent when the phone did not say in time
   paired?: boolean;
+  watchApp?: boolean; // our own app is installed on that watch
   authorization: WatchAuthorization;
 }
 export interface ScheduledWorkout {
@@ -20,13 +21,32 @@ export type NativeWorkout = Omit<WatchWorkout, 'nameId' | 'warmup' | 'blocks' | 
   readonly blocks: readonly { readonly repeat: number; readonly steps: readonly NativeStep[] }[];
   readonly cooldown?: NativeStep;
 };
+export type NativeTreadmillRun = TreadmillRun & { readonly name: string };
+// A run for our own watch app. choice: where the runner starts, until they choose on the watch
+export interface NativeWatchRun {
+  readonly sessionId: string;
+  readonly run: NativeTreadmillRun;
+  readonly outdoor: NativeWorkout;
+  readonly choice: 'treadmill' | 'outdoor';
+}
 export interface WatchSchedulerPlugin {
   status(): Promise<WatchStatus>;
   requestAuthorization(): Promise<WatchStatus>;
   // missing: the ones the phone still did not list as scheduled after a second try
+  // offered: the watch runs handed over to our watch app: all, or none when that failed. A run in both
+  // lists has one plan id
+  // watchRuns: absent leaves our watch app as it is, for when it isn't known whether there is one
   replaceAll(options: {
     workouts: readonly NativeWorkout[];
-  }): Promise<{ scheduled: ScheduledWorkout[]; missing: ScheduledWorkout[] }>;
+    watchRuns?: readonly NativeWatchRun[];
+    language?: string;
+  }): Promise<{
+    scheduled: ScheduledWorkout[];
+    missing: ScheduledWorkout[];
+    offered: ScheduledWorkout[];
+  }>;
+  // A watch was paired or unpaired, or our app was installed on it or removed
+  addListener(event: 'watchChanged', listener: () => void): Promise<PluginListenerHandle>;
 }
 
 export const WatchScheduler = registerPlugin<WatchSchedulerPlugin>('WatchScheduler');

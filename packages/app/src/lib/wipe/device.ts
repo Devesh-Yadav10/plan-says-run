@@ -54,12 +54,13 @@ async function isMarked(marker: typeof MARKER): Promise<boolean> {
 // The reason the watch could not be emptied, or undefined when it is empty or has nothing to empty
 async function emptyWatch(limit: AbortSignal): Promise<string | undefined> {
   try {
-    const { supported, authorization } = await WatchScheduler.status();
+    const { supported, watchApp, authorization } = await WatchScheduler.status();
     if (!supported || authorization === 'notDetermined') return undefined;
-    if (authorization !== 'authorized') return authorization;
+    // Our own watch app can be emptied without Apple's permission. The call then fails with it after that
+    if (authorization !== 'authorized' && !watchApp) return authorization;
     // The app has moved on: the watch may hold the workouts of a new plan
     if (limit.aborted) return 'timeout';
-    await WatchScheduler.replaceAll({ workouts: [] });
+    await WatchScheduler.replaceAll({ workouts: [], watchRuns: [] });
     return undefined;
   } catch (e) {
     return errorName(e);

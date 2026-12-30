@@ -1,7 +1,11 @@
 import { textFor } from '@plansays/text';
-import { moveSession, watchSchedule } from '@plansays/engine';
+import { moveSession, watchRuns, watchSchedule } from '@plansays/engine';
 import type { IsoDate, Plan, RunSession, WatchWorkout } from '@plansays/engine';
-import type { ScheduledWorkout, WatchSchedulerPlugin } from '@plansays/capacitor-watch';
+import type {
+  NativeWatchRun,
+  ScheduledWorkout,
+  WatchSchedulerPlugin,
+} from '@plansays/capacitor-watch';
 import { IMPORT_KEEP_DAYS } from '@plansays/training';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
@@ -30,17 +34,22 @@ type ReplaceAll = WatchSchedulerPlugin['replaceAll'];
 
 function fakePlugin(replaceAll?: ReplaceAll) {
   let n = 0;
-  const schedule: ReplaceAll = async ({ workouts }) => ({
-    scheduled: workouts.map((w): ScheduledWorkout => ({
-      sessionId: w.sessionId,
-      planId: `p${n++}`,
-    })),
-    missing: [],
-  });
+  // A run in both lists has one id, as in Swift
+  const schedule: ReplaceAll = async ({ workouts, watchRuns = [] }) => {
+    const ids = new Map(
+      [...workouts, ...watchRuns].map(({ sessionId }) => [sessionId, `p${n++}`] as const),
+    );
+    const named = ({ sessionId }: { sessionId: string }): ScheduledWorkout => ({
+      sessionId,
+      planId: ids.get(sessionId) ?? '',
+    });
+    return { scheduled: workouts.map(named), missing: [], offered: watchRuns.map(named) };
+  };
   return {
     status: vi.fn<WatchSchedulerPlugin['status']>(),
     requestAuthorization: vi.fn<WatchSchedulerPlugin['requestAuthorization']>(),
     replaceAll: vi.fn<ReplaceAll>(replaceAll ?? schedule),
+    addListener: vi.fn(),
   };
 }
 
@@ -170,6 +179,105 @@ describe('a region with another decimal sign', () => {
   });
 });
 
+describe('with our own app on the watch', () => {
+  const week = watchSchedule([plan], TODAY, [], 'km').map((w) => w.sessionId);
+  const [treadmill = '', ...outdoors] = week;
+  const sync = (watch: ReturnType<typeof setup>['watch'], indoor = [treadmill]) =>
+    watch.sync([plan], TODAY, indoor, [], 'km', true);
+  const sentRuns = (plugin: ReturnType<typeof fakePlugin>): readonly NativeWatchRun[] =>
+    plugin.replaceAll.mock.calls[0]?.[0].watchRuns ?? [];
+
+  it('sends the workouts as before, and nothing to it, when it is not installed', async () => {
+    const { plugin, watch } = setup();
+    await watch.sync([plan], TODAY, [treadmill], [], 'km', false);
+    expect(plugin.replaceAll).toHaveBeenCalledExactlyOnceWith({
+      workouts: named(watchSchedule([plan], TODAY, [treadmill], 'km')),
+      watchRuns: [],
+      language: 'en',
+    });
+  });
+
+  it("gets every run, and Apple's app only those set to outdoors", async () => {
+    const { plugin, watch } = setup();
+    await sync(watch);
+    expect(outdoors.length).toBeGreaterThan(0);
+    expect(sentWorkouts(plugin, 0).map((w) => w.sessionId)).toEqual(outdoors);
+    expect(sentRuns(plugin)).toEqual(
+      watchRuns([plan], TODAY, 'km').map(({ treadmill: run, outdoor }) => ({
+        sessionId: run.sessionId,
+        run: { ...run, name: text.runName(run.nameId) },
+        outdoor: nativeWorkout(outdoor, text),
+        choice: run.sessionId === treadmill ? 'treadmill' : 'outdoor',
+      })),
+    );
+    expect(sentRuns(plugin).map((r) => r.sessionId)).toEqual(week);
+  });
+
+  it('leaves out the runs listed in skip', async () => {
+    const { plugin, watch } = setup();
+    await watch.sync([plan], TODAY, [], [treadmill], 'km', true);
+    expect(sentRuns(plugin).map((r) => r.sessionId)).toEqual(outdoors);
+  });
+
+  it('counts a run in either app as sent, and records each once as an outdoor workout', async () => {
+    const { watch, stored } = setup();
+    expect(await sync(watch)).toEqual({ at: NOW.toISOString(), sessionIds: week });
+    const record = Object.values(stored(SENT_KEY) as Record<string, { plannedId: string }>);
+    expect(record.sort((a, b) => a.plannedId.localeCompare(b.plannedId))).toEqual(
+      watchSchedule([plan], TODAY, [], 'km').map((workout) => ({
+        plannedId: workout.sessionId,
+        workout,
+        language: 'en',
+      })),
+    );
+  });
+
+  it("does not call a run missing that only Apple's app did not take", async () => {
+    const all = (runs: readonly { sessionId: string }[]) =>
+      runs.map(({ sessionId }) => ({ sessionId, planId: sessionId }));
+    const { watch } = setup(async ({ workouts, watchRuns = [] }) => ({
+      scheduled: [],
+      missing: all(workouts),
+      offered: all(watchRuns),
+    }));
+    expect(await sync(watch)).toEqual({ at: NOW.toISOString(), sessionIds: week });
+  });
+
+  it("fails when it was not reached, and still records what Apple's app has", async () => {
+    const { watch, stored } = setup(async ({ workouts }) => ({
+      scheduled: workouts.map(({ sessionId }) => ({ sessionId, planId: sessionId })),
+      missing: [],
+      offered: [],
+    }));
+    const result = await sync(watch);
+    expect(result).toEqual({ at: NOW.toISOString(), error: 'failed' });
+    expect(stored(SYNC_KEY)).toEqual(result);
+    expect(Object.keys(stored(SENT_KEY) as object).sort()).toEqual([...outdoors].sort());
+  });
+
+  // WatchConnectivity takes 65 KB
+  it('takes less than 60 KB for the longest week of every example', async () => {
+    for (const [name, example] of Object.entries(fixturePlans)) {
+      const most = example.weeks
+        .flatMap((w) => w.sessions)
+        .filter((s): s is RunSession => s.kind === 'run')
+        .reduce((a, b) => (steps(b) > steps(a) ? b : a));
+      const sessions = Array.from({ length: 7 }, (_, i): RunSession => {
+        const date = addDays(TODAY, i);
+        return { ...most, id: `${date}-run-0`, date };
+      });
+      const week = { ...(example.weeks[0] as Plan['weeks'][number]), sessions };
+      const { plugin, watch } = setup();
+      await watch.sync([{ ...example, weeks: [week], log: [] }], TODAY, [], [], 'mi', true);
+      expect(sentRuns(plugin)).toHaveLength(7);
+      const bytes = new TextEncoder().encode(JSON.stringify(sentRuns(plugin))).length;
+      expect([name, bytes]).toEqual([name, Math.min(bytes, 60_000)]);
+    }
+  });
+
+  const steps = (s: RunSession) => s.blocks.reduce((n, b) => n + b.repeat * b.steps.length, 2);
+});
+
 describe('createWatchSync', () => {
   it('schedules the week from watchSchedule and stores the session ids sent', async () => {
     const { plugin, watch, stored } = setup();
@@ -188,7 +296,7 @@ describe('createWatchSync', () => {
   it('keeps the workouts the phone dropped apart, and still records them', async () => {
     const { watch, stored } = setup(async ({ workouts }) => {
       const all = workouts.map((w) => ({ sessionId: w.sessionId, planId: `plan ${w.sessionId}` }));
-      return { scheduled: all.slice(1), missing: all.slice(0, 1) };
+      return { scheduled: all.slice(1), missing: all.slice(0, 1), offered: [] };
     });
     const [dropped, ...others] = watchSchedule([plan], TODAY, [], 'km').map((w) => w.sessionId);
 
@@ -413,6 +521,7 @@ describe('createWatchSync', () => {
       return {
         scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
         missing: [],
+        offered: [],
       };
     });
     const days = [runs[4], runs[5], runs[6]].map((r) => r?.date ?? '');
@@ -444,6 +553,7 @@ describe('createWatchSync', () => {
         return {
           scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
           missing: [],
+          offered: [],
         };
       });
       const sync = watch.sync([plan], TODAY, [], [], 'km');
@@ -467,6 +577,7 @@ describe('createWatchSync', () => {
         return {
           scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
           missing: [],
+          offered: [],
         };
       });
       const running = watch.sync([plan], TODAY, [], [], 'km');

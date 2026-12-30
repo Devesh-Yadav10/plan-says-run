@@ -32,6 +32,9 @@ const readBack = (call: () => Promise<unknown>) =>
 
 const setReadBack = (enabled: boolean) => void readBack(() => RunImport.setEnabled({ enabled }));
 
+const listenerFailed = (e: unknown) =>
+  console.error('Could not listen for changes of the watch', e);
+
 const askReadBack = () =>
   RunImport.status().then(
     ({ available, asked }) => available && !asked,
@@ -107,7 +110,7 @@ export function useWatchSync(
   );
 
   const apply = useCallback(
-    async ({ supported, paired, authorization, askReadBack }: Status) => {
+    async ({ supported, paired, watchApp, authorization, askReadBack }: Status) => {
       unpaired.current = paired === false;
       // Turning off while the status call was in flight must not fill the watch again
       if (isWatchOff()) return showOff();
@@ -120,13 +123,14 @@ export function useWatchSync(
       if (authorization === 'notDetermined' || askReadBack) {
         return show({ kind: 'needsPermission', ...(watchDenied && { watchDenied }) });
       }
-      if (watchDenied) return show({ kind: 'denied' });
+      // Our own watch app gets its runs also when Apple's app may not have them
+      if (watchDenied && !watchApp) return show({ kind: 'denied' });
       const { plans, indoor, skip, unit } = latest.current;
       if (plans === undefined) return;
-      const result = await watch.sync(plans, localToday(new Date()), indoor, skip, unit);
+      const result = await watch.sync(plans, localToday(new Date()), indoor, skip, unit, watchApp);
       if (result) {
         saved.current = result;
-        show({ kind: 'synced', result });
+        show(watchDenied ? { kind: 'denied' } : { kind: 'synced', result });
       }
     },
     [watch, show, showOff, fail],
@@ -189,6 +193,13 @@ export function useWatchSync(
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [check]);
+
+  // Installing or removing our watch app changes which runs go where
+  useEffect(() => {
+    if (!appleWatch) return;
+    const listening = WatchScheduler.addListener('watchChanged', check).catch(listenerFailed);
+    return () => void listening.then((handle) => handle?.remove()).catch(listenerFailed);
+  }, [appleWatch, check]);
 
   return {
     state,

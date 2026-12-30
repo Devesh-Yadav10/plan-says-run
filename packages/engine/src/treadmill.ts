@@ -5,15 +5,17 @@ import type {
   DistanceUnit,
   Effort,
   IsoDate,
+  Plan,
   Profile,
   RunNameId,
   RunSession,
   Step,
   StepCode,
   StepGoal,
+  WatchWorkout,
 } from './types.js';
 import { kphPer } from './units.js';
-import { blockCode, checkSteps, inHalfMiles } from './watch.js';
+import { blockCode, checkSteps, inHalfMiles, runsForWatch, watchWorkout } from './watch.js';
 
 export interface TreadmillStep {
   readonly step: StepCode; // recover becomes walk, as in watchWorkout
@@ -33,6 +35,12 @@ export interface TreadmillRun {
   readonly nameId: RunNameId;
   readonly unit: DistanceUnit;
   readonly steps: readonly TreadmillStep[];
+}
+
+// A run for our own watch app, where the runner chooses between the two
+export interface WatchRun {
+  readonly treadmill: TreadmillRun;
+  readonly outdoor: WatchWorkout;
 }
 
 function gridKph(paceS: number, unit: DistanceUnit, round: (tenths: number) => number): number {
@@ -96,4 +104,12 @@ export function treadmillRun(
       ...(cooldown ? [treadmillStep(cooldown, 'cooldown')] : []),
     ],
   };
+}
+
+// The same runs as watchSchedule
+export function watchRuns(plans: readonly Plan[], today: IsoDate, unit: DistanceUnit): WatchRun[] {
+  return runsForWatch(plans, today).map(({ plan, run }) => ({
+    treadmill: treadmillRun(run, plan.profile, unit),
+    outdoor: watchWorkout(run, 'outdoor', unit),
+  }));
 }

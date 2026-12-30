@@ -91,10 +91,22 @@ describe('emptying the watch at launch', () => {
 
   it('stops the timer when the call answers in time', async () => {
     plugins.status.mockResolvedValue(authorized);
-    plugins.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
+    plugins.replaceAll.mockResolvedValue({ scheduled: [], missing: [], offered: [] });
     expect(await capacitorWipeDevice().clearWatch()).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
     expect(error).not.toHaveBeenCalled();
+  });
+});
+
+describe('our own app on the watch', () => {
+  it('is emptied at launch also when Apple Workout is off limits', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    plugins.status.mockResolvedValue({ supported: true, authorization: 'denied', watchApp: true });
+    plugins.replaceAll.mockRejectedValue(new Error('denied'));
+    expect(await capacitorWipeDevice().clearWatch()).toBe(false);
+    expect(plugins.replaceAll).toHaveBeenCalledExactlyOnceWith({ workouts: [], watchRuns: [] });
+    error.mockRestore();
+    vi.resetAllMocks();
   });
 });
 

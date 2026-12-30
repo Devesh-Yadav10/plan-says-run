@@ -59,6 +59,12 @@ public struct RunPlan: Codable, Equatable, Sendable {
             self.rep = rep
         }
 
+        // Other values would divide by zero or overflow
+        fileprivate var isUsable: Bool {
+            (1...5).contains(effort) && kph.map { $0 > 0 && $0 <= 100 } ?? true
+                && rep.map { 1 <= $0.n && $0.n <= $0.of && $0.of <= 1000 } ?? true
+        }
+
         // A changed speed stays for the later steps of the same kind. All walking is one kind
         func isSameKind(as other: Step) -> Bool {
             if kph == nil || other.kph == nil { return kph == nil && other.kph == nil }
@@ -98,6 +104,9 @@ public struct RunPlan: Codable, Equatable, Sendable {
         steps = try values.decode([Step].self, forKey: .steps)
         if steps.isEmpty {
             throw DecodingError.dataCorruptedError(forKey: .steps, in: values, debugDescription: "a run needs a step")
+        }
+        guard steps.allSatisfy(\.isUsable) else {
+            throw DecodingError.dataCorruptedError(forKey: .steps, in: values, debugDescription: "not a step for a run")
         }
     }
 }

@@ -9,14 +9,17 @@ import { pacedReps, plannedSteps } from './log.js';
 import { buildProfile } from './profile.js';
 import { runWalkSession } from './runwalk.js';
 import { buildRunSession } from './steps.js';
-import { treadmillRun } from './treadmill.js';
+import { treadmillRun, watchRuns } from './treadmill.js';
+import { watchWorkout } from './watch.js';
 import type {
   DistanceUnit,
   Level,
+  Plan,
   PlanRequest,
   Profile,
   RaceResult,
   RunSession,
+  SessionLog,
   Step,
 } from './types.js';
 import { MILE_M, kphPer } from './units.js';
@@ -259,4 +262,31 @@ it('makes the plan the watch reads', () => {
   expect({ ...treadmillRun(session800, profile, 'km'), name: 'Intervals 6 × 800 m' }).toStrictEqual(
     plan,
   );
+});
+
+describe('watchRuns', () => {
+  const plan = generatePlan(benchmarkRequest());
+  const today = '2026-12-15';
+  const planOf = (sessions: RunSession[], log: SessionLog[] = []): Plan => ({
+    ...plan,
+    weeks: [{ ...(plan.weeks[0] as Plan['weeks'][number]), sessions }],
+    log,
+  });
+  const next = { ...intervals, id: 'next', date: '2026-12-21' };
+
+  it('has each run of the next days for the treadmill and for outdoors', () => {
+    const late = { ...intervals, id: 'late', date: '2026-12-22' };
+    expect(watchRuns([planOf([next, late, intervals])], today, 'mi')).toEqual(
+      [intervals, next].map((s) => ({
+        treadmill: treadmillRun(s, plan.profile, 'mi'),
+        outdoor: watchWorkout(s, 'outdoor', 'mi'),
+      })),
+    );
+  });
+
+  it('leaves out runs that are logged', () => {
+    const log: SessionLog[] = [{ sessionId: intervals.id, date: today, status: 'done' }];
+    const runs = watchRuns([planOf([intervals, next], log)], today, 'km');
+    expect(runs.map((r) => r.outdoor.sessionId)).toEqual(['next']);
+  });
 });

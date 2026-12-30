@@ -1,7 +1,22 @@
-import { RUN_NAME_IDS, chainEnd, isStepLabel, plannedId, watchSchedule } from '@plansays/engine';
-import type { DistanceUnit, IsoDate, Plan, WatchStep, WatchWorkout } from '@plansays/engine';
+import {
+  RUN_NAME_IDS,
+  chainEnd,
+  isStepLabel,
+  plannedId,
+  watchRuns,
+  watchSchedule,
+} from '@plansays/engine';
+import type {
+  DistanceUnit,
+  IsoDate,
+  Plan,
+  WatchRun,
+  WatchStep,
+  WatchWorkout,
+} from '@plansays/engine';
 import type {
   NativeStep,
+  NativeWatchRun,
   NativeWorkout,
   ScheduledWorkout,
   WatchSchedulerPlugin,
@@ -177,6 +192,20 @@ export function nativeWorkout(workout: WatchWorkout, text: Text): NativeWorkout 
   };
 }
 
+function nativeWatchRun(
+  { treadmill, outdoor }: WatchRun,
+  indoor: readonly string[],
+  text: Text,
+): NativeWatchRun {
+  const { sessionId, nameId } = treadmill;
+  return {
+    sessionId,
+    run: { ...treadmill, name: text.runName(nameId) },
+    outdoor: nativeWorkout(outdoor, text),
+    choice: indoor.includes(sessionId) ? 'treadmill' : 'outdoor',
+  };
+}
+
 type Deps = {
   plugin: WatchSchedulerPlugin;
   storage: Storage;
@@ -193,25 +222,39 @@ export function createWatchSync({ plugin, storage, now, text }: Deps) {
     indoor: readonly string[],
     skip: readonly string[],
     unit: DistanceUnit,
+    watchApp: boolean | undefined,
   ): Promise<SyncResult> {
+    const forWatchApp = watchApp
+      ? watchRuns(plans, today, unit).filter((r) => !skip.includes(r.outdoor.sessionId))
+      : [];
+    // Our app records the treadmill runs itself, so with it they aren't in Apple's
     const workouts = watchSchedule(plans, today, indoor, unit).filter(
-      (w) => !skip.includes(w.sessionId),
+      (w) => !skip.includes(w.sessionId) && !(watchApp && w.location === 'indoor'),
     );
     // The runner can change the language while the workouts are sent
     const words = text();
     // Only a plugin rejection becomes a stored error; a broken reply still throws
     const result: SyncResult = await plugin
-      .replaceAll({ workouts: workouts.map((w) => nativeWorkout(w, words)) })
+      .replaceAll({
+        workouts: workouts.map((w) => nativeWorkout(w, words)),
+        ...(watchApp !== undefined && {
+          watchRuns: forWatchApp.map((r) => nativeWatchRun(r, indoor, words)),
+        }),
+        language: words.language,
+      })
       .then(
-        ({ scheduled, missing }) => {
-          // A missing one may be on the watch after all, and its run must still find its session
-          const all = [...scheduled, ...missing];
-          recordSent(storage, plans, today, all, workouts, words.language);
-          return {
-            at: now().toISOString(),
-            sessionIds: scheduled.map((s) => s.sessionId),
-            ...(missing.length > 0 && { missing: missing.map((s) => s.sessionId) }),
-          };
+        ({ scheduled, missing, offered }) => {
+          // A missing one may be on the watch after all, and its run must still find its session.
+          // One started outdoors from our app comes back as its outdoor workout
+          const all = [...scheduled, ...missing, ...offered];
+          const known = watchApp ? forWatchApp.map((r) => r.outdoor) : workouts;
+          recordSent(storage, plans, today, all, known, words.language);
+          const at = now().toISOString();
+          if (offered.length < forWatchApp.length) return { at, error: 'failed' };
+          const sent = watchApp ? offered : scheduled;
+          const sessionIds = sent.map((s) => s.sessionId);
+          const lost = missing.map((s) => s.sessionId).filter((id) => !sessionIds.includes(id));
+          return { at, sessionIds, ...(lost.length > 0 && { missing: lost }) };
         },
         (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),
       );
@@ -227,14 +270,15 @@ export function createWatchSync({ plugin, storage, now, text }: Deps) {
       indoor: readonly string[],
       skip: readonly string[],
       unit: DistanceUnit,
+      watchApp?: boolean, // our own app is on the watch; undefined when that isn't known
     ): Promise<SyncResult | undefined> {
-      return enqueue(() => run(plans, today, indoor, skip, unit));
+      return enqueue(() => run(plans, today, indoor, skip, unit, watchApp));
     },
     // Empties the watch in the same queue as the syncs, so the newest request decides what stays;
     // resolves whether it worked, or undefined when a newer request took its place
     clear(): Promise<boolean | undefined> {
       return enqueue(() =>
-        plugin.replaceAll({ workouts: [] }).then(
+        plugin.replaceAll({ workouts: [], watchRuns: [], language: text().language }).then(
           () => true,
           (e: unknown) => {
             console.error('Could not clear the watch', e);

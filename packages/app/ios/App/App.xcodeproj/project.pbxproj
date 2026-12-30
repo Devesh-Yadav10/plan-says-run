@@ -54,6 +54,11 @@
 		5F0A1D00000000000000D20F /* TryOut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D10F /* TryOut.swift */; };
 		5F0A1D00000000000000D210 /* Words.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D110 /* Words.swift */; };
 		5F0A1D00000000000000D211 /* WorkoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D111 /* WorkoutStore.swift */; };
+		5F0A1D00000000000000D212 /* RunStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D112 /* RunStore.swift */; };
+		5F0A1D00000000000000D213 /* OutdoorStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D113 /* OutdoorStart.swift */; };
+		5F0A1D00000000000000D214 /* StartText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D114 /* StartText.swift */; };
+		5F0A1D00000000000000D215 /* StartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D115 /* StartView.swift */; };
+		5F0A1D00000000000000D216 /* RunDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D116 /* RunDetailView.swift */; };
 		5F0A1D00000000000000E201 /* BundleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E101 /* BundleTests.swift */; };
 		5F0A1D00000000000000E202 /* FakeWorkouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E102 /* FakeWorkouts.swift */; };
 		5F0A1D00000000000000E203 /* FitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E103 /* FitTests.swift */; };
@@ -61,11 +66,15 @@
 		5F0A1D00000000000000E205 /* RunFileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E105 /* RunFileTests.swift */; };
 		5F0A1D00000000000000E206 /* RunTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E106 /* RunTextTests.swift */; };
 		5F0A1D00000000000000E207 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E107 /* TestSupport.swift */; };
+		5F0A1D00000000000000E208 /* RunStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E108 /* RunStoreTests.swift */; };
+		5F0A1D00000000000000E209 /* StartTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000E109 /* StartTextTests.swift */; };
 		5F0A1D00000000000000D401 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D301 /* Assets.xcassets */; };
 		5F0A1D00000000000000D402 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D302 /* InfoPlist.xcstrings */; };
 		5F0A1D00000000000000D403 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D303 /* Localizable.xcstrings */; };
 		5F0A1D00000000000000D010 /* TreadmillRun in Frameworks */ = {isa = PBXBuildFile; productRef = 5F0A1D00000000000000D011 /* TreadmillRun */; };
+		5F0A1D00000000000000D015 /* WatchRuns in Frameworks */ = {isa = PBXBuildFile; productRef = 5F0A1D00000000000000D016 /* WatchRuns */; };
 		5F0A1D00000000000000E010 /* TreadmillRun in Frameworks */ = {isa = PBXBuildFile; productRef = 5F0A1D00000000000000E011 /* TreadmillRun */; };
+		5F0A1D00000000000000E015 /* WatchRuns in Frameworks */ = {isa = PBXBuildFile; productRef = 5F0A1D00000000000000E016 /* WatchRuns */; };
 		5F0A1D00000000000000D012 /* WatchApp.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000D002 /* WatchApp.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -172,6 +181,11 @@
 		5F0A1D00000000000000D10F /* TryOut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TryOut.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000D110 /* Words.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Words.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000D111 /* WorkoutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutStore.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000D112 /* RunStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunStore.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000D113 /* OutdoorStart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutdoorStart.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000D114 /* StartText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartText.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000D115 /* StartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartView.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000D116 /* RunDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunDetailView.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000E101 /* BundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000E102 /* FakeWorkouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeWorkouts.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000E103 /* FitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitTests.swift; sourceTree = "<group>"; };
@@ -179,6 +193,8 @@
 		5F0A1D00000000000000E105 /* RunFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunFileTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000E106 /* RunTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunTextTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000E107 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000E108 /* RunStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunStoreTests.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000E109 /* StartTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartTextTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000D301 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5F0A1D00000000000000D302 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		5F0A1D00000000000000D303 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -223,6 +239,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5F0A1D00000000000000D010 /* TreadmillRun in Frameworks */,
+				5F0A1D00000000000000D015 /* WatchRuns in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -231,6 +248,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5F0A1D00000000000000E010 /* TreadmillRun in Frameworks */,
+				5F0A1D00000000000000E015 /* WatchRuns in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -345,6 +363,11 @@
 				5F0A1D00000000000000D10F /* TryOut.swift */,
 				5F0A1D00000000000000D110 /* Words.swift */,
 				5F0A1D00000000000000D111 /* WorkoutStore.swift */,
+				5F0A1D00000000000000D112 /* RunStore.swift */,
+				5F0A1D00000000000000D113 /* OutdoorStart.swift */,
+				5F0A1D00000000000000D114 /* StartText.swift */,
+				5F0A1D00000000000000D115 /* StartView.swift */,
+				5F0A1D00000000000000D116 /* RunDetailView.swift */,
 				5F0A1D00000000000000D301 /* Assets.xcassets */,
 				5F0A1D00000000000000D302 /* InfoPlist.xcstrings */,
 				5F0A1D00000000000000D303 /* Localizable.xcstrings */,
@@ -364,6 +387,8 @@
 				5F0A1D00000000000000E105 /* RunFileTests.swift */,
 				5F0A1D00000000000000E106 /* RunTextTests.swift */,
 				5F0A1D00000000000000E107 /* TestSupport.swift */,
+				5F0A1D00000000000000E108 /* RunStoreTests.swift */,
+				5F0A1D00000000000000E109 /* StartTextTests.swift */,
 			);
 			path = WatchAppTests;
 			sourceTree = "<group>";
@@ -461,6 +486,7 @@
 			name = WatchApp;
 			packageProductDependencies = (
 				5F0A1D00000000000000D011 /* TreadmillRun */,
+				5F0A1D00000000000000D016 /* WatchRuns */,
 			);
 			productName = WatchApp;
 			productReference = 5F0A1D00000000000000D002 /* WatchApp.app */;
@@ -482,6 +508,7 @@
 			name = WatchAppTests;
 			packageProductDependencies = (
 				5F0A1D00000000000000E011 /* TreadmillRun */,
+				5F0A1D00000000000000E016 /* WatchRuns */,
 			);
 			productName = WatchAppTests;
 			productReference = 5F0A1D00000000000000E002 /* WatchAppTests.xctest */;
@@ -674,6 +701,11 @@
 				5F0A1D00000000000000D20F /* TryOut.swift in Sources */,
 				5F0A1D00000000000000D210 /* Words.swift in Sources */,
 				5F0A1D00000000000000D211 /* WorkoutStore.swift in Sources */,
+				5F0A1D00000000000000D212 /* RunStore.swift in Sources */,
+				5F0A1D00000000000000D213 /* OutdoorStart.swift in Sources */,
+				5F0A1D00000000000000D214 /* StartText.swift in Sources */,
+				5F0A1D00000000000000D215 /* StartView.swift in Sources */,
+				5F0A1D00000000000000D216 /* RunDetailView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -688,6 +720,8 @@
 				5F0A1D00000000000000E205 /* RunFileTests.swift in Sources */,
 				5F0A1D00000000000000E206 /* RunTextTests.swift in Sources */,
 				5F0A1D00000000000000E207 /* TestSupport.swift in Sources */,
+				5F0A1D00000000000000E208 /* RunStoreTests.swift in Sources */,
+				5F0A1D00000000000000E209 /* StartTextTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1185,10 +1219,20 @@
 			package = 5F0A1D00000000000000D014 /* XCLocalSwiftPackageReference "treadmill-run" */;
 			productName = TreadmillRun;
 		};
+		5F0A1D00000000000000D016 /* WatchRuns */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5F0A1D00000000000000D014 /* XCLocalSwiftPackageReference "treadmill-run" */;
+			productName = WatchRuns;
+		};
 		5F0A1D00000000000000E011 /* TreadmillRun */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 5F0A1D00000000000000D014 /* XCLocalSwiftPackageReference "treadmill-run" */;
 			productName = TreadmillRun;
+		};
+		5F0A1D00000000000000E016 /* WatchRuns */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5F0A1D00000000000000D014 /* XCLocalSwiftPackageReference "treadmill-run" */;
+			productName = WatchRuns;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

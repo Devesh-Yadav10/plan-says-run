@@ -103,12 +103,16 @@ struct RunText {
     }
 
     private static func name(_ step: RunPlan.Step, _ words: Words) -> String {
-        guard code(step) == RunPlan.StepCode.run.rawValue else { return words(code(step)) }
-        return step.rep.map { words("rep", "\($0.n)", "\($0.of)") } ?? words("effort.\(step.effort)")
+        guard code(step) == RunPlan.StepCode.run.rawValue, let rep = step.rep else { return kind(step, words) }
+        return words("rep", "\(rep.n)", "\(rep.of)")
+    }
+
+    static func kind(_ step: RunPlan.Step, _ words: Words) -> String {
+        words(code(step) == RunPlan.StepCode.run.rawValue ? "effort.\(step.effort)" : code(step))
     }
 
     // Reps like 800 m stay in metres in a plan in miles
-    private static func isTrackDistance(_ goal: RunPlan.Goal) -> Bool {
+    static func isTrackDistance(_ goal: RunPlan.Goal) -> Bool {
         if case .distance(let metres) = goal { metres < 1609 } else { false }
     }
 }
@@ -132,6 +136,24 @@ struct RunFormat {
         let step = metres < 100 ? 1.0 : 10
         let short = Self.round(metres / step, rounding) * step
         return short < 1000 || unit == .mi ? "\(Int(short)) m" : long(metres, rounding)
+    }
+
+    func goal(_ step: RunPlan.Step) -> String {
+        switch step.goal {
+        case .distance(let metres):
+            step.goalUnit == nil && (metres < 1000 || unit == .mi && RunText.isTrackDistance(step.goal))
+                ? "\(Int(metres.rounded())) m" : short(metres, decimals: 2)
+        case .time(let seconds): time(seconds, .toNearestOrAwayFromZero)
+        case .open: words("open")
+        }
+    }
+
+    // Without zeros at the end
+    func short(_ metres: Double, decimals: Int) -> String {
+        let size = metres / (unit == .mi ? Self.mile : 1000)
+        let digits = size.formatted(
+            .number.precision(.fractionLength(0...decimals)).grouping(.never).locale(words.locale))
+        return "\(digits) \(unit.rawValue)"
     }
 
     private func long(_ metres: Double, _ rounding: FloatingPointRoundingRule) -> String {

@@ -106,6 +106,48 @@ final class RecorderTests: XCTestCase {
         XCTAssertNil(recorder.state)
     }
 
+    func testSaysThatItDiscardsAndNotThatItSaves() async throws {
+        let recorder = try await started(easy)
+        await run(recorder, until: 30)
+        var phase: Recorder.Phase?
+        health.onDiscard = { phase = recorder.phase }
+        await recorder.discard()
+        XCTAssertEqual(phase, .discarding)
+    }
+
+    func testRefusesToStartWhileARunIsGoing() async throws {
+        let recorder = try await started(easy)
+        do {
+            try await recorder.start(runWalk)
+            XCTFail("expected it to be refused")
+        } catch is Recorder.Busy {}
+        XCTAssertEqual(recorder.plan, easy)
+    }
+
+    func testTellsWhichRunWasSavedButNotADiscardedOne() async throws {
+        var saved: [String] = []
+        let first = try await started(easy)
+        first.onSaved = { saved.append($0.plannedId) }
+        await run(first, until: 30)
+        await first.discard()
+        XCTAssertEqual(saved, [])
+        try await first.start(easy)
+        time = time.addingTimeInterval(30)
+        try await first.finish()
+        XCTAssertEqual(saved, [easy.plannedId])
+    }
+
+    func testDropsAHeartRateThatNoLongerComes() async throws {
+        let recorder = try await started(easy)
+        health.onChange?(.heartRate(151))
+        await run(recorder, until: 20)
+        XCTAssertEqual(recorder.heartRate, 151)
+        await run(recorder, until: 21)
+        XCTAssertNil(recorder.heartRate)
+        health.onChange?(.heartRate(148))
+        XCTAssertEqual(recorder.heartRate, 148)
+    }
+
     func testRatesTheSavedRunOrNot() async throws {
         for (effort, expected) in [(nil, []), (7, [7])] as [(Int?, [Int])] {
             time = t0

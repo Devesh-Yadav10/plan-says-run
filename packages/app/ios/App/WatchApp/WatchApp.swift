@@ -8,20 +8,28 @@ struct WatchApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if let sample = Sample.asked { SampleView(sample: sample) } else { RootView(recorder: delegate.recorder) }
+            if let sample = Sample.asked { SampleView(sample: sample) } else { root }
             #else
-            RootView(recorder: delegate.recorder)
+            root
             #endif
         }
+    }
+
+    private var root: some View {
+        RootView(recorder: delegate.recorder, store: delegate.store).environment(\.words, delegate.store.words)
     }
 }
 
 @MainActor
 final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     let recorder = Recorder(store: HealthWorkouts())
+    let store = RunStore()
+    private var receiver: RunReceiver?
 
     func applicationDidFinishLaunching() {
         guard !ProcessInfo.processInfo.isTesting else { return }
+        receiver = RunReceiver(store: store)
+        recorder.onSaved = { [store] in store.markDone($0.plannedId) }
         recorder.onSignal = { WKInterfaceDevice.current().play($0.haptic) }
         Task {
             await recorder.recover()

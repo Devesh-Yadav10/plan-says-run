@@ -7,12 +7,16 @@ import os
 @MainActor @Observable
 final class Recorder {
     enum Phase {
-        case idle, running, saving, askEffort
+        case idle, running, saving, discarding, askEffort
         case rescue // a stored run without a session
     }
 
+    // A run is going already, or one is just being taken up again
+    struct Busy: Error {}
+
     private static let writeEveryS = 5.0
     private static let echoWithinS = 3.0
+    private static let heartRateLastsS = 20.0
     private static let walkKey = "walkKph"
     private static let leftoversKey = "leftovers"
     private static let leftoverDays = 7.0
@@ -24,6 +28,7 @@ final class Recorder {
     private(set) var didFailToSave = false // the runner can try again
     var plan: RunPlan? { run?.log.plan }
     @ObservationIgnored var onSignal: ((StepSignal) -> Void)?
+    @ObservationIgnored var onSaved: ((RunPlan) -> Void)?
 
     private var run: StoredRun?
     @ObservationIgnored private let store: any WorkoutStore
@@ -36,6 +41,7 @@ final class Recorder {
     @ObservationIgnored private var asked: [(isPaused: Bool, at: Date)] = [] // of the session, not answered yet
     @ObservationIgnored private var sent = SentMessages()
     @ObservationIgnored private var savedRun: UUID?
+    @ObservationIgnored private var heartRateAt = Date.distantPast
     @ObservationIgnored private var lastWrite = Date.distantPast
     @ObservationIgnored private var writing: Task<Void, any Error>?
     @ObservationIgnored private var ending: Task<Void, Never>?
@@ -56,7 +62,7 @@ final class Recorder {
     // MARK: Start and recover
 
     func start(_ plan: RunPlan) async throws {
-        guard phase == .idle || phase == .askEffort, !isBusy else { return }
+        guard phase == .idle || phase == .askEffort, !isBusy else { throw Busy() }
         isBusy = true
         defer { isBusy = false }
         try await store.allowAccess()
@@ -87,7 +93,7 @@ final class Recorder {
             return
         }
         guard let session else {
-            if stored.endedAt != nil, await isSaved(stored.log.id) { return saved(stored.log.id) }
+            if stored.endedAt != nil, await isSaved(stored.log.id) { return saved(stored.log) }
             return offerRescue(stored)
         }
         if let written = session.writtenUntil { stored.writtenUntil = max(stored.writtenUntil, written) }
@@ -169,6 +175,8 @@ final class Recorder {
 
     func tick() {
         guard phase == .running else { return }
+        // An old one would look like the current one
+        if heartRate != nil, now().timeIntervalSince(heartRateAt) > Self.heartRateLastsS { heartRate = nil }
         refresh()
         if now().timeIntervalSince(lastWrite) >= Self.writeEveryS { writeInBackground() }
     }
@@ -210,7 +218,9 @@ final class Recorder {
 
     private func take(_ change: WorkoutChange) {
         switch change {
-        case .heartRate(let rate): heartRate = rate
+        case .heartRate(let rate):
+            heartRate = rate
+            heartRateAt = now()
         case .paused(let time): sessionPaused(true, at: time)
         case .resumed(let time): sessionPaused(false, at: time)
         case .ended(let time):
@@ -353,7 +363,7 @@ final class Recorder {
             phase = afterFailure
             throw error
         }
-        saved(run.log.id)
+        saved(run.log)
     }
 
     // An earlier try may have saved it, or the session itself may be broken
@@ -405,24 +415,25 @@ final class Recorder {
         defaults.set(left, forKey: Self.leftoversKey)
     }
 
-    private func saved(_ id: UUID) {
+    private func saved(_ log: RunRecordLog) {
         deleteFile()
         run = nil
-        savedRun = id
+        savedRun = log.id
         phase = .askEffort
+        onSaved?(log.plan)
     }
 
     func discard() async {
         guard phase == .running || phase == .rescue || (phase == .saving && didFailToSave), let run else { return }
         let isRescue = phase == .rescue
         ticking?.cancel()
-        phase = .saving
+        phase = .discarding
         didFailToSave = false
         _ = await writing?.result
         // Never the distance of a workout that is in Health already
         if run.endedAt != nil, await isSaved(run.log.id) {
             store.dropSession()
-            return saved(run.log.id)
+            return saved(run.log)
         }
         do { try await store.discard(run.log.id) } catch { Self.logger.error("distance not deleted: \(error, privacy: .public)") }
         deleteFile()

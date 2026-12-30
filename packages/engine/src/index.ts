@@ -121,8 +121,8 @@ export {
 } from './log.js';
 export { undoPlan } from './undo.js';
 export { isStepLabel, runsAhead, watchSchedule, watchWorkout } from './watch.js';
-export { treadmillRun } from './treadmill.js';
-export type { TreadmillRun, TreadmillStep } from './treadmill.js';
+export { treadmillRun, watchRuns } from './treadmill.js';
+export type { TreadmillRun, TreadmillStep, WatchRun } from './treadmill.js';
 export { importRun, logDay, logTreadmillRun } from './runimport.js';
 export {
   leastToMatch,

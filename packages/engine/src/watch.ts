@@ -147,13 +147,17 @@ export function runsAhead(
 }
 
 // The next WATCH_DAYS, without the runs that are logged
+export function runsForWatch(plans: readonly Plan[], today: IsoDate) {
+  return runsAhead(plans, today, WATCH_DAYS).filter(({ plan, run }) => !logFor(plan, run.id));
+}
+
 export function watchSchedule(
   plans: readonly Plan[],
   today: IsoDate,
   indoor: readonly string[],
   unit: DistanceUnit,
 ): WatchWorkout[] {
-  return runsAhead(plans, today, WATCH_DAYS)
-    .filter(({ plan, run }) => !logFor(plan, run.id))
-    .map(({ run }) => watchWorkout(run, indoor.includes(run.id) ? 'treadmill' : 'outdoor', unit));
+  return runsForWatch(plans, today).map(({ run }) =>
+    watchWorkout(run, indoor.includes(run.id) ? 'treadmill' : 'outdoor', unit),
+  );
 }

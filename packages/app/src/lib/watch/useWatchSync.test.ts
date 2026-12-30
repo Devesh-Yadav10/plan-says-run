@@ -18,6 +18,7 @@ const plugin = vi.hoisted(() => ({
   status: vi.fn(),
   requestAuthorization: vi.fn(),
   replaceAll: vi.fn(),
+  addListener: vi.fn(),
 }));
 const runImport = vi.hoisted(() => ({
   status: vi.fn(),
@@ -45,7 +46,7 @@ const named = (workouts: readonly WatchWorkout[]) => workouts.map((w) => nativeW
 const plans = [fixturePlans.benchmark];
 // App keeps the list in state, so its identity only changes with its content
 const NONE: readonly string[] = [];
-const allowed: WatchStatus = { supported: true, authorization: 'authorized' };
+const allowed: WatchStatus = { supported: true, authorization: 'authorized', watchApp: false };
 const status = (authorization: WatchStatus['authorization']): WatchStatus => ({
   supported: true,
   authorization,
@@ -58,14 +59,16 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-11T12:00:00'));
   localStorage.clear();
   plugin.status.mockResolvedValue(allowed);
+  plugin.addListener.mockResolvedValue({ remove: async () => undefined });
   runImport.status.mockResolvedValue({ available: true, asked: true });
   runImport.requestAuthorization.mockResolvedValue({ available: true, asked: true });
   runImport.setEnabled.mockResolvedValue(undefined);
   plugin.replaceAll.mockImplementation(
-    async ({ workouts }: { workouts: { sessionId: string }[] }) => ({
-      scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
-      missing: [],
-    }),
+    async (sent: { workouts: { sessionId: string }[]; watchRuns?: { sessionId: string }[] }) => {
+      const ids = (runs: { sessionId: string }[]) =>
+        runs.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId }));
+      return { scheduled: ids(sent.workouts), missing: [], offered: ids(sent.watchRuns ?? []) };
+    },
   );
 });
 afterEach(() => {
@@ -288,7 +291,11 @@ describe('useWatchSync', () => {
     await settled();
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
     const inKm = named(watchSchedule(miles, '2026-12-11', [], 'km'));
-    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: inKm });
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({
+      workouts: inKm,
+      watchRuns: [],
+      language: 'en',
+    });
 
     rerender({ unit: 'mi' });
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(2));
@@ -297,7 +304,11 @@ describe('useWatchSync', () => {
     expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
     const inMiles = named(watchSchedule(miles, '2026-12-11', [], 'mi'));
     expect(inMiles).not.toEqual(inKm);
-    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: inMiles });
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({
+      workouts: inMiles,
+      watchRuns: [],
+      language: 'en',
+    });
   });
 
   describe('when the language changes', () => {
@@ -317,7 +328,11 @@ describe('useWatchSync', () => {
     }
     const settled = () => act(() => new Promise((r) => setTimeout(r, 20)));
     const week = watchSchedule(plans, '2026-12-11', [], 'km');
-    const inHungarian = { workouts: week.map((w) => nativeWorkout(w, textFor('hu'))) };
+    const inHungarian = {
+      workouts: week.map((w) => nativeWorkout(w, textFor('hu'))),
+      watchRuns: [],
+      language: 'hu',
+    };
     const languagesSent = () => [
       ...new Set(Object.values(loadSent(readWriteStorage)).map((entry) => entry.language)),
     ];
@@ -332,7 +347,7 @@ describe('useWatchSync', () => {
       speak('hu');
       await settled();
       expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
-      expect(inHungarian).not.toEqual({ workouts: named(week) });
+      expect(inHungarian).not.toMatchObject({ workouts: named(week) });
       expect(plugin.replaceAll).toHaveBeenLastCalledWith(inHungarian);
       expect(languagesSent()).toEqual(['hu']);
     });
@@ -439,6 +454,72 @@ describe('useWatchSync', () => {
     expect(localStorage.getItem(SYNC_KEY)).toBeNull();
   });
 
+  describe('with our own watch app', () => {
+    const count = () =>
+      plugin.replaceAll.mock.calls.map(([{ watchRuns }]) => (watchRuns as unknown[]).length > 0);
+
+    it('starts a sync when it is installed or removed', async () => {
+      const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+      expect(count()).toEqual([false]);
+      const [event, changed] = plugin.addListener.mock.calls[0] as [string, () => void];
+      expect(event).toBe('watchChanged');
+      for (const watchApp of [true, false]) {
+        plugin.status.mockResolvedValue({ ...allowed, watchApp });
+        await act(async () => changed());
+      }
+      expect(count()).toEqual([false, true, false]);
+    });
+
+    it('is left alone when it is not known whether it is there', async () => {
+      plugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+      const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+      expect(plugin.replaceAll).toHaveBeenCalledOnce();
+      expect(plugin.replaceAll.mock.calls[0]?.[0]).not.toHaveProperty('watchRuns');
+    });
+
+    it("gets its runs also when Apple's app may not have them", async () => {
+      plugin.status.mockResolvedValue({ ...status('denied'), watchApp: true });
+      const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(result.current.state).toEqual({ kind: 'denied' }));
+      expect(count()).toEqual([true]);
+      expect(Object.keys(loadSent(readWriteStorage))).not.toEqual([]);
+    });
+
+    it('stops listening', async () => {
+      const remove = vi.fn(async () => undefined);
+      plugin.addListener.mockResolvedValue({ remove });
+      const { result, unmount } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+      unmount();
+      await waitFor(() => expect(remove).toHaveBeenCalledOnce());
+    });
+
+    it('is emptied when the runner turns the watch off', async () => {
+      plugin.status.mockResolvedValue({ ...allowed, watchApp: true });
+      const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+      await act(async () => result.current.turnOff());
+      expect(plugin.replaceAll).toHaveBeenLastCalledWith({
+        workouts: [],
+        watchRuns: [],
+        language: 'en',
+      });
+    });
+
+    it('is tried again on return after it was not reached', async () => {
+      plugin.status.mockResolvedValue({ ...allowed, watchApp: true });
+      plugin.replaceAll.mockResolvedValueOnce({ scheduled: [], missing: [], offered: [] });
+      const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+      await waitFor(() =>
+        expect(result.current.state).toMatchObject({ kind: 'synced', result: { error: 'failed' } }),
+      );
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(result.current.state).toMatchObject({ result: { sessionIds: expect.any(Array) } });
+    });
+  });
+
   describe('with no Apple Watch paired', () => {
     const unpaired: WatchStatus = { ...status('notDetermined'), paired: false };
     beforeEach(() => plugin.status.mockResolvedValue(unpaired));
@@ -509,6 +590,7 @@ describe('useWatchSync', () => {
     plugin.replaceAll.mockResolvedValue({
       scheduled: [{ sessionId: 'nope', planId: 'x' }],
       missing: [],
+      offered: [],
     });
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() =>
@@ -525,7 +607,7 @@ describe('useWatchSync', () => {
     const held = new Promise<void>((resolve) => (release = resolve));
     plugin.replaceAll.mockImplementation(async () => {
       await held;
-      return { scheduled: [], missing: [] };
+      return { scheduled: [], missing: [], offered: [] };
     });
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
@@ -557,7 +639,11 @@ describe('useWatchSync', () => {
     await waitFor(() => expect(result.current.state.kind).toBe('synced'));
     act(() => result.current.turnOff());
     await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
-    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: [] });
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({
+      workouts: [],
+      watchRuns: [],
+      language: 'en',
+    });
     expect(result.current.state).toEqual({ kind: 'off' });
     expect(result.current.clearFailed).toBe(false);
   });
@@ -587,7 +673,7 @@ describe('useWatchSync', () => {
 
     renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
-    expect(plugin.replaceAll).toHaveBeenCalledWith({ workouts: [] });
+    expect(plugin.replaceAll).toHaveBeenCalledWith({ workouts: [], watchRuns: [], language: 'en' });
   });
 
   it('turning on drops a pending clear', async () => {
@@ -610,14 +696,18 @@ describe('useWatchSync', () => {
     const gate = new Promise<void>((resolve) => (release = resolve));
     plugin.replaceAll.mockImplementationOnce(async () => {
       await gate;
-      return { scheduled: [], missing: [] };
+      return { scheduled: [], missing: [], offered: [] };
     });
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
     act(() => result.current.turnOff());
     release();
     await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
-    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: [] });
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({
+      workouts: [],
+      watchRuns: [],
+      language: 'en',
+    });
   });
 
   it('a clear that resolves late after turning on is followed by the full sync', async () => {
@@ -627,7 +717,7 @@ describe('useWatchSync', () => {
     localStorage.setItem(CLEAR_KEY, '1');
     plugin.replaceAll.mockImplementationOnce(async () => {
       await gate;
-      return { scheduled: [], missing: [] };
+      return { scheduled: [], missing: [], offered: [] };
     });
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
@@ -648,7 +738,11 @@ describe('useWatchSync', () => {
     release(allowed);
     await new Promise((r) => setTimeout(r, 20));
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
-    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: [] });
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({
+      workouts: [],
+      watchRuns: [],
+      language: 'en',
+    });
   });
 
   describe('after a delete, with no plan', () => {
@@ -656,7 +750,11 @@ describe('useWatchSync', () => {
       localStorage.setItem(CLEAR_KEY, '1');
       renderHook(() => useWatchSync(undefined, NONE, NONE, false, 'km'));
       await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
-      expect(plugin.replaceAll).toHaveBeenCalledExactlyOnceWith({ workouts: [] });
+      expect(plugin.replaceAll).toHaveBeenCalledExactlyOnceWith({
+        workouts: [],
+        watchRuns: [],
+        language: 'en',
+      });
     });
 
     it('keeps the mark when it fails and tries again on return', async () => {

@@ -473,9 +473,9 @@ describe('importPass', () => {
     expect(held.handledWorkoutIds).toEqual([]);
     expect(held.waiting).toBe(true);
 
-    const replaceAll = vi.fn(async () => ({ scheduled: [], missing: [] }));
+    const replaceAll = vi.fn(async () => ({ scheduled: [], missing: [], offered: [] }));
     const watch = createWatchSync({
-      plugin: { status: vi.fn(), requestAuthorization: vi.fn(), replaceAll },
+      plugin: { status: vi.fn(), requestAuthorization: vi.fn(), replaceAll, addListener: vi.fn() },
       storage: t.storage,
       now: () => new Date(),
       text: () => text,
@@ -488,6 +488,42 @@ describe('importPass', () => {
     expect(next.handledWorkoutIds).toEqual(['w1']);
     expect(next.notices).toEqual([unlogged('w1', first.date)]);
     warn.mockRestore();
+  });
+
+  it('finds the session of an outdoor run that both our watch app and the Workout app have', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', planIds: ['p1'] });
+    t.storage.setItem(SENT_KEY, '{}');
+    const watch = createWatchSync({
+      plugin: {
+        status: vi.fn(),
+        requestAuthorization: vi.fn(),
+        addListener: vi.fn(),
+        // One id per run, as the plugin gives it to both apps
+        replaceAll: async ({ workouts, watchRuns = [] }) => {
+          const ids = watchRuns.map((r, i) => ({ sessionId: r.sessionId, planId: `p${i + 1}` }));
+          const inBoth = new Set(workouts.map((w) => w.sessionId));
+          return {
+            scheduled: ids.filter((r) => inBoth.has(r.sessionId)),
+            missing: [],
+            offered: ids,
+          };
+        },
+      },
+      storage: t.storage,
+      now: () => new Date(),
+      text: () => text,
+    });
+    await watch.sync([plan], first.date, [], [], 'km', true);
+    expect(Object.values(loadSent(t.storage)).map((s) => s.plannedId)).toContain(plannedId(first));
+
+    const result = await t.pass();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(logFor(t.plan, first.id)).toBeDefined();
+    expect(t.plan.log).toHaveLength((plan.log?.length ?? 0) + 1);
+    expect(result.records).toHaveLength(1);
+    await t.pass({ storedIds: new Set(['w1']) });
+    expect(t.plan.log).toHaveLength((plan.log?.length ?? 0) + 1);
   });
 
   const timedReps = (s: RunSession) => pacedReps(s, 'mi').every((r) => r.goal.type === 'time');
@@ -511,9 +547,11 @@ describe('importPass', () => {
         plugin: {
           status: vi.fn(),
           requestAuthorization: vi.fn(),
+          addListener: vi.fn(),
           replaceAll: async ({ workouts }) => ({
             scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: `p${n++}` })),
             missing: [],
+            offered: [],
           }),
         },
         storage: t.storage,
