@@ -178,7 +178,7 @@ final class Recorder {
         if let onEnd, let run { await onEnd(message(of: run, ended)) }
     }
 
-    // The system keeps the last one, so that has no heart rate
+    // At the end the phone shows no heart rate any more
     private func message(of run: StoredRun, _ ended: LiveMessage.Ended? = nil) -> LiveMessage {
         let time = now()
         return LiveMessage(

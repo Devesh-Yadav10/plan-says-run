@@ -551,7 +551,7 @@ describe('a delete at launch on native storage', () => {
 
   it.each([
     ['not supported', { supported: false, authorization: 'authorized' }],
-    ['never asked for', { supported: true, authorization: 'notDetermined' }],
+    ['never asked for', { supported: true, authorization: 'notDetermined', watchApp: false }],
   ])('leaves the watch alone when it is %s', async (_case, status) => {
     files.set(MARKER, 'delete');
     plugins.status.mockResolvedValueOnce(status);

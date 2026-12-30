@@ -140,14 +140,15 @@ final class WatchLinkTests: XCTestCase {
 
     func testHandsOverTheEndOfARunAlsoOneFromBefore() async {
         let session = FakeSession(paired: true)
-        session.receivedApplicationContext = [LiveMessage.contextKey: Data("a".utf8)]
+        session.receivedApplicationContext = [RunEnd.contextKey: Data("a".utf8)]
         let link = WatchLink(session: session)
         var ends: [Data] = []
         link.onLastOfRun = { ends.append($0) }
         await link.start()
         XCTAssertEqual(session.activations, 1)
-        link.session(.default, didReceiveApplicationContext: [LiveMessage.contextKey: Data("b".utf8)])
+        link.session(.default, didReceiveApplicationContext: [RunEnd.contextKey: Data("b".utf8)])
         link.session(.default, didReceiveApplicationContext: ["other": 1])
+        link.session(.default, didReceiveApplicationContext: [:]) // the runner deleted all data
         XCTAssertEqual(ends, [Data("a".utf8), Data("b".utf8)])
     }
 }

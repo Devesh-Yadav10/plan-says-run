@@ -1,5 +1,5 @@
 import { LiveRun } from '@plansays/capacitor-watch';
-import type { LiveMessage, LivePress, LiveRunPlugin } from '@plansays/capacitor-watch';
+import type { LiveMessage, LivePress, LiveRunEnd, LiveRunPlugin } from '@plansays/capacitor-watch';
 import { errorName } from '../wipe/launch';
 import { LOST_AFTER_MS } from './liveView';
 import type { Press } from './liveView';
@@ -100,6 +100,13 @@ export function createLiveRun(plugin: LiveRunPlugin = LiveRun): LiveRunSource {
     });
   };
 
+  // It says nothing about another run
+  const takeEnd = ({ runId }: LiveRunEnd) => {
+    if (state.message && state.run !== runId) return;
+    over.add(runId);
+    setNone();
+  };
+
   const ask = async () => {
     const before = taken;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -139,7 +146,9 @@ export function createLiveRun(plugin: LiveRunPlugin = LiveRun): LiveRunSource {
       // iOS may have ended the page while it kept the screen on
       setPage(false);
       const handle = plugin
-        .addListener('liveRun', (message) => take(message))
+        .addListener('liveRun', (message) =>
+          'state' in message ? take(message) : takeEnd(message),
+        )
         .catch((e: unknown) => {
           failed('listen to it')(e);
           return undefined;

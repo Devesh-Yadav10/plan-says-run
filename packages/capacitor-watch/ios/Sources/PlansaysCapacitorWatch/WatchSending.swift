@@ -30,4 +30,11 @@ struct WatchSending {
         offered = sessions.compactMap { session in ids[session].map { (session, $0) } }
         list = watchRuns == nil ? nil : try WatchRunList.data(runs, ids: ids, language: language, at: time)
     }
+
+    // Our own app needs no permission for its runs. Before the runner was asked, nothing can be in Apple's
+    // app, so there is nothing to remove from it
+    func isRefused(in state: WorkoutScheduler.AuthorizationState) -> Bool {
+        if state == .authorized || !offered.isEmpty { return false }
+        return state != .notDetermined || !plans.isEmpty
+    }
 }

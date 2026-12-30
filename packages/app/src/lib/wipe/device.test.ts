@@ -98,6 +98,40 @@ describe('emptying the watch at launch', () => {
   });
 });
 
+describe('before Apple Workout was ever asked for', () => {
+  const notDetermined = { supported: true, authorization: 'notDetermined' };
+  afterEach(() => vi.resetAllMocks());
+
+  it('empties our own app', async () => {
+    plugins.status.mockResolvedValue({ ...notDetermined, watchApp: true });
+    plugins.replaceAll.mockResolvedValue({ scheduled: [], missing: [], offered: [] });
+    expect(await capacitorWipeDevice().clearWatch()).toBe(true);
+    expect(plugins.replaceAll).toHaveBeenCalledExactlyOnceWith({ workouts: [], watchRuns: [] });
+  });
+
+  it('says so when our own app was not emptied', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    plugins.status.mockResolvedValue({ ...notDetermined, watchApp: true });
+    plugins.replaceAll.mockRejectedValue(new Error('failed'));
+    expect(await capacitorWipeDevice().clearWatch()).toBe(false);
+    error.mockRestore();
+  });
+
+  it('tries when the phone did not say in time whether our own app is there', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    plugins.status.mockResolvedValue(notDetermined);
+    plugins.replaceAll.mockRejectedValue(new Error('failed'));
+    expect(await capacitorWipeDevice().clearWatch()).toBe(false);
+    error.mockRestore();
+  });
+
+  it('has nothing to empty without our own app', async () => {
+    plugins.status.mockResolvedValue({ ...notDetermined, watchApp: false });
+    expect(await capacitorWipeDevice().clearWatch()).toBe(true);
+    expect(plugins.replaceAll).not.toHaveBeenCalled();
+  });
+});
+
 describe('our own app on the watch', () => {
   it('is emptied at launch also when Apple Workout is off limits', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);

@@ -35,7 +35,7 @@ final class PhoneLink {
     private var isFailing = false
     private var recent: [(at: Date, bytes: Int)] = []
 
-    // leave: keeps the last message of a run for a phone that is out of reach
+    // leave: keeps the end of a run for a phone that is out of reach
     init(
         recorder: Recorder, channel: any PhoneChannel, leave: @escaping (Data) -> Void,
         now: @escaping () -> Date = { .now }, repeatEveryS: Double = 1, endWaitS: Double = 1
@@ -63,7 +63,7 @@ final class PhoneLink {
         if hasRoom(for: data.count) { Task { await send(data) } }
     }
 
-    private func encoded(_ message: LiveMessage) -> Data? {
+    private func encoded(_ message: some Encodable) -> Data? {
         do { return try RunJSON.encode(message) } catch {
             Self.logger.error("message not written: \(error, privacy: .public)")
             return nil
@@ -72,8 +72,8 @@ final class PhoneLink {
 
     // Nothing can be sent once the session is over, so the run waits for the first one, but not for long
     private func tellTheEnd(_ message: LiveMessage) async {
+        if let end = RunEnd(message).flatMap(encoded) { leave(end) }
         guard let data = encoded(message) else { return }
-        leave(data)
         let (isOut, out) = AsyncStream.makeStream(of: Void.self)
         Task {
             await send(data)

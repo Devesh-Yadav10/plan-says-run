@@ -42,6 +42,8 @@ export interface WatchSchedulerPlugin {
   // offered: the watch runs handed over to our watch app: all, or none when that failed. A run in both
   // lists has one plan id
   // watchRuns: absent leaves our watch app as it is, for when it isn't known whether there is one
+  // Rejects with code 'notAuthorized' without Apple's permission, but not when there are watch runs, nor when
+  // both lists are empty and the runner was never asked. Empty watchRuns empty our watch app also then
   replaceAll(options: {
     workouts: readonly NativeWorkout[];
     watchRuns?: readonly NativeWatchRun[];
@@ -374,6 +376,8 @@ export interface LiveMessage {
   answered: readonly string[];
   ended?: 'saved' | 'discarded';
 }
+// The end of a run alone, as the watch leaves it for a phone that is out of reach
+export type LiveRunEnd = Required<Pick<LiveMessage, 'version' | 'runId' | 'ended'>>;
 export type LivePress = 'faster' | 'slower' | 'backToPlanned' | 'pause' | 'resume' | 'nextStep';
 // iOS only: the run our watch app records
 export interface LiveRunPlugin {
@@ -388,7 +392,7 @@ export interface LiveRunPlugin {
   setWords(options: { title: string; body: string }): Promise<void>;
   addListener(
     event: 'liveRun',
-    listener: (message: LiveMessage) => void,
+    listener: (message: LiveMessage | LiveRunEnd) => void,
   ): Promise<PluginListenerHandle>;
 }
 

@@ -155,9 +155,8 @@ connect it, and the app explains it before Android asks what it may read.
 
 - **Export.** Under Your data in Settings you get everything as one file.
 - **Delete.** Delete my data in the same place removes it all from the device. The app then also removes
-  its upcoming workouts from intervals.icu, the runs on your Watch and its calendar, as soon as it can. The
-  iPhone and the Watch can keep the time, distance and steps of your last treadmill run until the next one.
-  Runs saved in Apple Health stay there; you delete them in Health.
+  its upcoming workouts from intervals.icu, the runs on your Watch and its calendar, as soon as it can. Runs
+  saved in Apple Health stay there; you delete them in Health.
 - **On a server.** A connected server keeps its copy until it is deleted there.
 
 ## Questions

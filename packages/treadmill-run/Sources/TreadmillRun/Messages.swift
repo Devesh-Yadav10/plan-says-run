@@ -38,8 +38,6 @@ public struct LiveMessage: Versioned, Equatable, Sendable {
     public enum Ended: String, Codable, Sendable { case saved, discarded }
 
     public static let currentVersion = 1
-    // Under which the watch leaves the last message of a run for the phone
-    public static let contextKey = "lastOfRun"
 
     public let version: Int
     public let runId: UUID
@@ -65,6 +63,30 @@ public struct LiveMessage: Versioned, Equatable, Sendable {
         self.heartRate = heartRate
         answered = Array(seen.suffix(10))
         self.ended = ended
+    }
+}
+
+// All that the watch leaves for a phone that was out of reach: the system keeps it until the next run ends
+public struct RunEnd: Versioned, Equatable, Sendable {
+    public static let currentVersion = 1
+    public static let contextKey = "lastOfRun"
+
+    public let version: Int
+    public let runId: UUID
+    public let ended: LiveMessage.Ended
+
+    // nil while the run goes on
+    public init?(_ message: LiveMessage) {
+        guard let ended = message.ended else { return nil }
+        version = Self.currentVersion
+        runId = message.runId
+        self.ended = ended
+    }
+
+    // Version 1.4.0 left the whole message. nil when there is nothing to take out
+    public static func shortened(_ left: Data) throws -> Data? {
+        let short = try RunJSON.encode(RunJSON.decode(RunEnd.self, from: left))
+        return short == left ? nil : short
     }
 }
 

@@ -52,6 +52,7 @@ public final class LiveRunReceiver: NSObject {
     var onMessage: ((JSObject) -> Void)?
     var session: (any LiveSession)?
     private var last: Last?
+    private var over: UUID? // the run of the last end that came alone
     private let defaults: UserDefaults
     private let notices: any LiveNotices
     private let isInFront: @MainActor () -> Bool
@@ -76,11 +77,12 @@ public final class LiveRunReceiver: NSObject {
                 DispatchQueue.main.async { self.session = session }
             }
         }
+        let link = WatchLink.shared
+        link.onLastOfRun = { data in DispatchQueue.main.async { self.takeEnd(data) } }
         #if targetEnvironment(simulator)
         session = SimulatorSession()
+        link.onMessage = { data in DispatchQueue.main.async { self.take([data]) } }
         #endif
-        let link = WatchLink.shared
-        link.onLastOfRun = { data in DispatchQueue.main.async { self.take([data]) } }
         Task { await link.start() }
     }
 
@@ -100,6 +102,21 @@ public final class LiveRunReceiver: NSObject {
         }
     }
 
+    // The end alone, as the watch leaves it for a phone that is out of reach
+    func takeEnd(_ data: Data) {
+        let end: RunEnd
+        do { end = try RunJSON.decode(RunEnd.self, from: data) } catch {
+            NSLog("LiveRun: the end of a run was not read: \(error)")
+            return
+        }
+        // The system hands over an older one again, which says nothing about the run that goes on
+        guard last == nil || last?.message.runId == end.runId else { return }
+        last = nil
+        over = end.runId
+        removeNotice(of: end.runId)
+        onMessage?(["version": end.version, "runId": end.runId.uuidString, "ended": end.ended.rawValue])
+    }
+
     private func read(_ data: Data) -> Last? {
         do {
             let message = try RunJSON.decode(LiveMessage.self, from: data)
@@ -114,6 +131,7 @@ public final class LiveRunReceiver: NSObject {
     }
 
     private func isNews(_ message: LiveMessage) -> Bool {
+        guard message.runId != over else { return false }
         guard let last = last?.message else { return true }
         guard message.runId == last.runId else { return last.ended != nil || message.sentAt >= last.sentAt }
         return last.ended == nil && message.number > last.number
@@ -146,16 +164,15 @@ public final class LiveRunReceiver: NSObject {
 
     // Once per run, also when iOS closes the app in between. A run that opened in the app needs none
     private func announce(_ message: LiveMessage) {
-        let run = message.runId.uuidString
-        let isAnnounced = defaults.string(forKey: Self.announcedKey) == run
-        if message.ended != nil {
-            if isAnnounced { notices.remove() }
-            return
-        }
-        guard !isAnnounced else { return }
-        defaults.set(run, forKey: Self.announcedKey)
+        if message.ended != nil { return removeNotice(of: message.runId) }
+        guard !isAnnounced(message.runId) else { return }
+        defaults.set(message.runId.uuidString, forKey: Self.announcedKey)
         if !isInFront() { notices.show(words) }
     }
+
+    private func isAnnounced(_ run: UUID) -> Bool { defaults.string(forKey: Self.announcedKey) == run.uuidString }
+
+    private func removeNotice(of run: UUID) { if isAnnounced(run) { notices.remove() } }
 
     func pageShown() { notices.remove() }
 

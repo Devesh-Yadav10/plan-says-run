@@ -30,7 +30,7 @@ final class PhoneLinkTests: XCTestCase {
     private let health = FakeWorkouts()
     private let file = RunFile(url: URL.temporaryDirectory.appending(path: "\(UUID()).json"))
     private var time = t0
-    private var left: [LiveMessage] = []
+    private var left: [RunEnd] = []
     private var link: PhoneLink? // the recorder does not keep it
 
     override func tearDown() async throws { try? file.delete() }
@@ -42,7 +42,7 @@ final class PhoneLinkTests: XCTestCase {
             ticksByItself: false)
         link = PhoneLink(
             recorder: recorder, channel: channel,
-            leave: { self.left.append(try! RunJSON.decode(LiveMessage.self, from: $0)) },
+            leave: { self.left.append(try! RunJSON.decode(RunEnd.self, from: $0)) },
             now: { self.time }, repeatEveryS: 0.01, endWaitS: 0.05)
         try await recorder.start(plan)
         await settle()
@@ -169,15 +169,11 @@ final class PhoneLinkTests: XCTestCase {
         channel.hangs = false
     }
 
-    // The system keeps it until the next run ends
-    func testLeavesNoHeartRateBehind() async throws {
+    func testLeavesTheRunThatEnded() async throws {
         let recorder = try await started(easy)
-        health.onChange?(.heartRate(150))
         await run(recorder, until: 1)
-        XCTAssertEqual(channel.arrived.last?.heartRate, 150)
         await recorder.discard()
-        XCTAssertEqual(left.count, 1)
-        XCTAssertNil(left.last?.heartRate)
+        XCTAssertEqual(left.map(\.runId), [try XCTUnwrap(channel.arrived.last).runId])
     }
 
     // 100 KB in 10 seconds is all the system takes, and then it takes nothing

@@ -1,4 +1,5 @@
 import WatchRuns
+import WorkoutKit
 import XCTest
 @testable import PlansaysCapacitorWatch
 
@@ -42,6 +43,18 @@ final class WatchSendingTests: XCTestCase {
         let sending = try WatchSending(workouts: [workout("a")], watchRuns: nil, language: "en", at: .now)
         XCTAssertNil(sending.list)
         XCTAssertEqual(sending.plans.count, 1)
+    }
+
+    func testIsRefusedWithoutThePermissionOnlyWhenAppleWorkoutHasAPart() throws {
+        let toEmpty = try WatchSending(workouts: [], watchRuns: [], language: nil, at: .now)
+        XCTAssertFalse(toEmpty.isRefused(in: .authorized))
+        XCTAssertFalse(toEmpty.isRefused(in: .notDetermined)) // nothing can be there
+        XCTAssertTrue(toEmpty.isRefused(in: .denied)) // some can be left from before
+        XCTAssertTrue(toEmpty.isRefused(in: .restricted))
+        let workouts = try WatchSending(workouts: [workout("a")], watchRuns: [], language: nil, at: .now)
+        XCTAssertTrue(workouts.isRefused(in: .notDetermined))
+        let forOurApp = try WatchSending(workouts: [workout("a")], watchRuns: [watchRun("a")], language: nil, at: .now)
+        XCTAssertFalse(forOurApp.isRefused(in: .denied))
     }
 
     func testRefusesARequestThatIsNotLists() {

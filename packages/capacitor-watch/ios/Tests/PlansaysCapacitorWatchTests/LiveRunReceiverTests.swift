@@ -123,6 +123,58 @@ final class LiveRunReceiverTests: XCTestCase {
         XCTAssertEqual(numbers, [5, 6, 1])
     }
 
+    // MARK: The end that the watch left
+
+    private func end(_ log: RunRecordLog, _ ended: LiveMessage.Ended = .saved) throws -> Data {
+        let message = try RunJSON.decode(LiveMessage.self, from: message(log, 9, ended: ended))
+        return try RunJSON.encode(XCTUnwrap(RunEnd(message)))
+    }
+
+    func testTheEndLeftByTheWatchEndsTheRunOnThePhone() async throws {
+        isInFront = false
+        let receiver = receiver()
+        receiver.take([try message(first, 5)])
+        receiver.takeEnd(try end(first, .discarded))
+        XCTAssertFalse(notices.isThere)
+        XCTAssertEqual(told.last?["runId"] as? String, first.id.uuidString)
+        XCTAssertEqual(told.last?["ended"] as? String, "discarded")
+        XCTAssertNil(receiver.current())
+        await assertLost(receiver)
+        // One that was still on its way
+        receiver.take([try message(first, 6)])
+        XCTAssertNil(receiver.current())
+        XCTAssertEqual(told.count, 2)
+    }
+
+    func testTheEndOfAnotherRunDoesNotEndTheLiveOne() throws {
+        isInFront = false
+        let receiver = receiver()
+        receiver.take([try message(second, 1)])
+        receiver.takeEnd(try end(first))
+        XCTAssertTrue(notices.isThere)
+        XCTAssertEqual(told.count, 1)
+        XCTAssertNotNil(receiver.current())
+    }
+
+    // iOS closed the app in between
+    func testTheEndAtLaunchTakesOnlyTheNotificationOfItsRunAway() throws {
+        isInFront = false
+        receiver().take([try message(second, 1)])
+        receiver().takeEnd(try end(first))
+        XCTAssertTrue(notices.isThere)
+        receiver().takeEnd(Data("no".utf8))
+        XCTAssertTrue(notices.isThere)
+        receiver().takeEnd(try end(second))
+        XCTAssertFalse(notices.isThere)
+    }
+
+    func testTheNextRunIsTakenAfterTheEndLeftByTheWatch() throws {
+        let receiver = receiver()
+        receiver.takeEnd(try end(first))
+        receiver.take([try message(second, 1)])
+        XCTAssertEqual(receiver.current()?.message["number"] as? Int, 1)
+    }
+
     // MARK: Presses
 
     func testSendsAPressForTheMessageTheRunnerSaw() async throws {

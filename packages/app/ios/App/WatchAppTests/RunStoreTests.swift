@@ -65,6 +65,18 @@ final class RunStoreTests: XCTestCase {
         XCTAssertEqual(today(store.page(at: noon)), "a")
     }
 
+    // What the watch left for the phone goes with the runs
+    func testSaysWhenThePhoneEmptiedTheList() throws {
+        let store = store()
+        var emptied = 0
+        store.onEmptied = { emptied += 1 }
+        store.receive(try message([("a", "2026-12-15")], at: noon))
+        store.receive(Data("{}".utf8))
+        XCTAssertEqual(emptied, 0)
+        store.receive(try message([], at: noon))
+        XCTAssertEqual(emptied, 1)
+    }
+
     // The phone empties the list when the runner deletes all data
     func testAnEmptyListTakesTheCopyOfAnUnreadableRunAway() throws {
         let file = RunFile(url: URL.temporaryDirectory.appending(path: "\(UUID()).json"))

@@ -169,6 +169,20 @@ final class LiveMessageTests: XCTestCase {
         XCTAssertEqual(try RunJSON.decode(LiveMessage.self, from: edited(message) { $0["later"] = 1 }), message)
     }
 
+    // The system keeps it until the next run ends
+    func testTheEndHoldsOnlyTheRunAndHowItEnded() throws {
+        let message = LiveMessage(log(intervals), number: 7, at: at(12.5), heartRate: 141, seen: [], ended: .saved)
+        let end = try XCTUnwrap(RunEnd(message))
+        let object = try JSONSerialization.jsonObject(with: RunJSON.encode(end)) as? [String: Any]
+        XCTAssertEqual(object.map { Set($0.keys) }, ["version", "runId", "ended"])
+        XCTAssertEqual(try RunJSON.decode(RunEnd.self, from: RunJSON.encode(end)), end)
+        // 1.4.0 left the whole message
+        XCTAssertEqual(try RunJSON.decode(RunEnd.self, from: RunJSON.encode(message)), end)
+        XCTAssertEqual(try RunEnd.shortened(RunJSON.encode(message)), try RunJSON.encode(end))
+        XCTAssertNil(try RunEnd.shortened(RunJSON.encode(end)))
+        XCTAssertNil(RunEnd(LiveMessage(log(intervals), number: 7, at: at(12.5), heartRate: nil, seen: [], ended: nil)))
+    }
+
     func testRefusesAHigherVersionAndAnUnknownKind() throws {
         let command = Command(id: UUID(), runId: UUID(), number: 7, stepIndex: 2, kind: .pause)
         XCTAssertThrowsError(try RunJSON.decode(Command.self, from: edited(command) { $0["version"] = 2 })) {

@@ -1,4 +1,4 @@
-import type { LiveMessage, LiveRunPlugin } from '@plansays/capacitor-watch';
+import type { LiveMessage, LiveRunEnd, LiveRunPlugin } from '@plansays/capacitor-watch';
 import { vi } from 'vitest';
 import { RECORDED, liveMessage } from '../../test/liveRun';
 import { createLiveRun } from './liveRun';
@@ -17,19 +17,19 @@ afterEach(() => {
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
 function phone(current: Awaited<ReturnType<LiveRunPlugin['current']>> = {}) {
-  let listener: ((m: LiveMessage) => void) | undefined;
+  let listener: ((m: LiveMessage | LiveRunEnd) => void) | undefined;
   const remove = vi.fn(async () => {});
   const plugin = {
     current: vi.fn(async () => current),
     send: vi.fn<LiveRunPlugin['send']>(),
     setPage: vi.fn(async () => {}),
     setWords: vi.fn(async () => {}),
-    addListener: vi.fn(async (_: 'liveRun', heard: (m: LiveMessage) => void) => {
+    addListener: vi.fn(async (_: 'liveRun', heard: (m: LiveMessage | LiveRunEnd) => void) => {
       listener = heard;
       return { remove };
     }),
   };
-  return { plugin, remove, say: (m: LiveMessage) => listener?.(m) };
+  return { plugin, remove, say: (m: LiveMessage | LiveRunEnd) => listener?.(m) };
 }
 
 // Message n of a run, sent n seconds after its start
@@ -152,6 +152,23 @@ it('ends with the run, and a late message does not bring it back', async () => {
   expect(live.state()).toEqual({ run: 'none' });
   say(message(5));
   expect(live.state().run).toBe('none');
+});
+
+// All that the watch leaves for a phone that was out of reach
+it('ends with the end alone, and a late message does not bring the run back', async () => {
+  const { live, say } = await started();
+  say(message(5));
+  say({ version: 1, runId: RECORDED.runId, ended: 'discarded' });
+  expect(live.state()).toEqual({ run: 'none' });
+  say(message(6));
+  expect(live.state().run).toBe('none');
+});
+
+it('keeps the run when the end of another one comes alone', async () => {
+  const { live, say } = await started();
+  say(message(5));
+  say({ version: 1, runId: 'older', ended: 'saved' });
+  expect(shown(live).run).toBe(RECORDED.runId);
 });
 
 it('forgets a run it has not heard of for an hour', async () => {

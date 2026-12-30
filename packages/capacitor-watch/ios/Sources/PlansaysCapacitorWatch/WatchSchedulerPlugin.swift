@@ -52,9 +52,9 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
             guard WorkoutScheduler.isSupported else {
                 return call.reject("this device cannot schedule watch workouts", "unsupported")
             }
-            // Our own app needs no permission for its runs
-            let isAllowed = await scheduler.authorizationState == .authorized
-            guard isAllowed || !sending.offered.isEmpty else {
+            let state = await scheduler.authorizationState
+            let isAllowed = state == .authorized
+            guard !sending.isRefused(in: state) else {
                 return call.reject("Plan Says Run is not allowed to schedule workouts", "notAuthorized")
             }
             if isAllowed { await scheduler.removeAllWorkouts() }

@@ -55,9 +55,12 @@ async function isMarked(marker: typeof MARKER): Promise<boolean> {
 async function emptyWatch(limit: AbortSignal): Promise<string | undefined> {
   try {
     const { supported, watchApp, authorization } = await WatchScheduler.status();
-    if (!supported || authorization === 'notDetermined') return undefined;
-    // Our own watch app can be emptied without Apple's permission. The call then fails with it after that
-    if (authorization !== 'authorized' && !watchApp) return authorization;
+    if (!supported) return undefined;
+    // Our own watch app is emptied also without Apple's permission. If that was refused, replaceAll
+    // still rejects after it
+    if (authorization === 'notDetermined') {
+      if (watchApp === false) return undefined;
+    } else if (authorization !== 'authorized' && !watchApp) return authorization;
     // The app has moved on: the watch may hold the workouts of a new plan
     if (limit.aborted) return 'timeout';
     await WatchScheduler.replaceAll({ workouts: [], watchRuns: [] });

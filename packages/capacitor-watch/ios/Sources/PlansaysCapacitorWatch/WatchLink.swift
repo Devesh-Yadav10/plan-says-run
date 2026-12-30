@@ -29,9 +29,13 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
     // The watch or the app on it is another one than the last time it was known
     var onChange: (() -> Void)?
-    // The last message of a treadmill run, which also comes when the phone was out of reach. The newest
-    // comes again at every launch
+    // The end of a treadmill run, which also comes when the phone was out of reach. The newest comes again
+    // at every launch
     var onLastOfRun: ((Data) -> Void)?
+    #if targetEnvironment(simulator)
+    // All messages of a run, as simulators can't mirror a workout session
+    var onMessage: ((Data) -> Void)?
+    #endif
     private let session: WatchSession?
     private let limit: TimeInterval
     private let lock = NSLock()
@@ -109,12 +113,11 @@ final class WatchLink: NSObject, WCSessionDelegate {
     func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) { takeLastOfRun(context) }
 
     #if targetEnvironment(simulator)
-    // All messages of a run, as simulators can't mirror a workout session
-    func session(_ session: WCSession, didReceiveMessageData data: Data) { onLastOfRun?(data) }
+    func session(_ session: WCSession, didReceiveMessageData data: Data) { onMessage?(data) }
     #endif
 
     private func takeLastOfRun(_ context: [String: Any]) {
-        if let data = context[LiveMessage.contextKey] as? Data { onLastOfRun?(data) }
+        if let data = context[RunEnd.contextKey] as? Data { onLastOfRun?(data) }
     }
 
     func sessionWatchStateDidChange(_ session: WCSession) {

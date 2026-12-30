@@ -30,6 +30,7 @@ final class RunStore {
     private static let staleS = 7 * 86_400.0
     private static let logger = Logger(subsystem: "run.plansays.app.watchkitapp", category: "runs")
 
+    @ObservationIgnored var onEmptied: (() -> Void)?
     private(set) var words: Words
     private var list: WatchRunList?
     private var choices: [String: Chosen]
@@ -99,6 +100,7 @@ final class RunStore {
             do { try runFile.deleteUnreadable() } catch {
                 Self.logger.error("copy of a run not deleted: \(error, privacy: .public)")
             }
+            onEmptied?()
         }
     }
 
@@ -150,6 +152,7 @@ final class RunReceiver: NSObject, WCSessionDelegate {
     @MainActor init(store: RunStore) {
         self.store = store
         super.init()
+        store.onEmptied = { [weak self] in self?.takeBack() }
         WCSession.default.delegate = self
         WCSession.default.activate()
     }
@@ -158,7 +161,10 @@ final class RunReceiver: NSObject, WCSessionDelegate {
         if let error { Self.logger.error("not listening to the phone: \(error, privacy: .public)") }
         guard state == .activated else { return }
         take(session.receivedApplicationContext)
-        DispatchQueue.main.async { if let data = self.waiting { self.leave(data) } }
+        DispatchQueue.main.async {
+            self.shorten()
+            if let data = self.waiting { self.leave(data) }
+        }
     }
 
     func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) { take(context) }
@@ -167,8 +173,24 @@ final class RunReceiver: NSObject, WCSessionDelegate {
     @MainActor func leave(_ data: Data) {
         guard WCSession.default.activationState == .activated else { return waiting = data }
         waiting = nil
-        do { try WCSession.default.updateApplicationContext([LiveMessage.contextKey: data]) } catch {
+        do { try WCSession.default.updateApplicationContext([RunEnd.contextKey: data]) } catch {
             Self.logger.error("end of the run not left for the phone: \(error, privacy: .public)")
+        }
+    }
+
+    // Also without an empty list: a new plan can take its place before the watch is in reach
+    @MainActor private func shorten() {
+        guard let left = WCSession.default.applicationContext[RunEnd.contextKey] as? Data else { return }
+        do { if let short = try RunEnd.shortened(left) { leave(short) } } catch {
+            Self.logger.error("end of the run not shortened: \(error, privacy: .public)")
+        }
+    }
+
+    // An empty one takes its place, on the phone too
+    @MainActor private func takeBack() {
+        guard !WCSession.default.applicationContext.isEmpty else { return }
+        do { try WCSession.default.updateApplicationContext([:]) } catch {
+            Self.logger.error("end of the run not taken back: \(error, privacy: .public)")
         }
     }
 
