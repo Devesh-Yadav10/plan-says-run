@@ -36,9 +36,14 @@ final class RunStore {
     private var done: [String: Date] // by planned id, when it was recorded here
     @ObservationIgnored private let url: URL
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let runFile: RunFile
 
-    init(url: URL = .documentsDirectory.appending(path: "runs.json"), defaults: UserDefaults = .standard) {
+    init(
+        url: URL = .documentsDirectory.appending(path: "runs.json"), defaults: UserDefaults = .standard,
+        runFile: RunFile = .standard
+    ) {
         self.url = url
+        self.runFile = runFile
         self.defaults = defaults
         let sent = Self.read(url)
         list = sent
@@ -89,6 +94,12 @@ final class RunStore {
         done = new.runs.isEmpty ? [:] : done.filter { time.timeIntervalSince($0.value) < Self.keepS }
         keep(choices, Self.choicesKey)
         keep(done, Self.doneKey)
+        // Also sent when the runner deletes all data
+        if new.runs.isEmpty {
+            do { try runFile.deleteUnreadable() } catch {
+                Self.logger.error("copy of a run not deleted: \(error, privacy: .public)")
+            }
+        }
     }
 
     // MARK: The start page

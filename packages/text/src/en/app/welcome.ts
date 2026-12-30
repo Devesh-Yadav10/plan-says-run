@@ -46,7 +46,7 @@ export const WELCOME = {
       },
       watch: {
         title: 'On your Apple Watch',
-        text: 'Each run waits in the Workout app with its paces. You just press start.',
+        text: 'Each run waits there with its paces. You just press start.',
       },
       health: {
         title: 'Back from Apple Health',

@@ -4,7 +4,7 @@ Plan Says Run is an open-source running coach without accounts, ads or tracking.
 receives none of your data: there is no Plan Says Run service that the app reports to. This page says
 what the app keeps, and where it goes when you connect something.
 
-Last changed on 29 December 2026.
+Last changed on 30 December 2026.
 
 ## On your device
 
@@ -26,9 +26,17 @@ Last changed on 29 December 2026.
   Only the detailed recording along each run, its distance and heart rate from moment to moment, stays
   out. When you move straight from one phone to another, that comes along too.
 - **Apple Health (iPhone).** If you allow it, the app reads your workouts, with distance, heart rate
-  and effort, and your date of birth to estimate your maximum heart rate. It writes nothing to Health,
-  and never uses this data for advertising.
-- **Apple Watch.** If you allow it, your planned workouts go to the Workout app on your Watch.
+  and effort, and your date of birth to estimate your maximum heart rate. The iPhone app writes nothing to
+  Health. The watch app does, as described below. This data is never used for advertising.
+- **Apple Watch.** If you allow it, your planned workouts go to the Workout app on your Watch. If you have
+  our app on your Watch, it gets your runs of the next seven days too.
+- **Treadmill runs on your Watch.** If you record one with our watch app and allow it, the app saves it to
+  Apple Health: the workout with its time, distance, heart rate and energy, and how hard it felt if you
+  say so. With it goes a note that ties the run to your plan: the planned run, and the time and distance of each step.
+  Other apps that you allow to read your workouts in Health can read these too. While you run, your
+  iPhone shows the run live, heart rate included. These live numbers go only from your Watch to your iPhone.
+  If you discard a run, neither the workout nor its distance is kept, but the heart rate and energy that your
+  Watch measured can stay in Apple Health.
 - **Calendar (iPhone).** If you turn it on, your sessions go to a calendar of their own in your calendar
   account, such as iCloud. This includes the time and distance of finished runs.
 - **Calendar (Android).** This is off until you turn it on, and only then does the app ask for the Calendar
@@ -147,7 +155,9 @@ connect it, and the app explains it before Android asks what it may read.
 
 - **Export.** Under Your data in Settings you get everything as one file.
 - **Delete.** Delete my data in the same place removes it all from the device. The app then also removes
-  its upcoming workouts from intervals.icu and its calendar, as soon as it can.
+  its upcoming workouts from intervals.icu, the runs on your Watch and its calendar, as soon as it can. The
+  iPhone and the Watch can keep the time, distance and steps of your last treadmill run until the next one.
+  Runs saved in Apple Health stay there; you delete them in Health.
 - **On a server.** A connected server keeps its copy until it is deleted there.
 
 ## Questions

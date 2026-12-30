@@ -88,15 +88,44 @@ You see every change before it happens, and can undo it later under Changes on P
 
 ## On your Apple Watch
 
-All of this needs an iPhone and an **Apple Watch**. For other watches, see the next part.
+All of this needs an iPhone and an **Apple Watch**. For other watches, see
+"Garmin, COROS and Suunto" below.
 
-- **Workouts in the Workout app.** The next seven days of runs are on your watch, step by step from
-  warm-up to cool-down. Races aren't sent. If your iPhone doesn't take a run, the app says so on that
-  run and tries again the next time you open it.
+- **An app of its own on the watch.** It comes with the iPhone app and shows today's run and those of the
+  next days. Choose treadmill or outdoor and tap Start. Treadmill runs are recorded right there, and
+  outdoor runs open in Apple's Workout app. Open the iPhone app at least once a week, so that the watch has
+  your next runs.
+- **Workouts in the Workout app.** The next seven days of outdoor runs are there too, step by step from
+  warm-up to cool-down. Without our watch app, the treadmill runs are as well, with the speed to set.
+  Races aren't sent. If your iPhone doesn't take a run, the app says so on that run and tries again the
+  next time you open it.
 - **Pace alerts.** Outdoors, steps with a target pace tell you when you're too fast or too slow.
-- **Treadmill runs.** The steps show the speed to set.
 - **Finished runs come back.** A planned run you did on the watch is logged in your plan by itself.
-  After a hard or long treadmill run with target paces, the app first asks which speeds you ran.
+  After a hard or long treadmill run in the Workout app with target paces, the app first asks which
+  speeds you ran.
+
+## Treadmill runs with the watch app
+
+This too needs an iPhone and an **Apple Watch**, from watchOS 11. It hasn't been tried on many
+treadmills yet.
+
+- **The speed to set, in large numbers.** With what is left of the step and what comes next. The watch taps
+  your wrist 10 seconds before the speed changes, and again at the change.
+- **The distance follows the speed.** It is the speed you set times the time, instead of a guess from your
+  wrist. Apple Health and Apple Fitness get the same distance.
+- **Set another speed.** Tap the speed and turn the crown, so that the watch knows what the treadmill
+  runs. The new speed also holds for the later steps of that kind, such as the rest of your intervals,
+  and you can go back to the planned one.
+- **Easy runs start at their limit.** Go slower as soon as it stops feeling easy.
+- **Live on your iPhone.** Put the phone on the treadmill, upright or on its side. It shows the same
+  numbers large enough to read while you run, with buttons for the speed, a pause and the next step. You
+  start and finish on the watch.
+- **The watch doesn't need the phone.** It keeps recording when the phone is away. If the battery runs out,
+  you can still save what you ran up to then.
+- **Done by itself.** When you save, the watch asks how hard it was, and your iPhone logs the run with the
+  speeds you ran. Skip that question, and after a hard or long run with target paces the app asks it. End
+  such a run early, and the app fills in the speeds of the intervals you finished and asks for the rest.
+- **Only runs from your plan.** Races and tune-ups aren't in it. Treadmill runs don't count as records.
 
 ## Garmin, COROS and Suunto
 

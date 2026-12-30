@@ -38,7 +38,11 @@ struct RunFile {
         try FileManager.default.moveItem(at: url, to: unreadable)
     }
 
-    func delete() throws {
+    func delete() throws { try delete(url) }
+
+    func deleteUnreadable() throws { try delete(unreadable) }
+
+    private func delete(_ url: URL) throws {
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         try FileManager.default.removeItem(at: url)
     }

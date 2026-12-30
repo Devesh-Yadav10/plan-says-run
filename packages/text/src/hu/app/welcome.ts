@@ -15,7 +15,7 @@ export const WELCOME: Text['welcome'] = {
       },
       watch: {
         title: 'Az Apple Watchodon',
-        text: 'Minden futás ott vár az Edzés appban a tempóival együtt. Neked csak el kell indítanod.',
+        text: 'Minden futás ott vár a tempóival együtt. Neked csak el kell indítanod.',
       },
       health: {
         title: 'Vissza az Egészség appból',

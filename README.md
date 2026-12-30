@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://demo.plansays.run"><img src="docs/images/hero.png" alt="Plan Says Run, a running plan that adapts to you: a tempo run on the phone and the coming runs on an Apple Watch" width="100%"></a>
+<a href="https://demo.plansays.run"><img src="docs/images/hero.png" alt="Plan Says Run, a running plan that adapts to you: a tempo run on the phone and an easy treadmill run on an Apple Watch" width="100%"></a>
 
 <a href="https://github.com/akosbeke/plan-says-run/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/akosbeke/plan-says-run/ci.yml?branch=main&label=11%2C500%2B%20tests&style=flat-square&labelColor=141416&color=EC8350" alt="Tests: more than 11,500"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MPL--2.0-EC8350?style=flat-square&labelColor=141416&color=EC8350" alt="Licence: MPL-2.0"></a>
@@ -36,8 +36,9 @@ COROS.
 - **Adapts, but asks first.** Missed a week, unwell, travelling, a hot day? It suggests a change
   and you decide.
 - **Guides you on the wrist.** On a Garmin or COROS watch, the workouts arrive through a free
-  intervals.icu account, from an iPhone or an Android phone. With an iPhone, they also appear in the
-  Apple Watch's own Workout app, and your runs come back through Apple Health.
+  intervals.icu account, from an iPhone or an Android phone. With an iPhone, they also go to your
+  Apple Watch's own Workout app. On the treadmill, our watch app shows the speed to set. Your runs
+  come back through Apple Health.
 - **Makes room for strength.** Leg day goes where it won't spoil your next hard run.
 - **Talks to your AI assistant, if you want.** Connect one to your own server and ask it to move
   Saturday's intervals. You see the change before it happens.

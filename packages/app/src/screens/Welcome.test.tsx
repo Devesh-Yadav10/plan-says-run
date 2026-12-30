@@ -89,7 +89,7 @@ describe('Welcome, how Plan Says Run works', () => {
     screen.getByText(
       'Pick a goal and Plan Says Run builds the weeks. No plan yet? Your runs still show up.',
     );
-    screen.getByText('Each run waits in the Workout app with its paces. You just press start.');
+    screen.getByText('Each run waits there with its paces. You just press start.');
     screen.getByText(
       'Finished runs come back from Health, and your plan adjusts to how they went.',
     );

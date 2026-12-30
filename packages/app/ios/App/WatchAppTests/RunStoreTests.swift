@@ -65,6 +65,18 @@ final class RunStoreTests: XCTestCase {
         XCTAssertEqual(today(store.page(at: noon)), "a")
     }
 
+    // The phone empties the list when the runner deletes all data
+    func testAnEmptyListTakesTheCopyOfAnUnreadableRunAway() throws {
+        let file = RunFile(url: URL.temporaryDirectory.appending(path: "\(UUID()).json"))
+        try Data("no run".utf8).write(to: file.url)
+        try file.setAside()
+        let store = RunStore(url: url, defaults: defaults, runFile: file)
+        store.receive(try message([("a", "2026-12-15")], at: noon))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.unreadable.path))
+        store.receive(try message([], at: noon))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.unreadable.path))
+    }
+
     func testKeepsTheChoiceOfEachRunUntilThePhoneChangesIt() throws {
         let store = store()
         store.receive(try message([("a", "2026-12-15"), ("b", "2026-12-17")], at: noon))

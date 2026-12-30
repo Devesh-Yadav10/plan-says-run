@@ -516,7 +516,8 @@ figcaption {
   right: 5%;
   width: min(40%, 228px);
   padding: 11px;
-  border-radius: 52px;
+  /* 52px at full size, and less on a phone, where it would cut into the figures */
+  border-radius: 23% / 19%;
   box-shadow: 0 0 0 3px #3a3a40;
 }
 

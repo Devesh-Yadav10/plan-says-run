@@ -438,13 +438,20 @@ stays.
 ## Build the iPhone app
 
 Until Plan Says Run is in the App Store, you build the app on a Mac with Xcode, [Node](https://nodejs.org) 24
-and an Apple account.
+and an Apple account. The app for the Apple Watch is part of it. Your iPhone needs iOS 18 and your watch
+watchOS 11, or later.
 
 1. Get the files as in step 1 of this guide. In the top folder, `plan-says-run`, run:
 
 ```
 npm ci
 npm run ios:sync
+```
+
+   Xcode also needs its parts for the watch, even if you have none. This downloads them once:
+
+```
+xcodebuild -downloadPlatform watchOS
 ```
 
 2. Create the file `packages/app/ios/App/Signing.local.xcconfig` with your Apple team's ID and a name
@@ -456,9 +463,31 @@ PRODUCT_BUNDLE_IDENTIFIER = run.plansays.app.yourname
 ```
 
 3. Open `packages/app/ios/App/App.xcodeproj` in Xcode, choose your connected iPhone at the top and
-   press Run.
+   press Run. The first time, the iPhone asks you to turn on
+   [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device).
+   If it says that it doesn't trust the developer, allow that under Settings, General, VPN & Device Management.
 
 After an update, run `git pull` and do steps 1 and 3 again.
+
+### The app on your Apple Watch
+
+It is optional. Without it, your runs are in the watch's own Workout app.
+
+1. Let Xcode find your watch, once. In Xcode, open Window, Devices and Simulators, click + and leave the
+   window open. On the watch, open Settings, Privacy & Security, Developer Mode, turn it on, scroll to the
+   bottom and tap your Mac. The Mac and the watch have to be on the same Wi-Fi.
+2. Build the app for your iPhone again, as in step 3 above, so that Apple's permission for it includes your watch.
+3. If the app doesn't appear on the watch by itself, open the Watch app on the iPhone. Under My Watch, scroll to
+   Available Apps and tap Install beside Plan Says Run.
+4. Open Plan Says Run on the iPhone once, so that it sends your runs to the watch. Before your first treadmill
+   run, the watch asks for access to Health. Allow all of it.
+
+### With a free Apple account
+
+A paid developer account isn't needed. With a free one, Apple lets the app run for
+[7 days](https://developer.apple.com/support/compare-memberships/), on the iPhone and on the watch. Then
+it no longer opens, and you build it again as in step 3. Your training stays. Don't delete the app in
+between, as that deletes your training too. Do it on a day before you need it, not just before a run.
 
 ## Build the Android app
 

@@ -15,10 +15,9 @@ export const WELCOME: Text['welcome'] = {
         title: 'Dein Plan',
         text: 'Wähle ein Ziel, und Plan Says Run stellt die Wochen zusammen. Noch kein Plan? Deine Läufe siehst du trotzdem.',
       },
-      // „Training“ is Apple's name of the Workout app
       watch: {
         title: 'Auf deiner Apple Watch',
-        text: 'Jeder Lauf wartet mit seinen Paces in der App „Training“. Du drückst nur noch auf Start.',
+        text: 'Jeder Lauf wartet dort mit seinen Paces. Du drückst nur noch auf Start.',
       },
       health: {
         title: 'Zurück aus Apple Health',

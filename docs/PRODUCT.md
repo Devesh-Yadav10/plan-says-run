@@ -41,7 +41,7 @@ product and its own look. No points, no shop, no marketing.
 | HR zones | Age-based default, editable, or set from lactate-threshold HR | |
 | Quick session | "Give me a session now": easy / tempo / intervals / hills / long, sized to your plan | Runna's "Choose a workout" grid |
 | Settings | Units (km or miles; the plan can follow), theme, language, haptics, reminder time, data export, restore and delete, your server (sync between your devices) | Only what's needed |
-| Apple Watch (iPhone) | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit | Own watch app later |
+| Apple Watch (iPhone) | Our own watch app is the place to start every run. It records treadmill runs; outdoor runs open in Apple's Workout app (WorkoutKit, next 7 days). Results come back through HealthKit | See "Treadmill runs with our watch app" |
 | Garmin, COROS and Suunto | Planned runs of the next 14 days through intervals.icu, from both phones (Suunto is experimental) | |
 | Finished runs from Garmin, COROS and Suunto | Through intervals.icu, on both phones, once the runner allows it (experimental) | See "Finished runs from intervals.icu" |
 | Finished runs from other apps on Android | Through Health Connect, once the runner allows it (experimental) | See "Finished runs from Health Connect" |
@@ -128,6 +128,30 @@ both.
     can soften the next run.
   - Later, Plan Says Run could hand openGym its weekly strength slots, so openGym's week plan follows
     the running plan.
+
+## Treadmill runs with our watch app
+
+An app can neither give Apple's Workout app a treadmill speed nor correct a workout it saved, and the
+wrist's estimate can be more than 10 % off. So our own watch app records treadmill runs, and only those.
+
+- **Distance is the speed set times the time.** The watch stores every change of speed and every pause, and works
+  everything else out from that. The seconds the belt needs to change speed are not corrected.
+- **The speed a step starts with** is the planned one. Easy runs start at their limit, and the runner goes
+  slower when it stops being easy. Running by effort starts at the pace the plan's own time estimate uses.
+  Walking starts at 5.0 km/h or 3.1 mph, then at the speed last used for walking.
+- **A changed speed stays for the rest of its kind** in that run: a slower rep 2 also starts reps 3 to 6. The
+  planned speed stays visible and can be taken back. The plan isn't changed.
+- **The watch is in charge.** Starting and finishing are only there, and it needs no phone. The phone shows the
+  run live, and its buttons change nothing until the watch has answered.
+- **After the last step** the distance stands still until the runner chooses Finish or Keep running, so a
+  forgotten watch adds no kilometres.
+- **Back into the plan:** the workout in Apple Health says which planned run it was and which steps were run.
+  The session is logged with those speeds, and the app asks only for what it doesn't know: how it felt, or the
+  speeds of intervals that weren't run. When the same session was run twice, the longer run gets it.
+- **No records:** the distance depends on the treadmill.
+- **Without our watch app,** treadmill runs go to Apple's Workout app and the runner types the speeds, as before.
+- **Not in it:** treadmill runs outside the plan, races and tune-ups, incline, connecting to the treadmill by
+  Bluetooth (#286), a display on the lock screen, and starting from the phone.
 
 ## Finished runs from intervals.icu
 

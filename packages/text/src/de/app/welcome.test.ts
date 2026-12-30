@@ -13,7 +13,7 @@ it('explains how Plan Says Run works', () => {
       },
       watch: {
         title: 'Auf deiner Apple Watch',
-        text: 'Jeder Lauf wartet mit seinen Paces in der App „Training“. Du drückst nur noch auf Start.',
+        text: 'Jeder Lauf wartet dort mit seinen Paces. Du drückst nur noch auf Start.',
       },
       health: {
         title: 'Zurück aus Apple Health',
