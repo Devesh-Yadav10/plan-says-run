@@ -396,8 +396,15 @@ already have a web server: use it as the proxy in place of Caddy.
   `docker compose logs server`.
 - **A runner forgot their password.** On `/admin`, make a password-reset link for them. Using it
   disconnects all their devices and removes their calendar link.
-- **You forgot the admin password.** There is no way to reset it yet. Your phone keeps syncing and has your
-  training, but you can't invite or manage runners. Keep this password in a password manager.
+- **You forgot the admin password.** Run this in `packages/server`, while the server runs:
+
+  ```
+  docker compose exec server node packages/server/dist/src/resetAdminPassword.js
+  ```
+
+  It prints a link to choose a new one. The link works once, for 48 hours, and running the command
+  again replaces it. Until you use it, anyone who has the link can, so don't share it. Using it
+  disconnects all your devices and assistants and removes your calendar link, so connect them again.
 
 ## What the server stores, and who can see it
 

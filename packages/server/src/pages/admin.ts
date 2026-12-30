@@ -3,7 +3,7 @@ import { deleteAccount, getAccount } from '../accounts.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
 import { ENGLISH } from '../language.js';
-import { createInvite, createResetLink, type NewLink } from '../invites.js';
+import { createInvite, createResetLink, linkAddress, type NewLink } from '../invites.js';
 import { endAccountSessions, type Session } from '../sessions.js';
 import {
   button,
@@ -71,7 +71,7 @@ export function registerAdmin(router: Router, deps: PageDeps): void {
   }
 
   function linkPage(title: string, what: string, link: NewLink): Reply {
-    const address = `${deps.config.publicUrl.origin}/invite?code=${link.code}`;
+    const address = linkAddress(deps.config.publicUrl, link);
     return messagePage(
       ENGLISH,
       200,

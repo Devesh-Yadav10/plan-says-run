@@ -67,6 +67,11 @@ export interface NewLink {
   expiresAt: Date;
 }
 
+/** Where the runner opens an invite or password-reset link. */
+export function linkAddress(publicUrl: URL, link: NewLink): string {
+  return `${publicUrl.origin}/invite?code=${link.code}`;
+}
+
 export function createInvite(db: Database, createdBy: number, now: Date): NewLink {
   return insertLink(db, 'invite', null, createdBy, now);
 }

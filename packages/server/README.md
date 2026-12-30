@@ -239,5 +239,7 @@ see [Versions](#versions) for the two. The app calls `GET /health` and the `/api
 - The admin can create a password-reset link for any runner. Using it sets a new password, ends all of
   that runner's sessions, disconnects every one of their devices and removes their calendar link. So
   taking an account over through a reset is visible to the runner: their devices stop syncing.
+- An admin who forgot their own password makes such a link for themselves on the server, with
+  [a command in the container](../../docs/SELF_HOSTING.md#passwords-and-links).
 - Whoever runs the server can read the database file directly, training included. Only use a server
   run by someone you trust with that data.

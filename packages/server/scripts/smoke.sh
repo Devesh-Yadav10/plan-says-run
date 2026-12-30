@@ -172,4 +172,18 @@ for _ in $(seq 1 30); do
 done
 [ "$health" = healthy ] || fail "the container's health check says $health"
 echo "ok: the container's health check passes"
+
+reset_url="$(compose exec -T server node packages/server/dist/src/resetAdminPassword.js |
+  grep -o "$BASE/invite?code=[A-Za-z0-9_-]*")" || fail "the reset command printed no link"
+status="$(curl -s -o /dev/null -w '%{http_code}' "$reset_url")"
+[ "$status" = 200 ] || fail "the reset link answered $status"
+reset_code="${reset_url##*code=}"
+status="$(curl -s -o /dev/null -w '%{http_code}' -H "Origin: $BASE" \
+  --data-urlencode "code=$reset_code" --data-urlencode "password=smoke test password 2" "$BASE/invite")"
+[ "$status" = 303 ] || fail "setting the new password answered $status"
+expect_status 401 "the device key after the reset" "$(api GET /api/status)"
+server_log="$(compose logs server)"
+! grep -qF -e "$reset_code" <<<"$server_log" || fail "the reset link is in the server's log"
+echo "ok: the reset command's link sets a new admin password and is not in the log"
+
 echo "Smoke test passed"
