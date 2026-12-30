@@ -109,6 +109,48 @@ final class RecorderTests: XCTestCase {
         XCTAssertNil(recorder.state)
     }
 
+    func testDeletesAtTheNextLaunchTheDistanceThatHealthKept() async throws {
+        let recorder = try await started(easy)
+        await run(recorder, until: 30)
+        health.failsToDelete = true
+        let id = try XCTUnwrap(file.read()).log.id
+        await recorder.discard()
+        XCTAssertEqual(recorder.phase, .idle)
+        await self.recorder().recover()
+        XCTAssertGreaterThan(health.metres, 0)
+        health.failsToDelete = false
+        await self.recorder().recover()
+        XCTAssertEqual(health.metres, 0)
+        XCTAssertEqual(health.deleted, [id])
+
+        // Only once: the next run is left alone
+        time = t0
+        let next = try await started(easy)
+        await run(next, until: 30)
+        await self.recorder().recover()
+        XCTAssertGreaterThan(health.metres, 0)
+    }
+
+    // Its file was not deleted either, so it was offered again and saved
+    func testKeepsTheDistanceOfADiscardedRunThatWasSavedAfterAll() async throws {
+        let recorder = try await started(easy)
+        await run(recorder, until: 58)
+        let stored = try XCTUnwrap(file.read())
+        health.failsToDelete = true
+        await recorder.discard()
+        try file.write(stored)
+        let after = self.recorder()
+        await after.recover()
+        try await after.saveRescued()
+        health.failsToDelete = false
+        // Also when Health can't say whether it is saved
+        for failsToRead in [true, false] {
+            health.failsToRead = failsToRead
+            await self.recorder().recover()
+            XCTAssertGreaterThan(health.metres, 0)
+        }
+    }
+
     func testSaysThatItDiscardsAndNotThatItSaves() async throws {
         let recorder = try await started(easy)
         await run(recorder, until: 30)
@@ -255,6 +297,53 @@ final class RecorderTests: XCTestCase {
         await run(after, until: 126)
         try await after.finish()
         XCTAssertEqual(health.metres, 200, accuracy: 0.1)
+    }
+
+    func testAPauseMadeWhileTheAppWasGoneStaysAPause() async throws {
+        let before = try await started(easy)
+        await run(before, until: 36)
+        health.onChange = nil
+        health.pauseFromOutside(true, at: at(50))
+        time = at(90)
+        let after = recorder()
+        await after.recover()
+        XCTAssertEqual(after.state?.phase, .paused)
+        XCTAssertTrue(health.isPaused)
+        XCTAssertEqual(try XCTUnwrap(after.state?.metres), 50 / 3.6 * 10, accuracy: 0.001)
+        time = at(100)
+        after.add(.resume)
+        XCTAssertFalse(health.isPaused)
+        await run(after, until: 136)
+        try await after.finish()
+        XCTAssertEqual(health.metres, 86 / 3.6 * 10, accuracy: 0.1)
+    }
+
+    func testAPauseThatWasOverBeforeTheAppCameBackCountsToo() async throws {
+        let before = try await started(easy)
+        await run(before, until: 36)
+        health.onChange = nil
+        health.pauseFromOutside(true, at: at(50))
+        health.pauseFromOutside(false, at: at(70))
+        time = at(90)
+        let after = recorder()
+        await after.recover()
+        XCTAssertEqual(after.state?.phase, .running)
+        XCTAssertEqual(try XCTUnwrap(after.state?.metres), 70 / 3.6 * 10, accuracy: 0.001)
+    }
+
+    // The session never heard that the run went on
+    func testGoesOnAfterACrashWhenTheSessionStillPauses() async throws {
+        let before = try await started(easy)
+        await run(before, until: 36)
+        health.pauseFromOutside(true, at: at(36))
+        await run(before, until: 40)
+        before.add(.resume)
+        health.pause()
+        time = at(50)
+        let after = recorder()
+        await after.recover()
+        XCTAssertEqual(after.state?.phase, .running)
+        XCTAssertFalse(health.isPaused)
     }
 
     func testAsksAgainWhenItCrashedAfterThePlan() async throws {

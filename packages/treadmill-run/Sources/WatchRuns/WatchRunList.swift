@@ -6,21 +6,23 @@ public struct WatchRunList: Decodable, Sendable {
     public enum Choice: String, Codable, Sendable { case treadmill, outdoor }
 
     public struct Run: Decodable, Sendable, Identifiable {
-        private enum CodingKeys: String, CodingKey { case planId, choice, treadmill = "run", outdoor }
+        private enum CodingKeys: String, CodingKey { case planId, choice, isInWorkoutApp, treadmill = "run", outdoor }
 
         // Of the outdoor workout, in Apple's Workout app too
         public let planId: UUID
         public let choice: Choice
+        public let isInWorkoutApp: Bool? // nil from a phone that doesn't say
         public let treadmill: RunPlan
         public let outdoor: WatchWorkoutInput
 
         public var id: String { treadmill.plannedId }
     }
 
-    public struct UnknownVersion: Error {}
+    public struct UnknownVersion: Error { public let version: Int }
 
     private enum CodingKeys: String, CodingKey { case version, sentAt, language, runs }
-    private static let version = 1
+    // An empty list stays in version 1, so that an older watch app can always be emptied
+    public static let version = 1
     // The one key of the application context, with the list as JSON
     public static let contextKey = "runs"
 
@@ -30,7 +32,8 @@ public struct WatchRunList: Decodable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        guard try values.decode(Int.self, forKey: .version) == Self.version else { throw UnknownVersion() }
+        let version = try values.decode(Int.self, forKey: .version)
+        guard version == Self.version else { throw UnknownVersion(version: version) }
         sentAt = Date(timeIntervalSince1970: try values.decode(Double.self, forKey: .sentAt) / 1000)
         language = try values.decodeIfPresent(String.self, forKey: .language)
         runs = try values.decode([Run].self, forKey: .runs)
@@ -38,15 +41,16 @@ public struct WatchRunList: Decodable, Sendable {
 
     public init(_ data: Data) throws { self = try JSONDecoder().decode(Self.self, from: data) }
 
-    // The list as the watch reads it, from the runs of the web app (NativeWatchRun). ids: by session
+    // The list as the watch reads it, from the runs of the web app (NativeWatchRun). ids: by session.
+    // inWorkoutApp: the ids that Apple's Workout app has too
     public static func data(
-        _ runs: [[String: Any]], ids: [String: UUID], language: String?, at time: Date
+        _ runs: [[String: Any]], ids: [String: UUID], inWorkoutApp: Set<UUID> = [], language: String?, at time: Date
     ) throws -> Data {
         let withIds = try runs.map { run in
             guard let session = run["sessionId"] as? String, let id = ids[session] else {
                 throw WatchMappingError.invalid("a watch run needs a session and an id")
             }
-            return run.merging(["planId": id.uuidString]) { $1 }
+            return run.merging(["planId": id.uuidString, "isInWorkoutApp": inWorkoutApp.contains(id)]) { $1 }
         }
         var list: [String: Any] = [
             "version": version, "sentAt": (time.timeIntervalSince1970 * 1000).rounded(), "runs": withIds,

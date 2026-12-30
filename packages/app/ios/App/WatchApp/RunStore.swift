@@ -13,6 +13,7 @@ final class RunStore {
 
     enum Page {
         case openPhone // nothing was ever sent, or too long ago
+        case updateApp // the phone sends what only a newer watch app can read
         case empty // turned off, no plan, or a plan without a run in the next days
         // next: today's run to start. alsoToday: those done, and a second one
         case runs(next: Run?, isDoneToday: Bool, alsoToday: [Run], later: [Run])
@@ -26,6 +27,7 @@ final class RunStore {
 
     private static let choicesKey = "choices"
     private static let doneKey = "doneRuns"
+    private static let neededKey = "neededVersion"
     private static let keepS = 14 * 86_400.0
     private static let staleS = 7 * 86_400.0
     private static let logger = Logger(subsystem: "run.plansays.app.watchkitapp", category: "runs")
@@ -33,6 +35,8 @@ final class RunStore {
     @ObservationIgnored var onEmptied: (() -> Void)?
     private(set) var words: Words
     private var list: WatchRunList?
+    // The version of the last list that was too new to read, or 0
+    private var needed: Int { didSet { defaults.set(needed, forKey: Self.neededKey) } }
     private var choices: [String: Chosen]
     private var done: [String: Date] // by planned id, when it was recorded here
     @ObservationIgnored private let url: URL
@@ -50,6 +54,7 @@ final class RunStore {
         list = sent
         choices = Self.stored(Self.choicesKey, in: defaults)
         done = Self.stored(Self.doneKey, in: defaults)
+        needed = defaults.integer(forKey: Self.neededKey)
         words = Words(language: sent?.language)
     }
 
@@ -69,7 +74,8 @@ final class RunStore {
         }
     }
 
-    private func keep(_ values: some Encodable, _ key: String) {
+    private func keep(_ values: [String: some Encodable], _ key: String) {
+        guard !values.isEmpty else { return defaults.removeObject(forKey: key) }
         do { defaults.set(try JSONEncoder().encode(values), forKey: key) } catch {
             Self.logger.error("\(key, privacy: .public) not stored: \(error, privacy: .public)")
         }
@@ -79,11 +85,16 @@ final class RunStore {
 
     func receive(_ data: Data, at time: Date = .now) {
         let new: WatchRunList
-        do { new = try WatchRunList(data) } catch {
+        do { new = try WatchRunList(data) } catch let error as WatchRunList.UnknownVersion where error.version > WatchRunList.version {
+            Self.logger.error("runs of the phone in version \(error.version, privacy: .public)")
+            needed = error.version
+            return deleteList()
+        } catch {
             // The older list is still of use
             Self.logger.error("runs of the phone not readable: \(error, privacy: .public)")
             return
         }
+        needed = 0
         if new.language != list?.language { words = Words(language: new.language) }
         list = new
         do { try data.write(to: url, options: .atomic) } catch {
@@ -91,23 +102,47 @@ final class RunStore {
         }
         let phoneHas = Dictionary(new.runs.map { ($0.id, $0.choice) }) { first, _ in first }
         choices = choices.filter { phoneHas[$0.key] == $0.value.phoneHad }
-        // One that the phone logged is no longer in the list, but it was still done today
-        done = new.runs.isEmpty ? [:] : done.filter { time.timeIntervalSince($0.value) < Self.keepS }
         keep(choices, Self.choicesKey)
-        keep(done, Self.doneKey)
-        // Also sent when the runner deletes all data
+        // Also sent when the runner deletes all data. Else what was done stays: a run that the phone logged is no
+        // longer in the list, but it was still done today
         if new.runs.isEmpty {
+            done = [:]
+            keep(done, Self.doneKey)
             do { try runFile.deleteUnreadable() } catch {
                 Self.logger.error("copy of a run not deleted: \(error, privacy: .public)")
             }
             onEmptied?()
+        }
+        // The system hands over the last list at every launch, however old it is
+        deleteOld(at: time)
+    }
+
+    // The phone may have deleted its data since, and could not say so
+    func deleteOld(at time: Date = .now) {
+        if let list, isOld(list, at: time) { deleteList() }
+        let recent = done.filter { time.timeIntervalSince($0.value) < Self.keepS }
+        guard recent.count < done.count else { return }
+        done = recent
+        keep(done, Self.doneKey)
+    }
+
+    private func isOld(_ list: WatchRunList, at time: Date) -> Bool { time.timeIntervalSince(list.sentAt) >= Self.staleS }
+
+    private func deleteList() {
+        list = nil
+        choices = [:]
+        keep(choices, Self.choicesKey)
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        do { try FileManager.default.removeItem(at: url) } catch {
+            Self.logger.error("runs not deleted: \(error, privacy: .public)")
         }
     }
 
     // MARK: The start page
 
     func page(at time: Date) -> Page {
-        guard let list, time.timeIntervalSince(list.sentAt) < Self.staleS else { return .openPhone }
+        guard needed <= WatchRunList.version else { return .updateApp }
+        guard let list, !isOld(list, at: time) else { return .openPhone }
         guard !list.runs.isEmpty else { return .empty }
         let today = Self.day(time)
         let ofToday = list.runs.filter { $0.treadmill.date == today }

@@ -19,6 +19,7 @@ final class Recorder {
     private static let heartRateLastsS = 20.0
     private static let walkKey = "walkKph"
     private static let leftoversKey = "leftovers"
+    private static let undeletedKey = "undeleted"
     private static let leftoverDays = 7.0
     private static let logger = Logger(subsystem: "run.plansays.app.watchkitapp", category: "recorder")
 
@@ -89,6 +90,7 @@ final class Recorder {
         isBusy = true
         defer { isBusy = false }
         await deleteLeftovers()
+        await deleteUndeleted()
         let stored = readFile()
         let session = await recoverSession()
         guard var stored else {
@@ -100,7 +102,14 @@ final class Recorder {
             return offerRescue(stored)
         }
         if let written = session.writtenUntil { stored.writtenUntil = max(stored.writtenUntil, written) }
+        // Made in the system while the app was gone. The log ignores those it knows
+        for pause in session.pauses where pause.at > stored.aliveUntil {
+            stored.log.add(pause.isPaused ? .pause : .resume, at: pause.at)
+        }
         isSessionPaused = session.isPaused
+        if session.isPaused, stored.log.state(at: now()).phase == .running {
+            Self.logger.info("the session pauses and the run doesn't: it goes on")
+        }
         go(with: stored, lastWrite: stored.writtenUntil)
         if let end = stored.endedAt ?? session.endedAt { await finishByItself(at: end) }
     }
@@ -432,6 +441,24 @@ final class Recorder {
         defaults.set(left, forKey: Self.leftoversKey)
     }
 
+    // Discarded runs whose distance Health kept
+    private var undeleted: [String] {
+        get { defaults.stringArray(forKey: Self.undeletedKey) ?? [] }
+        set { defaults.set(newValue, forKey: Self.undeletedKey) }
+    }
+
+    private func deleteUndeleted() async {
+        for id in undeleted {
+            do {
+                // Offered again after a crash, it may have been saved
+                if let run = UUID(uuidString: id), try await !store.hasSaved(run) { try await store.deleteDistance(of: run) }
+                undeleted.removeAll { $0 == id }
+            } catch {
+                Self.logger.error("distance still not deleted: \(error, privacy: .public)")
+            }
+        }
+    }
+
     private func saved(_ log: RunRecordLog) {
         deleteFile()
         run = nil
@@ -453,7 +480,10 @@ final class Recorder {
             return saved(run.log)
         }
         await tellPhoneTheEnd(.discarded)
-        do { try await store.discard(run.log.id) } catch { Self.logger.error("distance not deleted: \(error, privacy: .public)") }
+        do { try await store.discard(run.log.id) } catch {
+            Self.logger.error("distance not deleted: \(error, privacy: .public)")
+            undeleted.append(run.log.id.uuidString)
+        }
         deleteFile()
         if isRescue { await expectLeftover(from: run.log.start) }
         self.run = nil

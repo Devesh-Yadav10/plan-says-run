@@ -1170,8 +1170,10 @@ White on black, with "Today" on the line of the clock.
   can be started from there.
 - **Done:** a run recorded here gets a tick at once, and "Done today" takes the place of the run.
 - **Nothing to start** always says why: no run today, no runs in the next days, or open the app on the
-  iPhone, which also shows when the runs are a week old.
-- **A start that fails** says what to do, such as where to allow Health.
+  iPhone, which also shows when the runs are a week old and deleted. When the iPhone app is too new for the
+  watch app, it asks to update the watch app instead of showing the runs from before.
+- **A start that fails** says what to do, such as where to allow Health. When Apple's Workout app doesn't
+  open, it says to open it by hand only if the run is in there.
 
 ### Our own watch app: a treadmill run
 
@@ -1196,6 +1198,7 @@ black. The system draws the clock and its colour can't be set.
 - **How hard was it?** The crown sets 1 to 10, with Skip and Save. The run is saved before this.
 - **Couldn't save:** the run stays on the watch, with Try again and Discard. A run from before an empty
   battery comes back as "Unsaved run" with Save and Discard.
+- **A pause made in the system** counts like one made here, also when the app was gone at that moment.
 
 Buttons are at least 44 points high. Text follows the watch's text size. When there is no room, the line
 with the figures goes first and then what comes next. The title and the speed keep their size beside the

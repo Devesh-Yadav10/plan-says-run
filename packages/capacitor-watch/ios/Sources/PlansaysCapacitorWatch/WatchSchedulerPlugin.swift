@@ -68,7 +68,12 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
             if plans.isEmpty && emptied == .failed {
                 return call.reject("the watch app was not emptied", "failed")
             }
-            let isOffered = if let list = sending.list, !sending.offered.isEmpty { await link.send(list) == .sent } else { false }
+            var isOffered = false
+            if !sending.offered.isEmpty {
+                do {
+                    if let list = try sending.list(missing: missing) { isOffered = await link.send(list) == .sent }
+                } catch { NSLog("Plan Says Run: no list for the watch app: %@", error.localizedDescription) }
+            }
             let named = { (id: UUID, sessionId: String) -> JSObject in
                 ["sessionId": sessionId, "planId": id.uuidString]
             }

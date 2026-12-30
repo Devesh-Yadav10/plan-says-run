@@ -8,7 +8,7 @@ import WatchRuns
 enum Sample: String, CaseIterable {
     case easy, interval, changing, soon, dimmed, dimmedSoon, paused, open, miles, extra
     case controls, controlsPaused, planDone, finishAsk, discardAsk, saving, failed, rescue, effort
-    case start, startEasy, startDone, startNone, startEmpty, startNever, startSteps, startStepsEnd
+    case start, startEasy, startDone, startNone, startEmpty, startNever, startUpdate, startSteps, startStepsEnd
 
     static var asked: Sample? { ProcessInfo.processInfo.environment["SCREEN"].flatMap(Sample.init) }
 
@@ -151,7 +151,7 @@ struct SampleView: View {
                     .defaultScrollAnchor(sample == .startStepsEnd ? .bottom : .top) }
             }
             .task { fillRuns() }
-        case .start, .startEasy, .startDone, .startNone, .startEmpty, .startNever:
+        case .start, .startEasy, .startDone, .startNone, .startEmpty, .startNever, .startUpdate:
             StartView(store: runs) { _ in }.task { fillRuns() }
         }
     }
@@ -165,6 +165,7 @@ struct SampleView: View {
 
     private func fillRuns() {
         guard sample != .startNever else { return }
+        guard sample != .startUpdate else { return runs.receive(Data(#"{"version":99}"#.utf8)) }
         do { runs.receive(try sample.list(language: ProcessInfo.processInfo.environment["LANGUAGE"])) } catch {
             print("no sample runs: \(error)")
         }
@@ -192,6 +193,7 @@ private final class NoWorkouts: WorkoutStore {
     func hasSaved(_ run: UUID) async throws -> Bool { false }
     func rate(_ effort: Int, of run: UUID) async throws {}
     func discard(_ run: UUID) async throws {}
+    func deleteDistance(of run: UUID) async throws {}
     func deleteLeftover(from start: Date) async throws -> Bool { false }
     func dropSession() {}
 }

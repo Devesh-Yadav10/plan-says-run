@@ -10,6 +10,7 @@ enum WorkoutChange {
 struct RecoveredSession {
     let writtenUntil: Date? // the end of the last distance in it
     let isPaused: Bool
+    let pauses: [(isPaused: Bool, at: Date)] // every pause and every going on, in order
     let endedAt: Date?
 }
 
@@ -32,6 +33,8 @@ protocol WorkoutStore: AnyObject {
     func rate(_ effort: Int, of run: UUID) async throws
     // Ends the session, if there is one, and deletes the distance written for this run
     func discard(_ run: UUID) async throws
+    // Only the distance written for this run
+    func deleteDistance(of run: UUID) async throws
     // After a restart the system may save a lost session by itself, a while later. True when there was such a workout
     func deleteLeftover(from start: Date) async throws -> Bool
     // Ends a session that belongs to no run, or whose run is saved

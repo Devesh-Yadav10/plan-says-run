@@ -44,6 +44,13 @@ final class HealthWorkouts: NSObject, WorkoutStore {
         return RecoveredSession(
             writtenUntil: builder.statistics(for: HealthAccess.distance)?.mostRecentQuantityDateInterval()?.end,
             isPaused: session.state == .paused,
+            pauses: builder.workoutEvents.compactMap { event in
+                switch event.type {
+                case .pause: (true, event.dateInterval.start)
+                case .resume: (false, event.dateInterval.start)
+                default: nil
+                }
+            },
             endedAt: session.state == .stopped || session.state == .ended ? session.endDate ?? .now : nil)
     }
 
@@ -98,7 +105,7 @@ final class HealthWorkouts: NSObject, WorkoutStore {
         ])
     }
 
-    private func deleteDistance(of run: UUID) async throws {
+    func deleteDistance(of run: UUID) async throws {
         do {
             _ = try await health.deleteObjects(of: HealthAccess.distance, predicate: own(run))
         } catch HKError.errorNoData {}

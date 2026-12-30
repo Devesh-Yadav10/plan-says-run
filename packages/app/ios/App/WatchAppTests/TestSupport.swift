@@ -32,7 +32,7 @@ let runWalk = plan([
 // What the phone sends, for runs by planned id and day
 func message(
     _ runs: [(id: String, date: String)], choice: String = "outdoor", ids: [String: UUID] = [:],
-    language: String = "en", at time: Date
+    inWorkoutApp: Bool = true, language: String = "en", at time: Date
 ) throws -> Data {
     let steps = [["goal": ["type": "distance", "metres": 7500], "purpose": "work", "name": "Run"]]
     let raw = try runs.map { run -> [String: Any] in
@@ -49,5 +49,5 @@ func message(
         ]
     }
     let all = Dictionary(uniqueKeysWithValues: runs.map { ($0.id, ids[$0.id] ?? UUID()) })
-    return try WatchRunList.data(raw, ids: all, language: language, at: time)
+    return try WatchRunList.data(raw, ids: all, inWorkoutApp: inWorkoutApp ? Set(all.values) : [], language: language, at: time)
 }

@@ -21,10 +21,12 @@ final class FakeWorkouts: WorkoutStore {
     var failsToSave = false
     var failsToSaveSession = false
     var failsToRead = false
+    var failsToDelete = false
     var failsToRecover = 0 // times
     var hidesWhatIsWritten = false
     private(set) var hasSession = false
     private(set) var isPaused = false
+    private(set) var pauses: [(isPaused: Bool, at: Date)] = []
     private(set) var sessionEnd: Date?
     private(set) var pieces: [Piece] = []
     private(set) var saved: [Saved] = []
@@ -46,7 +48,7 @@ final class FakeWorkouts: WorkoutStore {
         }
         guard hasSession else { return nil }
         return RecoveredSession(
-            writtenUntil: hidesWhatIsWritten ? nil : pieces.last?.end, isPaused: isPaused, endedAt: sessionEnd)
+            writtenUntil: hidesWhatIsWritten ? nil : pieces.last?.end, isPaused: isPaused, pauses: pauses, endedAt: sessionEnd)
     }
 
     func add(_ pieces: [Piece], of run: UUID) async throws {
@@ -82,6 +84,14 @@ final class FakeWorkouts: WorkoutStore {
     func discard(_ run: UUID) async throws {
         onDiscard?()
         hasSession = false
+        try await deleteDistance(of: run)
+    }
+
+    private(set) var deleted: [UUID] = [] // the runs whose distance was
+
+    func deleteDistance(of run: UUID) async throws {
+        if failsToDelete { throw HealthDown() }
+        deleted.append(run)
         pieces = []
     }
 
@@ -98,6 +108,8 @@ final class FakeWorkouts: WorkoutStore {
     func reset() async {
         pieces = []
         saved = []
+        pauses = []
+        isPaused = false
         hasSession = false
     }
 
@@ -106,6 +118,7 @@ final class FakeWorkouts: WorkoutStore {
 
     func pauseFromOutside(_ paused: Bool, at time: Date) {
         isPaused = paused
+        pauses.append((paused, time))
         onChange?(paused ? .paused(time) : .resumed(time))
     }
 

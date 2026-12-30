@@ -1,5 +1,6 @@
 import Foundation
 import TreadmillRun
+import os
 
 // What a crash must not lose
 struct StoredRun: Codable, Equatable {
@@ -17,6 +18,7 @@ struct StoredRun: Codable, Equatable {
 }
 
 struct RunFile {
+    private static let logger = Logger(subsystem: "run.plansays.app.watchkitapp", category: "file")
     let url: URL
 
     static let standard = RunFile(url: .documentsDirectory.appending(path: "run.json"))
@@ -30,12 +32,24 @@ struct RunFile {
 
     func write(_ run: StoredRun) throws {
         try JSONEncoder().encode(run).write(to: url, options: .atomic)
+        leaveOutOfBackup(url)
     }
 
     // Kept, as the next run writes over the file
     func setAside() throws {
         try? FileManager.default.removeItem(at: unreadable) // there is none, except after an earlier time
         try FileManager.default.moveItem(at: url, to: unreadable)
+        leaveOutOfBackup(unreadable)
+    }
+
+    // Health data. Every atomic write makes a new file, without the mark. A run goes on without it
+    private func leaveOutOfBackup(_ url: URL) {
+        var file = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        do { try file.setResourceValues(values) } catch {
+            Self.logger.error("file not left out of the backup: \(error, privacy: .public)")
+        }
     }
 
     func delete() throws { try delete(url) }

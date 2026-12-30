@@ -7,7 +7,8 @@ import WorkoutKit
 struct WatchSending {
     let plans: [(sessionId: String, plan: WorkoutPlan, date: DateComponents)]
     let offered: [(sessionId: String, planId: UUID)]
-    let list: Data? // for our watch app; nil leaves the one it has
+    let list: Data? // for our watch app, before Apple's has taken any run; nil leaves the one it has
+    private let makeList: ((Set<UUID>) throws -> Data)?
 
     init(workouts: [Any]?, watchRuns: [Any]?, language: String?, at time: Date) throws {
         guard let workouts, JSONSerialization.isValidJSONObject(workouts) else {
@@ -28,7 +29,15 @@ struct WatchSending {
             return (w.sessionId, WorkoutPlan(.custom(try makeCustomWorkout(w)), id: id), try scheduleDate(w))
         }
         offered = sessions.compactMap { session in ids[session].map { (session, $0) } }
-        list = watchRuns == nil ? nil : try WatchRunList.data(runs, ids: ids, language: language, at: time)
+        makeList = watchRuns == nil ? nil : {
+            try WatchRunList.data(runs, ids: ids, inWorkoutApp: $0, language: language, at: time)
+        }
+        list = try makeList?([])
+    }
+
+    // missing: the workouts that Apple's app has not taken
+    func list(missing: Set<UUID>) throws -> Data? {
+        try makeList?(Set(plans.map(\.plan.id)).subtracting(missing))
     }
 
     // Our own app needs no permission for its runs. Before the runner was asked, nothing can be in Apple's

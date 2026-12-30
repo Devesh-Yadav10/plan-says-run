@@ -38,6 +38,23 @@ final class WatchRunListTests: XCTestCase {
         XCTAssertEqual(try makeCustomWorkout(first.outdoor).displayName, "Easy run")
     }
 
+    func testSaysWhichRunsAppleHasToo() throws {
+        let (a, b) = (UUID(), UUID())
+        let data = try WatchRunList.data(
+            [watchRun("a"), watchRun("b")], ids: ["a": a, "b": b], inWorkoutApp: [b], language: nil, at: time)
+        XCTAssertEqual(try WatchRunList(data).runs.map(\.isInWorkoutApp), [false, true])
+    }
+
+    // From a phone that has not been updated yet
+    func testReadsARunThatDoesNotSayWhetherAppleHasIt() throws {
+        let data = try WatchRunList.data([watchRun("a")], ids: ["a": UUID()], language: nil, at: time)
+        var list = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var runs = try XCTUnwrap(list["runs"] as? [[String: Any]])
+        runs[0]["isInWorkoutApp"] = nil
+        list["runs"] = runs
+        XCTAssertNil(try WatchRunList(JSONSerialization.data(withJSONObject: list)).runs[0].isInWorkoutApp)
+    }
+
     func testAnEmptyListIsAListToo() throws {
         let list = try WatchRunList(WatchRunList.data([], ids: [:], language: nil, at: time))
         XCTAssertTrue(list.runs.isEmpty)
@@ -84,9 +101,9 @@ final class WatchRunListTests: XCTestCase {
         XCTAssertThrowsError(try WatchRunList.data([watchRun()], ids: [:], language: nil, at: time))
     }
 
-    func testRefusesAnotherVersion() {
-        XCTAssertThrowsError(try WatchRunList(Data(#"{"version":2,"sentAt":0,"runs":[]}"#.utf8))) {
-            XCTAssertTrue($0 is WatchRunList.UnknownVersion)
+    func testRefusesAnotherVersionAndSaysWhich() {
+        XCTAssertThrowsError(try WatchRunList(Data(#"{"version":2,"list":"new"}"#.utf8))) {
+            XCTAssertEqual(($0 as? WatchRunList.UnknownVersion)?.version, 2)
         }
     }
 }

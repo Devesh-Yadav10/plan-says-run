@@ -32,6 +32,18 @@ final class WatchSendingTests: XCTestCase {
         XCTAssertEqual(list.language, "de")
     }
 
+    func testTellsOurAppWhichRunsReachedApple() throws {
+        let sending = try WatchSending(
+            workouts: [workout("a"), workout("b")], watchRuns: [watchRun("a"), watchRun("b"), watchRun("treadmill")],
+            language: "de", at: .now)
+        let there = { (missing: Set<UUID>) in
+            try WatchRunList(try XCTUnwrap(sending.list(missing: missing))).runs.map(\.isInWorkoutApp)
+        }
+        XCTAssertEqual(try there([]), [true, true, false])
+        XCTAssertEqual(try there([sending.offered[0].planId]), [false, true, false])
+        XCTAssertEqual(try there(Set(sending.plans.map(\.plan.id))), [false, false, false]) // without the permission
+    }
+
     func testWithoutOurAppOnlyTheWorkoutsAreThere() throws {
         let sending = try WatchSending(workouts: [workout("a"), workout("b")], watchRuns: [], language: "en", at: .now)
         XCTAssertEqual(Set(sending.plans.map(\.plan.id)).count, 2)

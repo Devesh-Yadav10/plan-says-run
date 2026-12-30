@@ -35,6 +35,7 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
 
     func applicationDidFinishLaunching() {
         guard !ProcessInfo.processInfo.isTesting else { return }
+        store.deleteOld()
         let receiver = RunReceiver(store: store)
         self.receiver = receiver
         #if targetEnvironment(simulator)

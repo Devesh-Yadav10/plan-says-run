@@ -14,6 +14,7 @@ struct StartView: View {
             // The day can change while the app stays open
             TimelineView(.everyMinute) { timeline in
                 Page(title: words("today")) { content(at: timeline.date) }
+                    .onChange(of: timeline.date, initial: true) { store.deleteOld() }
             }
             .navigationDestination(for: String.self) { RunDetailView(id: $0, store: store, start: start) }
         }
@@ -22,6 +23,7 @@ struct StartView: View {
     @ViewBuilder private func content(at time: Date) -> some View {
         switch store.page(at: time) {
         case .openPhone: Question(text: words("start.openPhone"))
+        case .updateApp: Question(text: words("start.update"))
         case .empty: Question(text: words("start.empty"))
         case .runs(let next, let isDoneToday, let alsoToday, let later):
             if let next {
@@ -84,8 +86,7 @@ struct RunCard: View {
     private var message: String {
         switch problem {
         case .denied: words("start.denied")
-        // The phone puts only outdoor runs into Apple's app
-        case .notOpened: words(run.choice == .outdoor ? "outdoor.there" : "outdoor.notThere")
+        case .notOpened: words(OutdoorStart.advice(run))
         case .notStarted, nil: words("start.retry")
         }
     }

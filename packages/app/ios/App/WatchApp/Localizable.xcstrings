@@ -829,6 +829,29 @@
         }
       }
     },
+    "outdoor.notSent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lauf ist nicht in der Training-App. Versuche es erneut oder öffne Plan Says Run auf deinem iPhone."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This run isn't in the Workout app. Try again, or open Plan Says Run on your iPhone."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ez a futás nincs ott az Edzés appban. Próbáld újra, vagy nyisd meg a Plan Says Runt az iPhone-odon."
+          }
+        }
+      }
+    },
     "outdoor.notThere" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1584,6 +1607,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hiba történt. Próbáld újra."
+          }
+        }
+      }
+    },
+    "start.update" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf deinem iPhone ist ein neueres Plan Says Run. Aktualisiere die App auf dieser Watch, um deine Läufe zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your iPhone has a newer Plan Says Run. Update the app on this watch to see your runs."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az iPhone-odon újabb Plan Says Run van. Frissítsd az appot ezen az órán, hogy lásd a futásaidat."
           }
         }
       }
