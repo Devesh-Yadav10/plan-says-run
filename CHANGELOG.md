@@ -3,6 +3,36 @@
 What is new in each release of Plan Says Run, newest first, and how to update to it.
 In a version like 1.2.3, the last number goes up for fixes, the middle one for something new, and the first one when you have to do something by hand beyond the normal update.
 
+## 1.5.0 - 2026-12-30
+
+Small things around the watch app and your own server.
+
+### New
+
+- **Open the watch app from your watch face.** Add Plan Says Run to a watch face as a complication. One tap opens the app with today's run.
+- **Forgot the admin password of your server?** [One command on the server](https://github.com/akosbeke/plan-says-run/blob/v1.5.0/docs/SELF_HOSTING.md#passwords-and-links) now gives you a link to choose a new one. Using the link disconnects all your devices and assistants and removes your calendar link, so connect them again.
+
+The notes of 1.4.0 said that I hadn't compared the watch app with a real treadmill yet. I have now done one short test run on one, and the numbers were spot on.
+
+### Fixed
+
+- When you connect to a server and keep your phone's training, the app now checks its size before it replaces what is on the server. Before, training over the server's limit of 64 MB left the server empty. Details of your runs that only the server has are now saved on your phone first.
+- After you restore a phone from a backup and connect to your server again, the details of your runs that the backup left out, such as the charts, come back from the server. If you already connected again with an older version, disconnect and connect once more to get them.
+- On the iPhone, a swipe from the left edge no longer starts while a page is still moving in.
+- "Delete my data" now also removes the time, distance and steps of your last treadmill run from the iPhone and the Apple Watch. Before, they could stay until the next run.
+- If Apple's Workout app doesn't open for an outdoor run, the watch no longer sends you there when the run isn't in it.
+- When you discard a treadmill run and Apple Health doesn't delete its distance right away, the watch app now tries again.
+
+### Updating
+
+Update in any order. The new app also works with a server of version 1.4.0, and the new server with the app of 1.4.0. Coming from an older version? Follow *Updating* of 1.4.0 below: the server goes first.
+
+- **Server:** the only thing new here is the command for a forgotten admin password. [Back up](https://github.com/akosbeke/plan-says-run/blob/v1.5.0/docs/SELF_HOSTING.md#back-up) first, then [update](https://github.com/akosbeke/plan-says-run/blob/v1.5.0/docs/SELF_HOSTING.md#update).
+- **iPhone and Apple Watch:** [build the app again](https://github.com/akosbeke/plan-says-run/blob/v1.5.0/docs/SELF_HOSTING.md#build-the-iphone-app). If the watch keeps the old version, [put the app on it from the Mac](https://github.com/akosbeke/plan-says-run/blob/v1.5.0/docs/SELF_HOSTING.md#the-app-on-your-apple-watch).
+- **Android:** [download the new version and install it over the old one](https://github.com/akosbeke/plan-says-run/blob/v1.5.0/docs/INSTALL_ANDROID.md#update). It brings the two fixes for your own server.
+
+There is nothing else to do by hand, and your data stays as it is.
+
 ## 1.4.0 - 2026-12-30
 
 Plan Says Run now has its own app for the Apple Watch. It takes the distance of a treadmill run from the speed you set, instead of a guess from your wrist.
