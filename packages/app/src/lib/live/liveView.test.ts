@@ -1,4 +1,11 @@
-import { afterPlan, easyMessage, liveMessage, RECORDED, walkMessage } from '../../test/liveRun';
+import {
+  afterPlan,
+  easyMessage,
+  liveMessage,
+  openMessage,
+  RECORDED,
+  walkMessage,
+} from '../../test/liveRun';
 import { liveView } from './liveView';
 
 it('shows the speed to set, what is left and what comes next', () => {
@@ -144,4 +151,54 @@ it('keeps the metres of a short rep in miles, and hundredths of a mile for the r
   // 3.0758 miles
   expect(easy.left).toMatchObject({ kind: 'left', inMetres: false });
   expect(easy.left && 'metres' in easy.left && easy.left.metres / 1609.344).toBeCloseTo(3.08, 6);
+});
+
+it('fills the workout up to where the runner is, also over skipped steps', () => {
+  const { workout } = liveView(RECORDED, 0, []);
+  expect(workout.steps).toHaveLength(14);
+  expect(workout.steps.map(({ isWalk }) => isWalk).slice(0, 4)).toEqual([
+    false,
+    false,
+    true,
+    false,
+  ]);
+  const done = workout.steps.map((step) => step.done);
+  // The watch tells no difference between a step that was run and one that was skipped
+  expect(done.slice(0, 5)).toEqual([1, 1, 1, 1, 1]);
+  expect(done[5]).toBeCloseTo(193.17 / 800, 3);
+  expect(done.slice(6)).toEqual(Array(8).fill(0));
+  const total = workout.steps.reduce((sum, { width }) => sum + width, 0);
+  const passed = workout.steps.reduce((sum, { width, done: part }) => sum + width * part, 0);
+  expect(workout.done).toBeCloseTo(passed / total, 10);
+});
+
+it('goes on with the workout between two messages, and stands still in a pause', () => {
+  const doneAt = (ageMs: number, phase: 'running' | 'paused' = 'running') =>
+    liveView(liveMessage({ state: { phase } }), ageMs, []).workout.done;
+  expect(doneAt(1000)).toBeGreaterThan(doneAt(500));
+  expect(doneAt(2000, 'paused')).toBe(doneAt(0, 'paused'));
+});
+
+it('keeps the widths of the workout when the speed changes', () => {
+  const widths = (kph: number) =>
+    liveView(liveMessage({ state: { kph } }), 1000, []).workout.steps.map(({ width }) => width);
+  expect(widths(9)).toEqual(widths(12.1));
+});
+
+it('fills an open step only when it is over', () => {
+  const open = openMessage();
+  expect(liveView(open, 0, []).workout.steps[6]?.done).toBe(0);
+  const over = { ...open, state: { ...liveMessage().state, stepIndex: 7 } };
+  expect(liveView(over, 0, []).workout.steps[6]?.done).toBe(1);
+});
+
+it('has the whole workout done only after its last step', () => {
+  const last = afterPlan('extra', { stepMetres: 999, stepS: 359, leftMetres: 1 });
+  const { planDoneAt, ...state } = last.state;
+  expect(planDoneAt).toBeDefined();
+  const { workout } = liveView({ ...last, state: { ...state, phase: 'running' } }, 0, []);
+  expect(workout.done).toBeLessThan(1);
+  expect(workout.done).toBeGreaterThan(0.99);
+  for (const phase of ['planDone', 'extra', 'paused'] as const)
+    expect(liveView(afterPlan(phase), 0, []).workout.done).toBe(1);
 });

@@ -1,14 +1,13 @@
 import type { LiveMessage, LivePress } from '@plansays/capacitor-watch';
 import { MILE_M, metresPer } from '@plansays/engine';
 import type { DistanceUnit, ShapeBar, TreadmillStep } from '@plansays/engine';
+import { OPEN_STEP_S, WALK_KPH, workoutBar } from './workoutBar';
+import type { WorkoutBar } from './workoutBar';
 
 // Without a message for this long the watch counts as lost
 export const LOST_AFTER_MS = 3000;
 const WARNING_S = 10;
 const TINY = 1e-6; // rounding of sums, not distance
-// How wide a step without an end stands in the shape
-const OPEN_STEP_S = 300;
-const WALK_KPH = 5;
 
 // id: once the phone has sent it
 export interface Press {
@@ -38,6 +37,7 @@ export interface LiveView {
   readonly left: LiveLeft;
   // Of the step, 0 to 1. Absent without an end
   readonly progress: number | undefined;
+  readonly workout: WorkoutBar;
   readonly next: { readonly step: TreadmillStep; readonly speed: LiveSpeed } | undefined;
   // The seconds until the next step, in the last ten
   readonly soonS: number | undefined;
@@ -147,6 +147,7 @@ export function liveView(
     backTo: plannedKph === undefined || isSameSpeed(plannedKph, kph) ? undefined : plannedKph,
     left,
     progress,
+    workout: workoutBar(steps, isInPlan ? state.stepIndex : steps.length, progress ?? 0),
     next: state.next && nextStep && { step: nextStep, speed: speedOf(nextStep, state.next.kph) },
     soonS:
       phase === 'running' && !isLost && state.next && secondsLeft <= WARNING_S + TINY

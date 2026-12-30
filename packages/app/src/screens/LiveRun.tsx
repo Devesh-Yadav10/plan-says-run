@@ -17,6 +17,8 @@ import { useText } from '../lib/text';
 
 // Often enough that the numbers run smoothly between two messages
 const TICK_MS = 250;
+// All gaps between the steps of the workout together, at most
+const GAPS_PERCENT = 12;
 
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -71,6 +73,25 @@ function Left({ left, unit }: { left: LiveLeft; unit: DistanceUnit }) {
     <p className="live-left">
       <RichText value={live[left.kind](value)} marks={{ strong: (t) => <strong>{t}</strong> }} />
     </p>
+  );
+}
+
+// The whole workout at the top: runs at full height, walks low, what is done in full ink
+function WorkoutSteps({ workout }: { workout: LiveView['workout'] }) {
+  const { live } = useText();
+  return (
+    <div
+      className="live-workout"
+      role="img"
+      aria-label={live.workoutDone(Math.floor(workout.done * 100))}
+      style={{ gap: `min(calc(3 * var(--d)), ${GAPS_PERCENT / workout.steps.length}%)` }}
+    >
+      {workout.steps.map(({ width, isWalk, done }, i) => (
+        <span key={i} data-walk={isWalk || undefined} style={{ flexGrow: width }}>
+          <span style={{ width: `${done * 100}%` }} />
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -188,6 +209,7 @@ export function LivePage({
           data-soon={soon !== undefined || undefined}
           data-comma={number(speed).includes(',') || undefined}
         >
+          <WorkoutSteps workout={view.workout} />
           <div className="live-now">
             {head}
             {soon ? (

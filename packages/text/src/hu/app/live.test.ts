@@ -61,3 +61,7 @@ it('names the buttons, the row and the notification', () => {
     body: 'Koppints rá, és látod a sebességet meg azt, mennyi van még hátra.',
   });
 });
+
+it('says how much of the workout is done', () => {
+  expect(live.workoutDone(36)).toBe('Az edzés 36%-a kész');
+});

@@ -144,3 +144,42 @@ it('counts what is run after the plan', () => {
   expect(title()).toBe('After the plan');
   expect(text('.live-left')).toBe('0.40 km more');
 });
+
+const workout = () => screen.getByRole('img', { name: /of the workout/ });
+
+it('shows every step of the workout, with walks apart from runs and what is done filled', () => {
+  show(RECORDED);
+  const steps = [...workout().children] as HTMLElement[];
+  expect(steps).toHaveLength(14);
+  expect(steps.filter((step) => step.hasAttribute('data-walk'))).toHaveLength(6);
+  const filled = steps.map((step) => (step.firstElementChild as HTMLElement).style.width);
+  expect(filled[4]).toBe('100%');
+  expect(parseFloat(filled[5] ?? '')).toBeCloseTo(24.1, 1);
+  expect(filled[6]).toBe('0%');
+});
+
+// 4755 of 10685: 2000, 2 × 800 and 193 m, and two walks of 481 m
+it('tells a screen reader how much of the workout is done, without saying it by itself', () => {
+  show(RECORDED);
+  expect(workout().getAttribute('aria-label')).toBe('44% of the workout done');
+  expect(workout().closest('[aria-live], [role="status"]')).toBeNull();
+});
+
+it('is one plain bar for an easy run, and full after the plan', () => {
+  const { container } = show(easyMessage());
+  expect(container.querySelector('.live-workout')?.children).toHaveLength(1);
+  show(afterPlan('extra', { stepMetres: 405 }));
+  expect(screen.getByRole('img', { name: '100% of the workout done' })).toBeTruthy();
+});
+
+it('never says 100% before the end', () => {
+  const easy = easyMessage();
+  show({ ...easy, state: { ...easy.state, stepMetres: 7490, leftMetres: 10 } });
+  expect(workout().getAttribute('aria-label')).toBe('99% of the workout done');
+});
+
+it('leaves the dark page after the plan its shape alone', () => {
+  const { container } = show(afterPlan('planDone'));
+  expect(container.querySelector('.live-workout')).toBeNull();
+  expect(container.querySelector('.block-shape')).toBeTruthy();
+});

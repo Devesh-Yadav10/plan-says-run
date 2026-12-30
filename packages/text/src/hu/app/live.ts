@@ -34,6 +34,8 @@ export const LIVE: Text['live'] = {
   next: NEXT,
   // Before the seconds until then
   soon: SOON,
+  // For a screen reader, on the bar of the whole workout
+  workoutDone: (percent) => `Az edzés ${percent}%-a kész`,
   // For a screen reader, on the buttons − and +
   slower: 'Lassabban',
   faster: 'Gyorsabban',

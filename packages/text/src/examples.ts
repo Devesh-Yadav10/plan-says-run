@@ -783,6 +783,7 @@ export const EXAMPLES: Examples<Shown> = {
     left: [['420 m'], ['1:24']],
     more: [['0.40 km']],
     soFar: [['3:05']],
+    workoutDone: [[36]],
   },
 
   welcome: {

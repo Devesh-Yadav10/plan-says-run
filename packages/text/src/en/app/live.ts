@@ -35,6 +35,8 @@ export const LIVE = {
   next: NEXT,
   // Before the seconds until then
   soon: SOON,
+  // For a screen reader, on the bar of the whole workout
+  workoutDone: (percent: number): string => `${percent}% of the workout done`,
   // For a screen reader, on the buttons − and +
   slower: 'Slower',
   faster: 'Faster',

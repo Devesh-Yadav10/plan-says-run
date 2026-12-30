@@ -19,13 +19,14 @@
   --text: max(var(--u-big), var(--d));
   --edge: calc(24 * var(--d));
   --bottom: max(var(--edge), calc(var(--safe-bottom) + 4px));
+  --gap: calc(18 * var(--d));
 
   display: grid;
-  grid-template-rows: auto auto auto 1fr auto auto;
-  grid-template-areas: 'now' 'step' 'next' '.' 'figures' 'buttons';
-  gap: calc(22 * var(--d)) 0;
+  grid-template-rows: auto auto auto auto 1fr auto auto;
+  grid-template-areas: 'workout' 'now' 'step' 'next' '.' 'figures' 'buttons';
+  gap: var(--gap) 0;
   min-height: 100%;
-  padding: max(calc(16 * var(--d)), calc(var(--safe-top) + 4px)) var(--edge) var(--bottom);
+  padding: max(calc(12 * var(--d)), calc(var(--safe-top) + 4px)) var(--edge) var(--bottom);
   font-size: calc(20 * var(--text));
   line-height: 1.2;
   font-weight: 650;
@@ -46,6 +47,37 @@
 
 .live[data-lost] {
   filter: grayscale(1);
+}
+
+/* Every step of the workout, as wide as it is long. The widths are of the steps alone, without the gaps */
+.live-workout {
+  grid-area: workout;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  height: calc(20 * var(--d));
+  /* Closer to the title than one row to the next */
+  margin-bottom: calc(8 * var(--d) - var(--gap));
+}
+
+.live-workout > span {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  background: rgb(21 7 3 / 0.3);
+  border-radius: calc(4 * var(--d));
+}
+
+.live-workout > [data-walk] {
+  height: 32%;
+  border-radius: calc(1.25 * var(--d));
+}
+
+.live-workout > span > span {
+  display: block;
+  height: 100%;
+  background: var(--on-fill);
 }
 
 .live-now {
@@ -74,7 +106,7 @@
 }
 
 .live-speed {
-  margin-top: calc(24 * var(--d));
+  margin-top: calc(18 * var(--d));
   font-size: calc(165 * var(--d));
   line-height: 0.86;
   font-weight: 800;
@@ -273,7 +305,7 @@
 /* The last ten seconds: the next step takes the lower part, up to the edges */
 
 .live-page[data-soon] {
-  row-gap: calc(14 * var(--d));
+  --gap: calc(12 * var(--d));
 }
 
 .live-soon .live-speed {
@@ -281,7 +313,7 @@
 }
 
 .live-speed-now {
-  margin-top: calc(14 * var(--d));
+  margin-top: calc(8 * var(--d));
   font-size: calc(24 * var(--text));
   line-height: 1;
 }
@@ -311,7 +343,7 @@
 .live-soon {
   grid-area: next;
   min-width: 0;
-  padding-top: calc(22 * var(--d));
+  padding-top: calc(18 * var(--d));
 }
 
 .live-countdown {
@@ -333,6 +365,9 @@
 /* The plan is done */
 
 .live-done {
+  --gap: calc(22 * var(--d));
+
+  padding-top: max(calc(16 * var(--d)), calc(var(--safe-top) + 4px));
   grid-template-rows: auto auto 1fr auto;
   grid-template-areas: 'now' 'shape' '.' 'next';
 }
@@ -370,15 +405,15 @@
 /* A comma hangs below the number, where a point does not */
 
 .live-page[data-comma] {
-  row-gap: calc(19 * var(--d));
+  --gap: calc(15 * var(--d));
 }
 
 .live-page[data-comma][data-soon] {
-  row-gap: calc(12 * var(--d));
+  --gap: calc(10 * var(--d));
 }
 
 [data-comma] .live-speed {
-  margin-top: calc(14 * var(--d));
+  margin-top: calc(8 * var(--d));
 }
 
 [data-comma] .live-unit {
@@ -392,13 +427,18 @@
     --flank: max(24px, var(--safe-left), var(--safe-right));
     --d: min((100cqw - 2 * var(--flank)) / 764, 100cqh / 400);
     --bottom: max(calc(18 * var(--d)), var(--safe-bottom));
+    --gap: calc(9 * var(--d));
 
-    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-rows: auto auto auto 1fr auto auto;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    grid-template-areas: 'now step' 'now next' 'now .' 'now figures' 'now buttons';
-    gap: calc(12 * var(--d)) calc(34 * var(--d));
-    padding: max(calc(18 * var(--d)), calc(var(--safe-top) + 4px)) var(--flank) var(--bottom)
+    grid-template-areas: 'workout workout' 'now step' 'now next' 'now .' 'now figures' 'now buttons';
+    column-gap: calc(34 * var(--d));
+    padding: max(calc(8 * var(--d)), calc(var(--safe-top) + 4px)) var(--flank) var(--bottom)
       var(--flank);
+  }
+
+  .live-workout {
+    margin-bottom: calc(6 * var(--d) - var(--gap));
   }
 
   .live-speed {
@@ -419,7 +459,7 @@
   }
 
   .live-page[data-comma] {
-    row-gap: calc(12 * var(--d));
+    --gap: calc(9 * var(--d));
   }
 
   [data-comma] .live-soon .live-speed {
@@ -449,8 +489,8 @@
   }
 
   .live-page[data-soon] {
-    grid-template-rows: auto 1fr auto auto;
-    grid-template-areas: 'now step' 'next .' 'next figures' 'next buttons';
+    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-areas: 'workout workout' 'now step' 'next .' 'next figures' 'next buttons';
   }
 
   /* From the left edge of the screen to the middle, and down to its end */
@@ -461,12 +501,17 @@
   }
 
   .live-soon {
-    padding-top: calc(12 * var(--d));
+    padding-top: calc(6 * var(--d));
   }
 
   .live-soon .live-speed {
-    margin-top: calc(6 * var(--d));
+    margin-top: calc(2 * var(--d));
     font-size: calc(150 * var(--d));
+  }
+
+  /* No button beside it here */
+  .live-soon .live-unit {
+    min-height: 0;
   }
 
   .live-speed-now {
@@ -478,6 +523,9 @@
   }
 
   .live-done {
+    --gap: calc(12 * var(--d));
+
+    padding-top: max(calc(18 * var(--d)), calc(var(--safe-top) + 4px));
     grid-template-rows: auto 1fr auto;
     grid-template-areas: 'now shape' 'now .' 'now next';
   }

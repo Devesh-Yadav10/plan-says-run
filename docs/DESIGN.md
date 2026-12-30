@@ -1207,6 +1207,17 @@ The phone lies on the treadmill's shelf, so its page fills the screen and reads 
 or on its side. The colours are those of the watch and the same in both themes. There is no tab bar and
 no notice. The watch is in charge: a button here changes nothing until the watch has answered.
 
+- **The whole workout** is a bar at the very top, 20 of the 780 pixels of the design high and across both
+  columns on its side. Every step stands in it in its own width, with small gaps: runs at full height,
+  walks a third as high on the same base line, so that a rest reads as a rest without its colour. What is
+  done is near-black and what is left the same ink at 30 %, at least 3:1 apart on every fill. A workout
+  of one step is one plain bar.
+  - **Widths:** by time when every step has a time, else by distance. There the walks with a time share
+    one scale, so that 2:00 is twice as wide as 1:00: the shortest is at least 4.5 % of the bar and none is
+    narrower than its real distance, but all together take at most 35 %. A changed speed moves nothing. A
+    step without an end counts as 5 minutes.
+  - **Filled:** every step before the current one, also a skipped one, and the current one as far as it
+    is done. A step without an end fills when it is over.
 - **During a step,** from the top: its name with its length ("Rep 3 of 6 · 800 m") and a close button,
   the speed, 42 % of the screen's width, the unit, "Back to 12.1" after a change, what is left with a
   bar, what comes next in its own colour, then distance, time and heart rate.
@@ -1217,7 +1228,7 @@ no notice. The watch is in charge: a button here changes nothing until the watch
   countdown and its speed as large as the one before. The buttons stay where they are.
 - **Next step, "Back to 12.1" and a next step of the same effort** are a paler shade of the colour under them,
   which keeps their near-black text readable.
-- **On its side:** the speed at the left, everything else at the right.
+- **On its side:** the speed at the left, everything else at the right, under the bar of the workout.
 - **When the app isn't open,** one notification per run leads to the page. It goes when the page opens or the
   run ends.
 - **The screen stays on** while the page is shown, and only this page turns sideways on an iPhone.
@@ -1229,6 +1240,7 @@ no notice. The watch is in charge: a button here changes nothing until the watch
   to 1.3 times. On a small phone the page then scrolls, but
   −, Pause and + stay on the screen, except in a run in miles that has lasted for hours.
 - **VoiceOver** says when the last 10 seconds begin, when the connection is lost and when the plan is done.
+  On the bar at the top it reads "44% of the workout done", never by itself.
 
 ## 7. Accessibility
 

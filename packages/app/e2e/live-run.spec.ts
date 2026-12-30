@@ -32,14 +32,32 @@ type Phone = {
 
 const NOW = Date.parse('2026-12-15T12:00:00+01:00');
 
-// Beside the size, what the phone covers: nothing on one with a home button, else the island and the bar
+// Beside the size, what the phone covers: nothing on one with a home button, else the island and the bar.
+// fitsLarge: the largest text needs no scrolling either, except for the long words of a lost watch
 const SIZES = {
   'portrait-375': { width: 375, height: 667 },
-  'portrait-430': { width: 430, height: 932, insets: { top: 59, bottom: 34 } },
+  'portrait-430': { width: 430, height: 932, insets: { top: 59, bottom: 34 }, fitsLarge: true },
   'landscape-375': { width: 667, height: 375 },
-  'landscape-430': { width: 932, height: 430, insets: { left: 59, right: 59, bottom: 21 } },
+  'landscape-375-island': { width: 812, height: 375, insets: { left: 50, right: 50, bottom: 21 } },
+  'landscape-393': {
+    width: 852,
+    height: 393,
+    insets: { left: 59, right: 59, bottom: 21 },
+    fitsLarge: true,
+  },
+  'landscape-430': {
+    width: 932,
+    height: 430,
+    insets: { left: 59, right: 59, bottom: 21 },
+    fitsLarge: true,
+  },
 };
-type Size = { width: number; height: number; insets?: Record<string, number> };
+type Size = {
+  width: number;
+  height: number;
+  insets?: Record<string, number>;
+  fitsLarge?: boolean;
+};
 
 // Every state of the page. A step's speed and length are the widest where it matters
 const STATES = {
@@ -161,7 +179,7 @@ const overlaps = (page: Page) =>
   page.evaluate(() => {
     const parts = [
       ...document.querySelectorAll(
-        '.live-head h1, .live-head a, .live-speed, .live-unit p, .live-back, .live-left, .live-track, .live-next, .live-countdown, .live-speed-now, .figure, .live-button, .live-total, .live-time, .live-finish, .live .block-shape',
+        '.live-workout, .live-head h1, .live-head a, .live-speed, .live-unit p, .live-back, .live-left, .live-track, .live-next, .live-countdown, .live-speed-now, .figure, .live-button, .live-total, .live-time, .live-finish, .live .block-shape',
       ),
     ].map((element) => ({ element, box: element.getBoundingClientRect() }));
     return parts.flatMap(({ element, box: a }, i) =>
@@ -225,7 +243,8 @@ for (const language of ['en', 'hu', 'de'] as const) {
             expect.soft(await commaDepth(page)).toBeLessThanOrEqual(0);
             const { down, sideways } = await scrolls(page);
             expect(sideways).toBeLessThanOrEqual(0);
-            if (px === 16) expect.soft(down).toBeLessThanOrEqual(0);
+            if (px === 16 || (size.fitsLarge && state !== 'lost'))
+              expect.soft(down).toBeLessThanOrEqual(0);
             // The large text of a small phone scrolls, but only past Next step. Not so with hours and miles
             else if (!['long', 'planDone', 'lost'].includes(state))
               await expect.soft(page.locator('.live-button').nth(2)).toBeInViewport({ ratio: 1 });
@@ -254,6 +273,95 @@ for (const language of ['en', 'hu', 'de'] as const) {
     });
   }
 }
+
+// Where the steps of the bar at the top stand, and how much of each is filled
+const workoutBar = (page: Page) =>
+  page.locator('.live-workout').evaluate((bar) => {
+    const { left, right, top, bottom, height } = bar.getBoundingClientRect();
+    const title = document.querySelector('.live-head h1')?.getBoundingClientRect();
+    return {
+      margins: [left, innerWidth - right],
+      isAboveTitle: title !== undefined && bottom <= title.top,
+      top,
+      height,
+      steps: [...bar.children].map((step) => {
+        const box = step.getBoundingClientRect();
+        const filled = step.firstElementChild?.getBoundingClientRect().width ?? NaN;
+        return {
+          left: box.left,
+          right: box.right,
+          width: box.width,
+          height: box.height,
+          isOnBase: Math.abs(box.bottom - bottom) < 0.1,
+          done: filled / box.width,
+        };
+      }),
+    };
+  });
+
+for (const [name, size] of Object.entries<Size>(SIZES))
+  test(`the bar of the workout keeps its proportions, with walks low: ${name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.clock.setFixedTime(NOW);
+    await withLiveRun(page, 'en');
+    await openInInter(page, size.insets);
+    // The second of the six walks is half as long as the others
+    const steps = RECORDED.steps.map((step, i) =>
+      i === 4 ? { ...step, goal: { type: 'time' as const, seconds: 60 } } : step,
+    );
+    await say(page, { ...RECORDED, steps });
+    await expect(page.locator('.live-workout')).toBeVisible();
+    const bar = await workoutBar(page);
+    expect(bar.isAboveTitle).toBe(true);
+    expect(bar.margins[0]).toBeCloseTo(bar.margins[1] ?? NaN, 0);
+    const [warmUp, rep, walk, , short, current, later] = bar.steps;
+    if (!warmUp || !rep || !walk || !short || !current || !later) throw new Error('No steps');
+    expect(walk.width / short.width).toBeCloseTo(2, 1);
+    expect(warmUp.width / rep.width).toBeCloseTo(2.5, 1);
+    // Flat pieces, not dots
+    expect(short.width).toBeGreaterThan(1.3 * short.height);
+    expect(rep.height).toBeCloseTo(bar.height, 1);
+    expect(walk.height / bar.height).toBeCloseTo(0.32, 1);
+    expect(bar.steps.every(({ isOnBase }) => isOnBase)).toBe(true);
+    expect([rep.done, short.done, later.done]).toEqual([1, 1, 0]);
+    expect(current.done).toBeCloseTo(193.17 / 800, 2);
+    // The last ten seconds leave it where it is
+    await say(page, { ...STATES.soon, steps });
+    await expect(page.locator('.live-countdown')).toBeVisible();
+    const soon = await workoutBar(page);
+    expect([soon.top, soon.height, soon.steps.map(({ width }) => width)]).toEqual([
+      bar.top,
+      bar.height,
+      bar.steps.map(({ width }) => width),
+    ]);
+  });
+
+test('the bar of a workout with many short reps still shows each of them', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.clock.setFixedTime(NOW);
+  await withLiveRun(page, 'en');
+  await openInInter(page);
+  const [warmUp, rep, walk] = RECORDED.steps;
+  if (!warmUp || !rep || !walk) throw new Error('No steps');
+  const steps = [
+    warmUp,
+    ...Array.from({ length: 20 }, () => [
+      { ...rep, goal: { type: 'distance' as const, metres: 200 } },
+      { ...walk, goal: { type: 'time' as const, seconds: 30 } },
+    ]).flat(),
+  ];
+  await say(page, { ...RECORDED, steps });
+  await expect(page.locator('.live-workout')).toBeVisible();
+  const { margins, steps: shown } = await workoutBar(page);
+  expect(shown).toHaveLength(41);
+  for (const [i, { left, width }] of shown.entries()) {
+    expect(width).toBeGreaterThan(3.5);
+    if (i > 0) expect(left - (shown[i - 1]?.right ?? NaN)).toBeGreaterThan(0.8);
+  }
+  expect(shown.at(-1)?.right).toBeLessThanOrEqual(375 - (margins[1] ?? NaN) + 0.5);
+});
 
 test('looks the same in light and dark', async ({ page }) => {
   await page.clock.setFixedTime(NOW);

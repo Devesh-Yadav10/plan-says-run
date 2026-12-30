@@ -61,3 +61,7 @@ it('names the buttons, the row and the notification', () => {
     body: 'Tippe hier, um deine Geschwindigkeit zu sehen und was noch vor dir liegt.',
   });
 });
+
+it('says how much of the workout is done', () => {
+  expect(live.workoutDone(36)).toBe('36 % der Einheit geschafft');
+});

@@ -93,6 +93,28 @@ describe('colour tokens', () => {
     expect(read('./live.css')).toMatch(/\[data-same\] \{\s*box-shadow: [^;]* var\(--fill-tint\);/);
   });
 
+  // The same ink for both, so that nothing but its strength tells them apart
+  it.each([1, 2, 3, 4, 5])(
+    'what is done of a workout stands out from what is left on fill %i',
+    (n) => {
+      const [, share] =
+        /background: rgb\(21 7 3 \/ (0\.\d+)\)/.exec(
+          bodyOf('live.css', '.live-workout > span') ?? '',
+        ) ?? [];
+      const ink = token(light, '--on-fill');
+      const left = token(light, `--fill-${n}`).replace(/[0-9a-f]{2}/gi, (part, at: number) => {
+        const value = parseInt(part, 16);
+        return Math.round(value + (parseInt(ink.slice(at, at + 2), 16) - value) * Number(share))
+          .toString(16)
+          .padStart(2, '0');
+      });
+      expect(contrast(ink, left)).toBeGreaterThanOrEqual(3);
+      expect(bodyOf('live.css', '.live-workout > span > span')).toContain(
+        'background: var(--on-fill)',
+      );
+    },
+  );
+
   it.each([
     ['light', light],
     ['dark', dark],

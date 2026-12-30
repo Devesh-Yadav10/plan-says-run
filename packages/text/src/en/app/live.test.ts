@@ -61,3 +61,7 @@ it('names the buttons, the row and the notification', () => {
     body: 'Tap to see your speed and what is left.',
   });
 });
+
+it('says how much of the workout is done', () => {
+  expect(live.workoutDone(36)).toBe('36% of the workout done');
+});

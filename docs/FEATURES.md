@@ -118,8 +118,8 @@ treadmills yet.
   and you can go back to the planned one.
 - **Easy runs start at their limit.** Go slower as soon as it stops feeling easy.
 - **Live on your iPhone.** Put the phone on the treadmill, upright or on its side. It shows the same
-  numbers large enough to read while you run, with buttons for the speed, a pause and the next step. You
-  start and finish on the watch.
+  numbers large enough to read while you run, a bar of the whole workout that shows how much is left, and
+  buttons for the speed, a pause and the next step. You start and finish on the watch.
 - **The watch doesn't need the phone.** It keeps recording when the phone is away. If the battery runs out,
   you can still save what you ran up to then.
 - **Done by itself.** When you save, the watch asks how hard it was, and your iPhone logs the run with the
