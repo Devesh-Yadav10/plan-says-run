@@ -58,7 +58,20 @@ function checkedGoal(step: Step): void {
   if (!Number.isFinite(size) || size <= 0) fail('a step goal must be a positive number');
 }
 
-function inHalfMiles(goal: StepGoal): boolean {
+export function checkSteps({ warmup, blocks, cooldown }: RunSession): void {
+  if (!warmup && !cooldown && !blocks.some((b) => b.steps.length > 0)) {
+    fail('a session needs at least one step');
+  }
+  for (const b of blocks) {
+    if (!Number.isInteger(b.repeat) || b.repeat < 1) fail('a block must repeat at least once');
+    if (b.steps.length === 0) fail('a block needs at least one step');
+  }
+  for (const step of [warmup, ...blocks.flatMap((b) => b.steps), cooldown]) {
+    if (step) checkedGoal(step);
+  }
+}
+
+export function inHalfMiles(goal: StepGoal): boolean {
   if (goal.type !== 'distance') return false;
   const halfMiles = goal.metres / (MILE_M / 2);
   return Math.abs(halfMiles - Math.round(halfMiles)) < 1e-6;
@@ -73,7 +86,6 @@ function treadmillLabel(step: Step, code: StepCode, unit: DistanceUnit): StepLab
 }
 
 function watchStep(step: Step, code: StepCode, mode: WatchMode, unit: DistanceUnit): WatchStep {
-  checkedGoal(step);
   const pace = stepPace(step);
   return {
     goal: step.goal,
@@ -85,7 +97,7 @@ function watchStep(step: Step, code: StepCode, mode: WatchMode, unit: DistanceUn
   };
 }
 
-function blockCode(step: Step, mode: WatchMode): StepCode {
+export function blockCode(step: Step, mode: WatchMode): StepCode {
   if (step.kind !== 'recover') return step.kind;
   return mode === 'treadmill' ? 'walk' : 'recover';
 }
@@ -95,17 +107,11 @@ export function watchWorkout(
   mode: WatchMode,
   unit: DistanceUnit,
 ): WatchWorkout {
-  if (!session.warmup && !session.cooldown && !session.blocks.some((b) => b.steps.length > 0)) {
-    fail('a session needs at least one step');
-  }
-  const blocks = session.blocks.map((b) => {
-    if (!Number.isInteger(b.repeat) || b.repeat < 1) fail('a block must repeat at least once');
-    if (b.steps.length === 0) fail('a block needs at least one step');
-    return {
-      repeat: b.repeat,
-      steps: b.steps.map((step) => watchStep(step, blockCode(step, mode), mode, unit)),
-    };
-  });
+  checkSteps(session);
+  const blocks = session.blocks.map((b) => ({
+    repeat: b.repeat,
+    steps: b.steps.map((step) => watchStep(step, blockCode(step, mode), mode, unit)),
+  }));
   return {
     sessionId: session.id,
     date: session.date,

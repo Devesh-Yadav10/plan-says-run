@@ -1,0 +1,180 @@
+{
+  "date" : "2026-12-15",
+  "name" : "Intervals 6 × 800 m",
+  "nameId" : "intervals-800",
+  "plannedId" : "2026-12-15-run-0",
+  "sessionId" : "2026-12-15-run-0",
+  "steps" : [
+    {
+      "effort" : 2,
+      "goal" : {
+        "metres" : 2000,
+        "type" : "distance"
+      },
+      "isLimit" : true,
+      "kph" : 10,
+      "step" : "warmup"
+    },
+    {
+      "effort" : 5,
+      "goal" : {
+        "metres" : 800,
+        "type" : "distance"
+      },
+      "kph" : 12.1,
+      "rep" : {
+        "n" : 1,
+        "of" : 6
+      },
+      "step" : "run"
+    },
+    {
+      "effort" : 1,
+      "goal" : {
+        "seconds" : 120,
+        "type" : "time"
+      },
+      "rep" : {
+        "n" : 1,
+        "of" : 6
+      },
+      "step" : "walk"
+    },
+    {
+      "effort" : 5,
+      "goal" : {
+        "metres" : 800,
+        "type" : "distance"
+      },
+      "kph" : 12.1,
+      "rep" : {
+        "n" : 2,
+        "of" : 6
+      },
+      "step" : "run"
+    },
+    {
+      "effort" : 1,
+      "goal" : {
+        "seconds" : 120,
+        "type" : "time"
+      },
+      "rep" : {
+        "n" : 2,
+        "of" : 6
+      },
+      "step" : "walk"
+    },
+    {
+      "effort" : 5,
+      "goal" : {
+        "metres" : 800,
+        "type" : "distance"
+      },
+      "kph" : 12.1,
+      "rep" : {
+        "n" : 3,
+        "of" : 6
+      },
+      "step" : "run"
+    },
+    {
+      "effort" : 1,
+      "goal" : {
+        "seconds" : 120,
+        "type" : "time"
+      },
+      "rep" : {
+        "n" : 3,
+        "of" : 6
+      },
+      "step" : "walk"
+    },
+    {
+      "effort" : 5,
+      "goal" : {
+        "metres" : 800,
+        "type" : "distance"
+      },
+      "kph" : 12.1,
+      "rep" : {
+        "n" : 4,
+        "of" : 6
+      },
+      "step" : "run"
+    },
+    {
+      "effort" : 1,
+      "goal" : {
+        "seconds" : 120,
+        "type" : "time"
+      },
+      "rep" : {
+        "n" : 4,
+        "of" : 6
+      },
+      "step" : "walk"
+    },
+    {
+      "effort" : 5,
+      "goal" : {
+        "metres" : 800,
+        "type" : "distance"
+      },
+      "kph" : 12.1,
+      "rep" : {
+        "n" : 5,
+        "of" : 6
+      },
+      "step" : "run"
+    },
+    {
+      "effort" : 1,
+      "goal" : {
+        "seconds" : 120,
+        "type" : "time"
+      },
+      "rep" : {
+        "n" : 5,
+        "of" : 6
+      },
+      "step" : "walk"
+    },
+    {
+      "effort" : 5,
+      "goal" : {
+        "metres" : 800,
+        "type" : "distance"
+      },
+      "kph" : 12.1,
+      "rep" : {
+        "n" : 6,
+        "of" : 6
+      },
+      "step" : "run"
+    },
+    {
+      "effort" : 1,
+      "goal" : {
+        "seconds" : 120,
+        "type" : "time"
+      },
+      "rep" : {
+        "n" : 6,
+        "of" : 6
+      },
+      "step" : "walk"
+    },
+    {
+      "effort" : 2,
+      "goal" : {
+        "metres" : 1000,
+        "type" : "distance"
+      },
+      "isLimit" : true,
+      "kph" : 10,
+      "step" : "cooldown"
+    }
+  ],
+  "unit" : "km"
+}

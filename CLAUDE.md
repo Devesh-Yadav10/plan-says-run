@@ -37,6 +37,7 @@ packages/app/android/  Android shell from Capacitor, from Android 9; generated, 
 packages/site/     Website plansays.run: plain HTML and CSS (`@plansays/site`)
 packages/capacitor-watch/  Swift plugin that schedules workouts on the Apple Watch (WorkoutKit)
 packages/capacitor-watch/android/  Kotlin part of the same plugin: settings, saving files and sign-in on Android
+packages/treadmill-run/  Swift package without UI for a treadmill run: speeds, distance, messages between watch and phone
 docs/              Product, design, research, benchmark and features documents (committed)
 docs/superpowers/  Specs and plans (working documents, gitignored)
 design/mockups/    Design canvas sources (committed)
@@ -80,6 +81,8 @@ npm run ios:simtest [-- <TestClass>]  # simulator UI tests with seeded Health da
 xcodebuild -downloadPlatform iOS  # one-time iOS simulator download for the Swift tests
 npm run connector -w @plansays/coach -- <export.json>  # local MCP test connector (preview only)
 ```
+
+Swift tests of the treadmill run: `swift test --package-path packages/treadmill-run` on a Mac, no simulator needed. `WRITE_FIXTURES=1` before it writes `packages/treadmill-run/fixtures` anew.
 
 Swift tests of the watch plugin: `xcodebuild test -scheme PlansaysCapacitorWatch -destination 'platform=iOS Simulator,name=<an available iPhone>'` from `packages/capacitor-watch`, after `npm ci` (it builds against `@capacitor/ios` in `node_modules`).
 

@@ -1,0 +1,32 @@
+{
+  "isComplete" : false,
+  "plannedId" : "2026-12-15-run-0",
+  "steps" : [
+    {
+      "distanceM" : 2000,
+      "durationS" : 720
+    },
+    {
+      "distanceM" : 800,
+      "durationS" : 238.017
+    },
+    {
+      "distanceM" : 166.667,
+      "durationS" : 120
+    },
+    {
+      "distanceM" : 800,
+      "durationS" : 243.051
+    },
+    {
+      "distanceM" : 166.667,
+      "durationS" : 120
+    },
+    {
+      "distanceM" : 193.167,
+      "durationS" : 58.932
+    }
+  ],
+  "unit" : "km",
+  "version" : 1
+}

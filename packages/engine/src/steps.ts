@@ -73,14 +73,18 @@ export function sessionId(
   return `${date}-${kind}-${slot}`;
 }
 
-export function stepDurationS(step: Step, profile: Profile): number {
-  const { goal, target } = step;
-  if (goal.type === 'time') return goal.seconds;
-  if (goal.type === 'open') return OPEN_STEP_S;
-  const pace = target.pace
+// The pace that time estimates use for a step
+export function estimatePaceS({ target }: Step, profile: Profile): number {
+  return target.pace
     ? (target.pace.fast + target.pace.slow) / 2
     : (target.paceCeiling ?? profile.conversionPace ?? profile.paces?.easyCeiling ?? FALLBACK_PACE);
-  return (goal.metres / 1000) * pace;
+}
+
+export function stepDurationS(step: Step, profile: Profile): number {
+  const { goal } = step;
+  if (goal.type === 'time') return goal.seconds;
+  if (goal.type === 'open') return OPEN_STEP_S;
+  return (goal.metres / 1000) * estimatePaceS(step, profile);
 }
 
 function isHard(zone: Zone): zone is HardZone {
