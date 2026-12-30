@@ -7,10 +7,11 @@ import os
 struct StartView: View {
     let store: RunStore
     let start: (RunPlan) async throws -> Void
+    @State private var path: [String] = []
     @Environment(\.words) private var words
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             // The day can change while the app stays open
             TimelineView(.everyMinute) { timeline in
                 Page(title: words("today")) { content(at: timeline.date) }
@@ -18,6 +19,8 @@ struct StartView: View {
             }
             .navigationDestination(for: String.self) { RunDetailView(id: $0, store: store, start: start) }
         }
+        // Only the complication opens a link: back to the start page
+        .onOpenURL { _ in path = [] }
     }
 
     @ViewBuilder private func content(at time: Date) -> some View {

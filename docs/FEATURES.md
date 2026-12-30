@@ -95,6 +95,8 @@ All of this needs an iPhone and an **Apple Watch**. For other watches, see
   next days. Choose treadmill or outdoor and tap Start. Treadmill runs are recorded right there, and
   outdoor runs open in Apple's Workout app. Open the iPhone app at least once a week, so that the watch has
   your next runs.
+- **One tap from the watch face.** Add Plan Says Run as a complication: in a circle, in a corner, in a line of
+  text or in the wide field. A tap opens the start page.
 - **Workouts in the Workout app.** The next seven days of outdoor runs are there too, step by step from
   warm-up to cool-down. Without our watch app, the treadmill runs are as well, with the speed to set.
   Races aren't sent. If your iPhone doesn't take a run, the app says so on that run and tries again the

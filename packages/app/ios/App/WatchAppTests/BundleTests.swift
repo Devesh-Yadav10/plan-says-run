@@ -13,6 +13,16 @@ final class BundleTests: XCTestCase {
     func testRunsInTheBackgroundDuringAWorkout() {
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "WKBackgroundModes") as? [String], ["workout-processing"])
     }
+
+    func testHoldsTheComplication() throws {
+        let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+        let complication = try XCTUnwrap(Bundle(url: plugIns.appending(path: "WatchComplication.appex")))
+        XCTAssertEqual(complication.bundleIdentifier, try XCTUnwrap(Bundle.main.bundleIdentifier) + ".widget")
+        // Apple refuses an app whose parts have different versions
+        for key in ["CFBundleShortVersionString", "CFBundleVersion"] {
+            XCTAssertEqual(complication.object(forInfoDictionaryKey: key) as? String, try XCTUnwrap(info(key)))
+        }
+    }
 }
 
 final class HealthAccessTests: XCTestCase {

@@ -35,3 +35,11 @@ it('gives the watch app the id of the app with an ending, also with an id of you
     /<key>WKCompanionAppBundleIdentifier<\/key>\s*<string>\$\(PRODUCT_BUNDLE_IDENTIFIER:base\)<\/string>/,
   );
 });
+
+it('gives the complication the id of the watch app with an ending', () => {
+  const project = readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8');
+  // Debug and Release. Apple refuses an id that ends in .complication
+  expect(
+    project.match(/PRODUCT_BUNDLE_IDENTIFIER = "\$\(inherited\)\.watchkitapp\.widget";/g),
+  ).toHaveLength(2);
+});

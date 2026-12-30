@@ -32,6 +32,18 @@ it('draws the master logo in the given colours', () => {
   expect(svg).toContain('M53 24.75H62.3L57.9 37.25H53ZM52 24.8H54V37.2H52Z');
 });
 
+it('gives the complication of the watch app the logo without a background', () => {
+  const logo = `${appDir}ios/App/WatchComplication/Assets.xcassets/Logo.imageset/Logo.svg`;
+  expect(readFileSync(logo, 'utf8')).toBe(
+    iconSvg({ track: '#FFFFFF', straight: '#EC8350', size: 24, isTight: true }),
+  );
+});
+
+it('leaves out the margin beside a tight logo, and keeps it square', () => {
+  const svg = iconSvg({ track: '#FFFFFF', straight: '#EC8350', size: 24, isTight: true });
+  expect(svg).toContain('viewBox="11.9 11.9 76.2 76.2" width="24" height="24"');
+});
+
 it('leaves the background out when none is given', () => {
   const svg = iconSvg({ track: '#FFFFFF', straight: '#EC8350' });
   expect(svg).not.toContain('<rect');

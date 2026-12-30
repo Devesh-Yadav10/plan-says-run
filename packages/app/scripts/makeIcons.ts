@@ -23,6 +23,8 @@ export interface IconOptions {
   straightShift?: number;
   // Width and height in the file, for a reader that needs them
   size?: number;
+  // Without the empty space beside the logo. Still square, as a line of text on a watch face shows no other image
+  isTight?: boolean;
 }
 
 const TRACK = 'M53 31H37A19 19 0 0 0 37 69H63A19 19 0 0 0 81.44 54.6';
@@ -30,6 +32,10 @@ const TRACK_WIDTH = 12.5;
 const TRACK_END = { x: 81.44, y: 54.6, r: TRACK_WIDTH / 2 };
 const TRACK_CORNER = 'M53 24.75H62.3L57.9 37.25H53ZM52 24.8H54V37.2H52Z';
 const STRAIGHT = 'M66.1 24.75H90A6.25 6.25 0 0 1 90 37.25H61.7Z';
+// The empty space on the left and right of the logo
+const MARGIN = 11.9;
+
+const round = (n: number) => Number(n.toFixed(4));
 
 // The master drawing, on a 100 by 100 grid. index.html has a copy of its paths
 export function iconSvg({
@@ -39,7 +45,10 @@ export function iconSvg({
   radius = 0,
   straightShift = 0,
   size,
+  isTight = false,
 }: IconOptions): string {
+  const margin = isTight ? MARGIN : 0;
+  const side = round(GRID - 2 * margin);
   const rect =
     background === undefined
       ? ''
@@ -47,7 +56,7 @@ export function iconSvg({
   const shift = straightShift === 0 ? '' : ` transform="translate(${straightShift} 0)"`;
   const box = size === undefined ? '' : ` width="${size}" height="${size}"`;
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${GRID} ${GRID}"${box}>${rect}` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${margin} ${margin} ${side} ${side}"${box}>${rect}` +
     '<g transform="translate(50 50) scale(0.9) translate(-54 -50)">' +
     `<path d="${TRACK}" fill="none" stroke="${track}" stroke-width="${TRACK_WIDTH}"/>` +
     `<circle cx="${TRACK_END.x}" cy="${TRACK_END.y}" r="${TRACK_END.r}" fill="${track}"/>` +
@@ -56,8 +65,6 @@ export function iconSvg({
     '</g></svg>'
   );
 }
-
-const round = (n: number) => Number(n.toFixed(4));
 
 // The same drawing for Android, which has no SVG. In dp: size of the whole, with the grid of the logo
 // in its middle
@@ -135,6 +142,10 @@ async function main(): Promise<void> {
   const ICON_SET = join(ASSETS, 'AppIcon.appiconset');
   const WATCH_ICON = join(APP, 'ios/App/WatchApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png');
   const LAUNCH_LOGO = join(ASSETS, 'LaunchLogo.imageset');
+  const COMPLICATION_LOGO = join(
+    APP,
+    'ios/App/WatchComplication/Assets.xcassets/Logo.imageset/Logo.svg',
+  );
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -161,6 +172,7 @@ async function main(): Promise<void> {
       ['LaunchLogo-dark.svg', WHITE],
     ] as const)
       writeFileSync(join(LAUNCH_LOGO, name), iconSvg({ track: ink, straight: ink, size: 200 }));
+    writeFileSync(COMPLICATION_LOGO, iconSvg({ ...plain, size: 24, isTight: true }));
     writeFileSync(join(APP, 'brand/logo.svg'), iconSvg(plain));
     for (const [path, vector] of Object.entries(androidIcons))
       writeFileSync(join(APP, 'android/app/src/main/res', path), vector);

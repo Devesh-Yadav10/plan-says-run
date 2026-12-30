@@ -34,6 +34,7 @@ packages/text/cli/          Plan preview CLI
 packages/app/      Web app: React + Vite (`@plansays/app`), phone layout
 packages/app/ios/  iOS shell from Capacitor (Swift Package Manager); generated, not linted
 packages/app/ios/App/WatchApp/  Our own watch app (SwiftUI), part of the iPhone app; starts every run and records treadmill runs
+packages/app/ios/App/WatchComplication/  Widget extension in the watch app: the icon on the watch face that opens it
 packages/app/android/  Android shell from Capacitor, from Android 9; generated, not linted
 packages/site/     Website plansays.run: plain HTML and CSS (`@plansays/site`)
 packages/capacitor-watch/  Swift plugin that schedules workouts on the Apple Watch (WorkoutKit)
