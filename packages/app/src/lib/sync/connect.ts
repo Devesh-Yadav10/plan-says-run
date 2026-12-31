@@ -3,6 +3,7 @@ import type { TrackPoint } from '@plansays/engine';
 import type { ConnectProblem } from '@plansays/text';
 import { MAX_UPLOAD_BYTES } from '@plansays/training';
 import type { TrainingDocument } from '@plansays/training';
+import { base64url } from '../base64url';
 import { forgetReplacedHealth } from '../health/forget';
 import { BACKFILL_KEY } from '../import/backfill';
 import { PAST_KEY, forgetReplacedPast } from '../intervals/past';
@@ -88,12 +89,6 @@ export function authorizeUrl(
   });
   return `${address}/authorize?${query}`;
 }
-
-const base64url = (bytes: Uint8Array): string =>
-  btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
 
 export async function pkce(): Promise<{ verifier: string; challenge: string }> {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));

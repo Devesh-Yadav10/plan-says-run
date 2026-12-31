@@ -1,9 +1,8 @@
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { exercisesFor, RECIPES, type Exercise, type Movement } from './strengthLibrary.js';
+import { STRENGTH_ITEMS } from './tables.js';
 import type { StrengthIntensity } from './tables.js';
-import type { Plan, StrengthItem, StrengthMinutes, StrengthSession, Week } from './types.js';
-
-const ITEM_COUNT: Record<StrengthMinutes, number> = { 20: 3, 30: 4, 45: 6, 60: 8, 75: 10 };
+import type { Plan, StrengthItem, StrengthSession, Week } from './types.js';
 
 const MAIN: readonly Movement[] = [
   'squat',
@@ -105,7 +104,7 @@ function checklistFor(
       !(m === 'plyo' && session.intensity === 'light') && exercisesFor(m, equipment).length > 0,
   );
   const seen = new Map<Movement, number>();
-  const items = recipe.slice(0, ITEM_COUNT[session.minutes]).map((movement) => {
+  const items = recipe.slice(0, STRENGTH_ITEMS[session.minutes]).map((movement) => {
     const occurrence = seen.get(movement) ?? 0;
     seen.set(movement, occurrence + 1);
     const options = exercisesFor(movement, equipment);
@@ -114,11 +113,11 @@ function checklistFor(
       throw new PlanInvariantError('strengthExercise', weekIndex, `no ${movement} exercise`);
     return itemFor(exercise, schemeFor(movement, session.intensity, equipment), weekIndex);
   });
-  if (items.length < ITEM_COUNT[session.minutes]) {
+  if (items.length < STRENGTH_ITEMS[session.minutes]) {
     throw new PlanInvariantError(
       'strengthChecklist',
       weekIndex,
-      `${session.id} has ${items.length} exercises, ${ITEM_COUNT[session.minutes]} needed`,
+      `${session.id} has ${items.length} exercises, ${STRENGTH_ITEMS[session.minutes]} needed`,
     );
   }
   return items;

@@ -20,6 +20,7 @@ import { coachText as germanCoach } from './de/coach.js';
 import { exercise as germanExercise } from './de/exercises.js';
 import { germanFormat } from './de/format.js';
 import * as germanNames from './de/names.js';
+import { openGymExercise as germanOpenGymExercise } from './de/openGymExercises.js';
 import { problemText as germanProblem } from './de/problems.js';
 import { reasonTexts as germanReasons } from './de/reasons.js';
 import { runName as germanRunName } from './de/runNames.js';
@@ -55,6 +56,7 @@ import {
   distanceNames,
   sourceName,
 } from './en/names.js';
+import { openGymExercise } from './en/openGymExercises.js';
 import { problemText } from './en/problems.js';
 import { reasonTexts } from './en/reasons.js';
 import { runName } from './en/runNames.js';
@@ -82,6 +84,7 @@ import { coachText as hungarianCoach } from './hu/coach.js';
 import { exercise as hungarianExercise } from './hu/exercises.js';
 import { hungarianFormat } from './hu/format.js';
 import * as hungarianNames from './hu/names.js';
+import { openGymExercise as hungarianOpenGymExercise } from './hu/openGymExercises.js';
 import { problemText as hungarianProblem } from './hu/problems.js';
 import { reasonTexts as hungarianReasons } from './hu/reasons.js';
 import { runName as hungarianRunName } from './hu/runNames.js';
@@ -120,6 +123,7 @@ function englishWith(format: Format) {
     healthConnect: healthConnectText(format, plural),
     language: 'en' as Language,
     live: LIVE,
+    openGymExercise,
     phaseName: PHASE_NAMES,
     plan,
     problem,
@@ -173,6 +177,7 @@ export function hungarian(region?: string): Text {
     healthConnect: hungarianHealthConnect(format),
     language: 'hu',
     live: HUNGARIAN_LIVE,
+    openGymExercise: hungarianOpenGymExercise,
     phaseName: hungarianNames.PHASE_NAMES,
     plan,
     problem,
@@ -221,6 +226,7 @@ export function german(region?: string): Text {
     healthConnect: germanHealthConnect(format),
     language: 'de',
     live: GERMAN_LIVE,
+    openGymExercise: germanOpenGymExercise,
     phaseName: germanNames.PHASE_NAMES,
     plan,
     problem,

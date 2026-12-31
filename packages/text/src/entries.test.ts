@@ -27,6 +27,11 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
       'exercise.hollow-hold',
       'exercise.pallof-press',
       'exercise.bird-dog',
+      'openGymExercise.0276',
+      'openGymExercise.0463',
+      'openGymExercise.1241',
+      'openGymExercise.1246',
+      'openGymExercise.3436',
     ],
     [
       'a name',
@@ -119,7 +124,12 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
       'shared.distanceTitle.marathon',
       'shared.place.plan',
     ],
-    ['gyms and physios use the English name', 'exercise.clamshell'],
+    [
+      'gyms and physios use the English name',
+      'exercise.clamshell',
+      'openGymExercise.2461',
+      'openGymExercise.3436',
+    ],
     [
       'a name',
       'garmin.service',

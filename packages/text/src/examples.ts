@@ -21,6 +21,7 @@ import type {
 import type { Grants } from './accessList.js';
 import type { LostData, SyncedOperation } from './codes.js';
 import { EXERCISE_NAMES } from './en/exercises.js';
+import { OPEN_GYM_NAMES } from './en/openGymExercises.js';
 import type { Format } from './format.js';
 import type { LostCounts } from './lostData.js';
 import type { Text } from './text.js';
@@ -552,6 +553,7 @@ export const EXAMPLES: Examples<Shown> = {
   activityName: byCode(ACTIVITY_TYPES, (type) => [[type]]),
   activityNoun: byCode(ACTIVITY_TYPES, (type) => [[type]]),
   exercise: byCode(keysOf(EXERCISE_NAMES), (id) => [[id]]),
+  openGymExercise: byCode(keysOf(OPEN_GYM_NAMES), (id) => [[id]]),
   runName: byCode(RUN_NAME_IDS, (id) => [[id]]),
   sessionName: SESSION_NAMES,
   tuneUpName: [

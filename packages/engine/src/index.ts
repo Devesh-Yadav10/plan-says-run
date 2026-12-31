@@ -170,6 +170,9 @@ export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export type { ExerciseId } from './strengthLibrary.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
+export type { LiftingExperience, OpenGymExerciseId } from './openGymLibrary.js';
+export { strengthWorkout, strengthWorkoutId, strengthWorkouts } from './openGymWorkouts.js';
+export type { StrengthWorkout, WorkoutExercise, WorkoutId } from './openGymWorkouts.js';
 export { stepDurationS } from './steps.js';
 export { raceResult, validateRequest } from './validate.js';
 export {

@@ -44,7 +44,7 @@ export const SECTIONS = {
   sessionNames: ['runName', 'sessionName', 'tuneUpName', 'shared.unplannedRun'],
   workout: ['plan.session', 'stepName', 'effortName', 'shared.stepGroup', 'plan.climb'],
   reasons: ['reason'],
-  exercises: ['exercise'],
+  exercises: ['exercise', 'openGymExercise'],
   activities: ['activityName', 'activityNoun'],
   plan: ['plan', 'phaseName', 'shared.planName'],
   pastPlans: ['plan.past'],

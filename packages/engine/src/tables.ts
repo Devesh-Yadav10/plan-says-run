@@ -559,6 +559,13 @@ export const STRENGTH_TYPES_BY_FOCUS: Record<
   },
 };
 export const STRENGTH_MINUTES: readonly StrengthMinutes[] = [20, 30, 45, 60, 75];
+export const STRENGTH_ITEMS: Record<StrengthMinutes, number> = {
+  20: 3,
+  30: 4,
+  45: 6,
+  60: 8,
+  75: 10,
+};
 // A session turned into core work is a short one whatever length was chosen.
 export const STRENGTH_DOWNGRADED_MINUTES = 20;
 // Minimum date difference (2 = one clear day between) from a moderate or heavy lower session to the

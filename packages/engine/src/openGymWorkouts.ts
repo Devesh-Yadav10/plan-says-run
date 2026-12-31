@@ -1,0 +1,164 @@
+import { InvalidRequestError } from './errors.js';
+import { OPEN_GYM_EXERCISES, WORKOUT_ROWS } from './openGymLibrary.js';
+import type {
+  LiftingExperience,
+  OpenGymExerciseId,
+  WorkoutKind,
+  WorkoutList,
+  WorkoutRow,
+} from './openGymLibrary.js';
+import { STRENGTH_DOWNGRADED_MINUTES, STRENGTH_ITEMS, STRENGTH_TYPES_BY_FOCUS } from './tables.js';
+import type {
+  IsoDate,
+  Plan,
+  PlanRequest,
+  StrengthEquipment,
+  StrengthPrefs,
+  StrengthSession,
+  Week,
+} from './types.js';
+
+export type WorkoutId = WorkoutList | 'legsLight' | 'fullLight';
+
+export type WorkoutExercise = {
+  readonly openGymId: OpenGymExerciseId;
+  readonly sets: number;
+  readonly restS: number;
+  readonly perSide?: true; // reps and seconds count for each side
+} & ({ readonly reps: number } | { readonly seconds: number });
+
+export interface StrengthWorkout {
+  readonly id: WorkoutId;
+  readonly exercises: readonly WorkoutExercise[];
+}
+
+interface Work {
+  readonly sets: number;
+  readonly amount: number; // reps, or seconds of a hold
+  readonly restS: number;
+}
+type WorkByExperience = Record<LiftingExperience, Work>;
+
+const work = (sets: number, amount: number, restS: number): Work => ({ sets, amount, restS });
+
+const MAIN: Record<StrengthEquipment, WorkByExperience> = {
+  gym: { new: work(3, 10, 90), some: work(3, 8, 120), regular: work(4, 5, 180) },
+  dumbbells: { new: work(3, 10, 90), some: work(3, 8, 120), regular: work(4, 8, 120) },
+  none: { new: work(3, 8, 60), some: work(3, 10, 60), regular: work(3, 12, 60) },
+};
+const OTHERS: Record<Exclude<WorkoutKind, 'main'>, WorkByExperience> = {
+  jump: { new: work(3, 5, 60), some: work(3, 5, 60), regular: work(3, 5, 60) },
+  accessory: { new: work(2, 10, 60), some: work(3, 10, 90), regular: work(3, 8, 90) },
+  small: { new: work(2, 12, 45), some: work(3, 12, 45), regular: work(3, 12, 45) },
+  core: { new: work(2, 8, 45), some: work(3, 10, 45), regular: work(3, 10, 45) },
+};
+const HOLD: WorkByExperience = {
+  new: work(2, 20, 45),
+  some: work(3, 30, 45),
+  regular: work(3, 40, 45),
+};
+
+// Reps of a main lift in the light version, by its normal reps
+const LIGHT_MAIN_REPS: Readonly<Record<number, number>> = { 5: 3, 8: 5, 10: 8, 12: 10 };
+const LIGHT_MAX_EXERCISES = 7;
+const SHORT_EXERCISES = 4;
+const RACE_WEEK_SETS = 2;
+
+const TRAINING_ORDER: readonly WorkoutKind[] = ['jump', 'main', 'accessory', 'small', 'core'];
+
+const LIGHT_VERSION_OF = { legsLight: 'legs', fullLight: 'full' } as const;
+const isLight = (id: WorkoutId): id is keyof typeof LIGHT_VERSION_OF => id in LIGHT_VERSION_OF;
+
+// Accessories (single leg, glute) and shin work can wait in a light week
+const inLightVersion = ({ kind, slot }: WorkoutRow): boolean =>
+  kind !== 'accessory' && slot !== 'shin';
+
+export function strengthWorkout(
+  request: PlanRequest,
+  experience: LiftingExperience,
+  id: WorkoutId,
+): StrengthWorkout {
+  const { equipment, minutes } = request.strength;
+  const light = isLight(id);
+  const list = light ? LIGHT_VERSION_OF[id] : id;
+  const count =
+    list === 'shortCore' || list === 'raceWeek' ? SHORT_EXERCISES : STRENGTH_ITEMS[minutes];
+
+  const possible = WORKOUT_ROWS[list].flatMap((row) => {
+    const openGymId = row.ids[equipment][experience];
+    const skipped = openGymId === null || (row.kind === 'jump' && request.runner.injuryHistory);
+    return skipped ? [] : [{ row, openGymId }];
+  });
+  const full = possible.slice(0, count);
+  const chosen = light
+    ? full.filter(({ row }) => inLightVersion(row)).slice(0, LIGHT_MAX_EXERCISES)
+    : full;
+
+  const exerciseOf = (kind: WorkoutKind, openGymId: OpenGymExerciseId): WorkoutExercise => {
+    const { perSide, hold }: { perSide?: true; hold?: true } = OPEN_GYM_EXERCISES[openGymId];
+    const normal = (hold ? HOLD : kind === 'main' ? MAIN[equipment] : OTHERS[kind])[experience];
+    const sets = light
+      ? Math.ceil(normal.sets / 2)
+      : list === 'raceWeek'
+        ? RACE_WEEK_SETS
+        : normal.sets;
+    const common = { openGymId, sets, restS: normal.restS, ...(perSide && { perSide }) };
+    if (hold) return { ...common, seconds: normal.amount };
+    const fewer = light && kind === 'main' ? LIGHT_MAIN_REPS[normal.amount] : undefined;
+    return { ...common, reps: fewer ?? normal.amount };
+  };
+  return {
+    id,
+    exercises: TRAINING_ORDER.flatMap((kind) =>
+      chosen.filter(({ row }) => row.kind === kind).map((e) => exerciseOf(kind, e.openGymId)),
+    ),
+  };
+}
+
+const plansCore = ({ focus, sessionsPerWeek }: StrengthPrefs): boolean =>
+  sessionsPerWeek !== 0 && STRENGTH_TYPES_BY_FOCUS[focus][sessionsPerWeek].includes('core');
+
+function workoutIdOf(plan: Plan, week: Week, session: StrengthSession): WorkoutId {
+  const prefs = plan.request.strength;
+  const light = session.intensity === 'light';
+  switch (session.type) {
+    case 'lower':
+      if (light) return 'legsLight';
+      return session.slot === 'A' ? 'legs' : 'legsB';
+    case 'full':
+      return light ? 'fullLight' : 'full';
+    case 'upper':
+      return session.slot === 'A' ? 'upper' : 'upperB';
+    case 'core':
+      if (session.minutes !== STRENGTH_DOWNGRADED_MINUTES) return 'core';
+      if (week.sessions.some((s) => s.kind === 'race')) return 'raceWeek';
+      // The session doesn't say that it replaces leg work, but the runner didn't ask for a short one
+      return prefs.minutes === STRENGTH_DOWNGRADED_MINUTES && plansCore(prefs)
+        ? 'core'
+        : 'shortCore';
+  }
+}
+
+export function strengthWorkoutId(plan: Plan, sessionId: string): WorkoutId {
+  for (const week of plan.weeks) {
+    const session = week.sessions.find((s) => s.id === sessionId);
+    if (session?.kind === 'strength') return workoutIdOf(plan, week, session);
+  }
+  throw new InvalidRequestError('sessionId', 'is not a strength session of the plan');
+}
+
+// The workouts that the plan uses from a day on, in the order of their first use
+export function strengthWorkouts(
+  plan: Plan,
+  experience: LiftingExperience,
+  from?: IsoDate,
+): readonly StrengthWorkout[] {
+  const ids = plan.weeks.flatMap((week) =>
+    week.sessions.flatMap((s) =>
+      s.kind === 'strength' && (from === undefined || s.date >= from)
+        ? [workoutIdOf(plan, week, s)]
+        : [],
+    ),
+  );
+  return [...new Set(ids)].map((id) => strengthWorkout(plan.request, experience, id));
+}
