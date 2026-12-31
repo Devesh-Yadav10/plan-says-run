@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hotDay } from './conditions.js';
 import { checkPlan } from './checks.js';
 import { goAway } from './adjust.js';
 import { addDays, daysBetween } from './dates.js';
@@ -357,4 +358,24 @@ describe('activityDone', () => {
     expect(activityDone(session, [{ date: '2026-12-20', type: 'walk' }])).toBe(false);
     expect(activityDone(session, [{ date: addDays('2026-12-20', 1), type: 'hike' }])).toBe(false);
   });
+});
+
+it('reapplies heat before replaying an adjacent activity on a style change', () => {
+  const from = '2026-12-21';
+  const date = '2026-12-24';
+  const hot = hotDay(bench, { date, celsius: 31 }, TODAY).proposed;
+  const withRide = addActivity(
+    hot,
+    { date: addDays(date, -1), type: 'cycle', minutes: 180 },
+    TODAY,
+  ).proposed;
+  const { proposed } = changeStyle(
+    withRide,
+    { from, style: { volume: 'steady', difficulty: 'comfortable' } },
+    TODAY,
+  );
+  expect(() => checkPlan(proposed)).not.toThrow();
+  expect(
+    sessions(proposed).filter((s) => s.kind === 'activity' && s.date === addDays(date, -1)),
+  ).toHaveLength(1);
 });
