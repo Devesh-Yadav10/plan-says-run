@@ -47,6 +47,7 @@ describe('places', () => {
       ['plan', 'Plan', 'Back to Plan'],
       ['weeks', 'All weeks', 'Back to All weeks'],
       ['yourPlans', 'Your plans', 'Back to Your plans'],
+      ['strength', 'Strength', 'Back to Strength'],
       ['paces', 'Paces and zones', 'Back to Paces and zones'],
       ['changes', 'Changes', 'Back to Changes'],
       ['activity', 'Activity', 'Back to Activity'],

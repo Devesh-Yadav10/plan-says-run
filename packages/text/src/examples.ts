@@ -558,8 +558,10 @@ export const EXAMPLES: Examples<Shown> = {
   exercise: byCode(keysOf(EXERCISE_NAMES), (id) => [[id]]),
   openGym: {
     exercises: [[1], [6]],
-    again: { title: [['PSR Legs']] },
-    changed: { title: [['PSR Legs']] },
+    changedNote: [[], ['2026-12-14']],
+    again: { title: [['PSR Legs']], body: [[]] },
+    changed: { title: [['PSR Legs']], body: [[], ['2026-12-14']] },
+    newFrom: [['2026-12-14']],
     row: {
       workouts: [
         [4, 0],
@@ -858,6 +860,7 @@ export const EXAMPLES: Examples<Shown> = {
       ],
       runWalk: [[0], [5]],
       start: [['2026-11-23'], ['2026-12-01']],
+      strengthShort: [[STRENGTH], [{ ...STRENGTH, enabled: false }]],
       strength: [
         [STRENGTH],
         [STRENGTH, 'new'],

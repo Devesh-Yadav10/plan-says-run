@@ -122,6 +122,7 @@ both.
   account is needed.
   - The runner chooses it in setup, or on a running plan from the Plan screen, and can go back to the
     checklist there. Neither changes a session, as the choice belongs to the runner and not to the plan.
+    The same goes for the lifting experience.
   - **A fixed set for the whole plan,** usually 3 to 6 workouts such as "PSR Legs" and "PSR Upper", with
     a light version for light weeks and one for race week. No new exercises per phase, so there is
     little to add and progress stays visible. The names are the same in every language.
@@ -135,6 +136,15 @@ both.
     picks the workout there.
   - **Later:** ticking the day off from Apple Health or Health Connect, opening the exact workout,
     softening the next run after a heavy leg day, and a connection to an openGym server.
+
+**Changing strength in a running plan:** everything setup asks about it, from a Monday on, with preview and
+undo.
+- **Only strength sessions change.** They are placed around the runs as they are, moved ones too. No run,
+  race or activity changes.
+- Strength sessions the runner had moved are placed anew. Trips, easing and tune-up races count as before.
+- A session goes by the choices of its own week: one from before the change keeps its exercises, on
+  whichever day it is done.
+- Later changes of days, style or paces keep the choices. A plan that is lined up keeps its own.
 
 ## Treadmill runs with our watch app
 

@@ -514,7 +514,7 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - The day's other session, such as strength after the run. With openGym it is a panel of its own under
     the others, with the workout's name.
   - **openGym,** when it is chosen, on a strength day from today on: **Open openGym**, and under it the
-    link "Haven't imported it yet?", which opens Strength in openGym. The button is primary right under
+    link "Haven't imported it yet?", which opens Strength. The button is primary right under
     the panel of a day with strength only, and quiet under the strength row on a day with a run. Above it,
     in a light week, "Light week: one set less of each exercise." for a workout without a light version.
     A browser has only the link. When the workout is another now than the one sent, a line says so and the
@@ -579,9 +579,9 @@ Plan shows one week. The other weeks, the plans, the paces and the changes have 
     another day on the workout does the same without dragging.
   - **All weeks,** a quiet button under Sunday, opens every week.
 - **Rows,** in one panel, each with what is behind it:
-  - **Strength in openGym,** while strength days are left: "4 workouts, 2 to add" on a phone, "4 workouts"
-    once all are sent and in a browser. With the checklist: "Get guided workouts instead of the
-    checklist".
+  - **Strength,** while the plan has a day left. With openGym: "4 workouts, 2 to add" on a phone,
+    "4 workouts" once all are sent and in a browser. With the checklist: "Get guided workouts instead of
+    the checklist". Without strength: "Off".
   - **Your plans:** why the next plan couldn't be built or this one extended, else that past plans
     couldn't be read, else "Next: Recovery, 1 week", else "Past and next plans".
   - **Paces and zones:** "Fitness today: 10 km in 51:53" for a race, else "What your sessions are based
@@ -623,20 +623,34 @@ Plan shows one week. The other weeks, the plans, the paces and the changes have 
 - **A past plan and the next plan** open one page with a back button: the chart, every week, the zones
   and the notes, without actions. Nothing is folded and no row is today's. A week tapped in the chart
   scrolls to its panel.
-- **Strength in openGym,** a page that opens from its row, from Today and the workout page, and once
+- **Strength,** a page that opens from its row, from Today and the workout page, and once
   after setup:
   - **The workouts** as large buttons, one under the other, with what to do in openGym above them. A
     button has the name and "6 exercises". Once sent it is quiet, with a check and "Sent". "Changed"
-    stands on one whose exercises are others now, with a note to delete the old one in openGym first.
+    stands on one whose exercises are others now, with a note to delete the old one in openGym first, or to
+    keep it until the change starts.
   - Tapping a sent or changed one asks first in a sheet, as openGym keeps both copies.
   - **openGym isn't installed:** found out on the tap. A notice says so, with a button to the App Store,
     or to opengym.ch on Android.
-  - **Rows:** Lifting experience, which opens a sheet, and Go back to the checklist, which asks first. No
-    session changes with either.
+  - **A change of strength that is still ahead:** a line above the workouts says from which day they are,
+    when the sessions before it do others.
+  - **Strength settings,** a row under them with "75 min · gym · 2 a week", also with the checklist. Not
+    right after setup.
   - **After setup** it has no way back but "Later", which becomes a primary "Done" when all are sent.
   - **With the checklist** it offers the switch: what openGym is, the question about lifting experience
     and **Use openGym**.
+  - **Without strength from today on** it says so, with a primary **Add strength** that opens the
+    settings. There is no button once no full week is left, or the next plan starts before one.
   - **In a browser** the workouts are a plain list, with a line to open the page in the app on the phone.
+- **Strength settings,** a page with the questions of setup about strength, filled in with what the plan
+  holds. One button at the end:
+  - **Save,** when only openGym or the checklist, or the lifting experience, changed. It applies at once.
+  - **Preview change,** when the plan changes. The Monday it starts from shows above the button. The
+    preview says every choice, as other equipment moves no session; Apply takes both kinds of choice.
+  - Another Monday keeps the new answers, unless other choices are in effect there. Then those fill in.
+  - Off keeps the other choices for the next time strength is on.
+  - **The last week of the plan** has only the choices that apply at once, with a line that no full week
+    is left.
 - **Pace check,** a page that opens from Fitness today on Paces and zones, and from "Why" in a pace
   suggestion:
   - **The status** as a figure: "On target", "Running fast" or "Struggling", with "Since 2 Dec" under
@@ -873,7 +887,7 @@ week, fitness, start date, strength, style, then the preview.
 - **Strength:** Off, Checklist or openGym, then the same questions for both. openGym asks first how used
   you are to strength training, with "I've done some" chosen. While another plan is running, a line says
   that a new choice applies to that one too, as soon as the next one is created. After Create, openGym
-  leads to Strength in openGym first (see Plan) when there are workouts to add. A plan lined up after the
+  leads to Strength first (see Plan) when there are workouts to add. A plan lined up after the
   running one skips it when openGym was in use before.
 - **Preview:** the plan's name with its dates, length and distance, the weekly chart, the plan's
   warnings (grouped as in Paces and zones), and "Built from": a row per answer that opens its step.

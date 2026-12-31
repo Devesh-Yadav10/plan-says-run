@@ -33,6 +33,7 @@ it('names each place, and the way back to it', () => {
     ['plan', 'Plan', 'Zurück zum Plan'],
     ['weeks', 'Alle Wochen', 'Zurück zu allen Wochen'],
     ['yourPlans', 'Deine Pläne', 'Zurück zu deinen Plänen'],
+    ['strength', 'Krafttraining', 'Zurück zum Krafttraining'],
     ['paces', 'Paces und Zonen', 'Zurück zu Paces und Zonen'],
     ['changes', 'Änderungen', 'Zurück zu den Änderungen'],
     ['activity', 'Aktivität', 'Zurück zu Aktivität'],

@@ -529,6 +529,11 @@ describe('what a plan is built from', () => {
     expect(builtFrom.strength({ ...strength, ...answers })).toBe(said);
   });
 
+  it('the strength days of a running plan, in short', () => {
+    expect(builtFrom.strengthShort(strength)).toBe('30 min · Fitnessstudio · 2 pro Woche');
+    expect(builtFrom.strengthShort({ ...strength, enabled: false })).toBe('Aus');
+  });
+
   it.each([
     ['new', 'du fängst gerade erst mit Krafttraining an'],
     ['some', 'du hast schon etwas Erfahrung mit Krafttraining'],

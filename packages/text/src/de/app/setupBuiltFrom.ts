@@ -142,6 +142,10 @@ export function builtFromText(f: Format): Text['setup']['builtFrom'] {
         ...(choice ? [`mögliche Krafttage: ${days(s.availableDays)}`] : []),
       ]);
     },
+    strengthShort: (s) =>
+      s.enabled
+        ? `${f.minutes(s.minutes)} · ${EQUIPMENT[s.equipment]} · ${s.sessionsPerWeek} pro Woche`
+        : 'Aus',
     style: ({ volume, difficulty }) => factLine([VOLUME[volume], DIFFICULTY[difficulty]]),
   };
 }

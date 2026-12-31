@@ -72,6 +72,11 @@ export const PAGES = {
     shows: (page, { openGym }) => [page.getByRole('button', { name: openGym.offer.use })],
     empty: (page, { openGym }) => [page.getByText(openGym.none)],
   },
+  strengthSettings: {
+    hash: () => '/opengym/settings',
+    shows: (page, { setup }) => [page.getByRole('group', { name: setup.strength.sessionLength })],
+    empty: (page, { plan }) => [page.getByText(plan.none.title)],
+  },
   insights: {
     hash: () => '/insights',
     shows: (page, { progress }) => [

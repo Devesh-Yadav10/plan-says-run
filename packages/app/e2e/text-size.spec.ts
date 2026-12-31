@@ -61,6 +61,7 @@ for (const unit of ['km', 'mi'] as const)
       await seed(page, OPEN_GYM_DATA, unit);
       for (const hash of [
         '/opengym',
+        '/opengym/settings',
         '/plan',
         ...[strength, strengthWithRun, oneSetLess].map((s) => `/today?date=${s.date}`),
         ...[strength, oneSetLess].map(workout),

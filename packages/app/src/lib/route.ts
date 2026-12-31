@@ -14,6 +14,7 @@ export type Route =
   | { name: 'paces' }
   | { name: 'changes' }
   | { name: 'openGym' }
+  | { name: 'strengthSettings' }
   | { name: 'insights' }
   | { name: 'activity' }
   | { name: 'activities' }
@@ -71,6 +72,7 @@ function parseRoute(path: string): Route {
   if (path === '/paces') return { name: 'paces' };
   if (path === '/changes') return { name: 'changes' };
   if (path === '/opengym') return { name: 'openGym' };
+  if (path === '/opengym/settings') return { name: 'strengthSettings' };
   if (path === '/insights') return { name: 'insights' };
   if (path === '/activity') return { name: 'activity' };
   if (path === '/activities') return { name: 'activities' };
@@ -123,6 +125,8 @@ function routePath(route: Exclude<Route, { name: 'setup' }>): string {
       return `${PAST_PREFIX}${encodeURIComponent(route.plan)}${WORKOUT_PREFIX}${encodeURIComponent(route.id)}`;
     case 'openGym':
       return '/opengym';
+    case 'strengthSettings':
+      return '/opengym/settings';
     case 'settingsCalendar':
       return '/settings/calendar';
     case 'settingsGarmin':

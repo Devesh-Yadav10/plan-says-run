@@ -136,6 +136,7 @@ import { Changes } from './screens/Changes';
 import { Fitness } from './screens/Fitness';
 import { LiveRun } from './screens/LiveRun';
 import { OpenGym } from './screens/OpenGym';
+import { StrengthSettings } from './screens/StrengthSettings';
 import { Records } from './screens/Records';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
@@ -170,6 +171,7 @@ type Pending = {
   body: PlanChangeBody;
   proposal: Proposal;
   note: ChangeNote;
+  detail: string | undefined;
   afterApply: ((plan: Plan) => void) | undefined;
   // What the proposal was made from
   plan: Plan;
@@ -193,6 +195,7 @@ const needsPlan = (route: Route): boolean =>
   route.name === 'paces' ||
   route.name === 'changes' ||
   route.name === 'openGym' ||
+  route.name === 'strengthSettings' ||
   (route.name === 'pastWorkout' && route.plan === NEXT);
 
 const notice = (code: AppNotice['code'], text: string): AppNotice => ({ code, text });
@@ -995,11 +998,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       : undefined;
 
   // The preview of the newest plan; an engine refusal goes back to the sheet that asked
-  const propose: Propose = (body, { afterApply, note: given, ...extra } = {}) => {
+  const propose: Propose = (body, { afterApply, note: given, detail, ...extra } = {}) => {
     const { plan: from } = currentChain().current;
     const proposal = proposalOf(store.doc(), body, { today: localToday(new Date()) }, pendingIds);
     const note = given ?? changeNote(body, from, unit, extra);
-    setPending({ body, proposal, note, afterApply, plan: from, pendingIds });
+    setPending({ body, proposal, note, detail, afterApply, plan: from, pendingIds });
   };
 
   // The change runs again on the newest plan, made at the tap. One the engine refuses then shows as
@@ -1338,6 +1341,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             next={nextPlan}
             date={date}
             today={today}
+            pendingIds={pendingIds}
             strengthApp={doc.strengthApp}
             onUse={(experience) =>
               dispatch({
@@ -1345,11 +1349,18 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
                 args: { strengthApp: { app: 'openGym', experience } },
               })
             }
-            onChecklist={() => {
-              leavePage(toHash({ name: 'plan' }, date));
-              dispatch({ op: 'setStrengthApp', args: {} });
-            }}
             onLater={afterSetup === undefined ? undefined : () => leavePage(afterSetup)}
+          />
+        )}
+        {route.name === 'strengthSettings' && plan && (
+          <StrengthSettings
+            plan={plan}
+            date={date}
+            today={today}
+            pendingIds={pendingIds}
+            strengthApp={doc.strengthApp}
+            propose={propose}
+            onApp={saveStrengthChoice}
           />
         )}
         {route.name === 'changes' && loadedPlan && (
@@ -1665,6 +1676,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         <ChangePreview
           proposal={pending.proposal}
           label={text.change(pending.note, context)}
+          detail={pending.detail}
           outdated={
             pending.refused === true || pending.plan !== plan || pending.pendingIds !== pendingIds
           }

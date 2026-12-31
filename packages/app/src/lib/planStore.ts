@@ -25,10 +25,15 @@ export const REJECTED_KEY = 'plansays.plan.rejected';
 export const PLAN_VERSION = 3;
 
 // Opens the change preview, or throws the engine's refusal; afterApply runs once the change is
-// applied. note: stored instead of the note the change makes itself
+// applied. note: stored instead of the note the change makes itself.
+// detail: what the days of the preview can't show
 export type Propose = (
   body: PlanChangeBody,
-  options?: NoteExtra & { readonly note?: ChangeNote; readonly afterApply?: (plan: Plan) => void },
+  options?: NoteExtra & {
+    readonly note?: ChangeNote;
+    readonly detail?: string;
+    readonly afterApply?: (plan: Plan) => void;
+  },
 ) => void;
 
 export type DismissArgs = Extract<OperationBody, { op: 'dismissSuggestion' }>['args'];

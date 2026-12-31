@@ -94,6 +94,7 @@ const PLACES: Partial<Record<Route['name'], NamedPlace>> = {
   plan: 'plan',
   weeks: 'weeks',
   plans: 'yourPlans',
+  openGym: 'strength',
   paces: 'paces',
   changes: 'changes',
   activity: 'activity',

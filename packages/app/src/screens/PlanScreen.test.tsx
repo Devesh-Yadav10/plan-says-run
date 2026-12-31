@@ -826,12 +826,12 @@ describe('PlanEmpty', () => {
   });
 });
 
-describe('the row for strength in openGym', () => {
+describe('the row for strength', () => {
   const TODAY = '2026-12-11';
   const strengthApp = { app: 'openGym', experience: 'some' } as const;
   const showStrength = (plan: Plan, more: Partial<Editable> = {}, today = TODAY) =>
     showChain(plan, { date: today, today, ...more });
-  const row = () => screen.queryByRole('link', { name: /^Strength in openGym/ });
+  const row = () => screen.queryByRole('link', { name: /^Strength/ });
   const sub = () => row()?.querySelector('.row-sub')?.textContent;
   const addAll = (plan: Plan) => {
     for (const workout of strengthWorkouts(plan, 'some', TODAY))
@@ -892,14 +892,17 @@ describe('the row for strength in openGym', () => {
     expect(sub()).toBe('2 workouts, 2 to add');
     cleanup();
     showStrength(base, { strengthApp, chain }, addDays(startDate, -1));
-    expect(row()).toBeNull();
+    expect(sub()).toBe('Your plan has no strength sessions from today on.');
   });
 
-  it('is left out once the plan has no strength from today on', () => {
+  it('says Off without strength, and is there as long as the plan has a day left', () => {
     showStrength(baseOpenEnded, { strengthApp });
-    expect(row()).toBeNull();
+    expect(sub()).toBe('Off');
     cleanup();
-    showStrength(benchmark, { strengthApp }, '2027-01-22');
+    showStrength(benchmark, { strengthApp }, '2027-01-24');
+    expect(sub()).toBe('Your plan has no strength sessions from today on.');
+    cleanup();
+    showStrength(benchmark, { strengthApp }, '2027-01-25');
     expect(row()).toBeNull();
   });
 });

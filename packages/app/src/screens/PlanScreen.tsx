@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { FC } from 'react';
 import { flushSync } from 'react-dom';
+import { strengthOn } from '@plansays/engine';
 import type { ActivityRecord, DistanceUnit, IsoDate, Plan, RaceResult } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { ActivitySheet } from '../components/ActivitySheet';
@@ -176,7 +177,7 @@ const ReadOnlyPlan: FC<Common & ReadOnly> = ({ plan, date, today, activities, re
   );
 };
 
-// Leads to the workouts for openGym, or on a plan with the checklist to the offer to use it
+// Leads to the workouts for openGym and to the settings for strength, while the plan has a day left
 function StrengthRow({
   plan,
   next,
@@ -190,18 +191,17 @@ function StrengthRow({
   today: IsoDate;
   strengthApp: StrengthApp | undefined;
 }) {
-  const { openGym: words } = useText();
+  const { openGym: words, setup } = useText();
   const [sent] = useState(() => loadSent(readStorage));
   const workouts = workoutsLeft(plan, next, strengthApp?.experience ?? START_EXPERIENCE, today);
-  if (workouts.length === 0) return null;
+  if (planPart(plan, next).end < today) return null;
+  const now = strengthOn(plan, today);
   const toAdd = phone().openGym ? workouts.filter((w) => markOf(w, sent) !== 'sent').length : 0;
-  return (
-    <Row
-      title={words.title}
-      sub={strengthApp ? words.row.workouts(workouts.length, toAdd) : words.row.checklist}
-      href={toHash({ name: 'openGym' }, date)}
-    />
-  );
+  const summary = () => {
+    if (workouts.length === 0) return now.enabled ? words.none : setup.builtFrom.strengthShort(now);
+    return strengthApp ? words.row.workouts(workouts.length, toAdd) : words.row.checklist;
+  };
+  return <Row title={words.title} sub={summary()} href={toHash({ name: 'openGym' }, date)} />;
 }
 
 const CurrentPlan: FC<Common & Editable> = ({

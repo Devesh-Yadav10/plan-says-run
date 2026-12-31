@@ -30,7 +30,7 @@ function fitnessValid(f: SetupDraft['fitness']): boolean {
   return f.longer === undefined || resultComplete(f.longer);
 }
 
-function strengthValid(s: SetupDraft['strength']): boolean {
+export function strengthValid(s: SetupDraft['strength']): boolean {
   if (s?.mode === 'off') return true;
   const sessions = s?.sessionsPerWeek ?? 0;
   return (

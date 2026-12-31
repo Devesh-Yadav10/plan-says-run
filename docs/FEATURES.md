@@ -214,8 +214,11 @@ experimental: it hasn't been tried with a real watch yet.
   Says Run picks the exercises for your plan, equipment and lifting experience, usually 3 to 6 workouts
   in all. You add each one to openGym with a tap, and Today names the one to do. Choose it when you set
   up a plan, or switch on a running one: no session changes.
+- **Change it in a running plan.** Longer or shorter sessions, other days, other equipment, or strength
+  added or taken out, from the Monday you pick. Your runs stay as they are, and you see the change before
+  it applies.
 - **Leg day in the right place.** With your hard runs or on separate days, as you prefer. You choose
-  this when you set up the plan.
+  this when you set up the plan, and can change it later.
 - **Plan another activity.** Add a hike, a ride or a ski day, and a long or hard run next to it moves
   or gets shorter.
 - **Other workouts from Apple Health (iPhone).** They show beside your runs. After a big one, it offers

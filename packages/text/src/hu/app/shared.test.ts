@@ -34,6 +34,7 @@ it('names each place, and the way back to it', () => {
     ['plan', 'Terv', 'Vissza a tervhez'],
     ['weeks', 'Összes hét', 'Vissza az összes héthez'],
     ['yourPlans', 'Terveid', 'Vissza a terveidhez'],
+    ['strength', 'Erősítés', 'Vissza az erősítéshez'],
     ['paces', 'Tempók és zónák', 'Vissza a tempókhoz és zónákhoz'],
     ['changes', 'Módosítások', 'Vissza a módosításokhoz'],
     ['activity', 'Napló', 'Vissza a naplóhoz'],

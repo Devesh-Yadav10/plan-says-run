@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, moveDays, moveSession, recalibrate } from '@plansays/engine';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { changeStrength, generatePlan, moveDays, moveSession, recalibrate } from '@plansays/engine';
 import { textFor } from '@plansays/text';
-import type { Proposal, Reason, Session } from '@plansays/engine';
+import type { Proposal, Reason, Session, StrengthPrefs } from '@plansays/engine';
 import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
@@ -93,6 +93,48 @@ describe('ChangePreview', () => {
   it('says between the two sides of a day that one becomes the other', () => {
     show(moveSession(benchmark, '2027-01-02-run-1', '2027-01-01'));
     expect(rows()[0]?.textContent).toMatch(/^Fri 1Rest→becomes.*Easy run/);
+  });
+
+  it('offers a change that no day shows, and says what it is about', () => {
+    const onApply = vi.fn();
+    const strength = { ...benchmark.request.strength, equipment: 'none' } as const;
+    const proposal = changeStrength(benchmark, { from: '2026-12-14', strength }, '2026-12-11');
+    expect(proposal.diff.days).toEqual([]);
+    render(
+      <ChangePreview
+        proposal={proposal}
+        label="Change strength"
+        detail="No equipment."
+        onApply={onApply}
+        onCancel={vi.fn()}
+      />,
+    );
+    screen.getByText('No equipment.');
+    screen.getByText(/^No session moves or changes its length/);
+    expect(screen.queryByText('Nothing changes.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onApply).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a run out of a change of strength, unless strength comes or goes beside it', () => {
+    const preview = (strength: Partial<StrengthPrefs>) => {
+      const all = { ...benchmark.request.strength, ...strength };
+      render(
+        <ChangePreview
+          proposal={changeStrength(benchmark, { from: '2026-12-14', strength: all }, '2026-12-11')}
+          label="Change strength"
+          detail="Other strength."
+          onApply={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      return rows().map((r) => r.textContent ?? '');
+    };
+    for (const row of preview({ minutes: 45 })) {
+      expect(row).toMatch(/Strength75.min→becomesStrength45.min$/);
+    }
+    cleanup();
+    expect(preview({ enabled: false }).some((r) => /km · 75.min→becomes.*km$/.test(r))).toBe(true);
   });
 
   it('says Rest for a day with no sessions', () => {

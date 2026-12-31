@@ -35,6 +35,8 @@ export function proposalText(
     },
 
     nothing: 'Es ändert sich nichts.',
+    sameDays:
+      'Keine Einheit wird verschoben, länger oder kürzer. Die Übungen richten sich nach deiner neuen Auswahl.',
     changeGoalTime: 'Zielzeit ändern',
     outdated:
       'Deine Läufe oder dein Plan haben sich geändert, während das hier offen war. Schließe die Vorschau und nimm die Änderung erneut vor.',

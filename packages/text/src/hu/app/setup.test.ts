@@ -509,6 +509,11 @@ describe('what a plan is built from', () => {
     expect(builtFrom.strength({ ...strength, ...answers })).toBe(said);
   });
 
+  it('the strength days of a running plan, in short', () => {
+    expect(builtFrom.strengthShort(strength)).toBe('30 perc · konditerem · heti 2');
+    expect(builtFrom.strengthShort({ ...strength, enabled: false })).toBe('Nincs');
+  });
+
   it.each([
     ['new', 'most kezded az erősítést'],
     ['some', 'erősítettél már valamennyit'],

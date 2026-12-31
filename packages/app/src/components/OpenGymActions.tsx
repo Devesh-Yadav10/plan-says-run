@@ -17,14 +17,15 @@ export function OpenGymActions({
   kind = 'primary',
   oneSetLess = false,
 }: {
-  workout: StrengthWorkout;
+  workout: StrengthWorkout & { isReplaced?: boolean };
   date: IsoDate;
   kind?: 'primary' | 'quiet';
   oneSetLess?: boolean;
 }) {
   const { openGym } = useText();
   const { problem, open } = useOpening();
-  const isChanged = markOf(workout, loadSent(readStorage)) === 'changed';
+  // The runner can have sent the one that replaces it already
+  const isChanged = !workout.isReplaced && markOf(workout, loadSent(readStorage)) === 'changed';
   return (
     <div className="open-gym-actions">
       {oneSetLess && <p className="body">{openGym.oneSetLess}</p>}

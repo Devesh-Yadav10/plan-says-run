@@ -196,7 +196,7 @@ const STRENGTH_OFF: StrengthPrefs = {
   equipment: 'gym',
 };
 
-function strengthFrom(s: SetupDraft['strength']): StrengthPrefs {
+export function strengthFrom(s: SetupDraft['strength']): StrengthPrefs {
   if (need(s?.mode, 'strength') === 'off') return STRENGTH_OFF;
   if (s?.mode === 'openGym') need(s.experience, 'strength');
   const sessionsPerWeek = need(s?.sessionsPerWeek, 'strength');

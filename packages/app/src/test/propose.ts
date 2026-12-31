@@ -16,10 +16,11 @@ export function proposing(
   const proposed =
     vi.fn<(proposal: Proposal, label: string, afterApply?: (plan: Plan) => void) => void>();
   const newest = typeof plan === 'function' ? plan : () => plan;
-  const propose: Propose = (body, { note, afterApply, ...extra } = {}) => {
+  const propose: Propose = (body, options = {}) => {
+    const { note, afterApply } = options;
     const doc = { ...emptyDocument, chain: newChainState(newest(), 'current'), unit };
     const proposal = proposalOf(doc, body, { today }, pendingIds);
-    const shown = note ?? changeNote(body, newest(), unit, extra);
+    const shown = note ?? changeNote(body, newest(), unit, options);
     const label = textFor('en').change(shown, { unit, today });
     if (afterApply) proposed(proposal, label, afterApply);
     else proposed(proposal, label);

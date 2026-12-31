@@ -46,6 +46,8 @@ export function proposalText(f: Format, plural: Plural, { rest, session, week }:
     },
 
     nothing: 'Nothing changes.',
+    // Of a change that shows on no day, such as other equipment for strength
+    sameDays: 'No session moves or changes its length. The exercises follow your new choices.',
     changeGoalTime: 'Change goal time',
     outdated:
       'Your runs or your plan changed while this was open. Close it and make the change again.',

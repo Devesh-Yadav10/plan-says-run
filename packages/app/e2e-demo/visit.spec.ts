@@ -93,9 +93,7 @@ test.describe('the first visit', () => {
   test('Plan leads to strength in openGym, which opens nothing', async ({ page, context }) => {
     await openExample(page);
     await tab(page, 'Plan').click();
-    await page
-      .getByRole('link', { name: /^Strength in openGym Get guided workouts instead/ })
-      .click();
+    await page.getByRole('link', { name: /^Strength Get guided workouts instead/ }).click();
     await page.getByRole('button', { name: 'Use openGym' }).click();
     await expect(page.getByRole('listitem').filter({ hasText: /^PSR / }).first()).toBeVisible();
     await expect(page.getByText(/open this page in the Plan Says Run app/)).toBeVisible();
@@ -109,10 +107,10 @@ test.describe('the first visit', () => {
     await expect(page.getByRole('listitem').filter({ hasText: /^PSR / }).first()).toBeVisible();
     expect((await marker(page)).day).toBe(TODAY);
 
-    await page.getByRole('button', { name: 'Go back to the checklist' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Use the checklist' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Plan', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Strength in openGym Get guided/ })).toBeVisible();
+    await page.getByRole('link', { name: /^Strength settings/ }).click();
+    await page.getByRole('button', { name: /^Checklist/ }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('button', { name: 'Use openGym' })).toBeVisible();
   });
 
   test('Plan offers a new plan, and Settings not the developer view', async ({ page }) => {

@@ -141,6 +141,10 @@ export function builtFromText(f: Format, list: List): Text['setup']['builtFrom']
         ...(choice ? [`lehetséges erősítőnapok: ${days(s.availableDays)}`] : []),
       ]);
     },
+    strengthShort: (s) =>
+      s.enabled
+        ? `${f.minutes(s.minutes)} · ${EQUIPMENT[s.equipment]} · heti ${s.sessionsPerWeek}`
+        : 'Nincs',
     style: ({ volume, difficulty }) => factLine([VOLUME[volume], DIFFICULTY[difficulty]]),
   };
 }

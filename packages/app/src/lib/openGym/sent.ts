@@ -18,6 +18,9 @@ function exercisePrint(exercise: WorkoutExercise): string {
 }
 const printOf = ({ exercises }: StrengthWorkout): string => exercises.map(exercisePrint).join(', ');
 
+export const sameWorkout = (a: StrengthWorkout, b: StrengthWorkout): boolean =>
+  printOf(a) === printOf(b);
+
 const isSent = (v: unknown): v is Sent =>
   isRecord(v) &&
   typeof v.name === 'string' &&

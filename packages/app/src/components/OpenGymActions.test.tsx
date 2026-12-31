@@ -89,6 +89,13 @@ it('says that the workout is another now than the one in openGym', () => {
   expect(importLink()).toBeNull();
 });
 
+it('does not ask for the new one again when the runner sent it ahead of its day', () => {
+  const newer = { ...LEGS, exercises: LEGS.exercises.slice(1) };
+  saveSent(readWriteStorage, newer, 'PSR Legs', DATE);
+  render(<OpenGymActions workout={{ ...LEGS, isReplaced: true }} date={DATE} />);
+  expect(screen.queryByText(/has changed/)).toBeNull();
+});
+
 it('says when openGym could not be opened', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   open.mockRejectedValueOnce(new Error('no bridge'));

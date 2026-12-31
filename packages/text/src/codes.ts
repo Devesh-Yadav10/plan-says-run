@@ -12,6 +12,7 @@ export type Place =
   | 'plan'
   | 'weeks'
   | 'yourPlans'
+  | 'strength'
   | 'paces'
   | 'changes'
   | 'activity'

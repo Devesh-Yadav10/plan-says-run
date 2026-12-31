@@ -4,7 +4,7 @@ const { openGym } = textFor('en');
 
 describe('the page that adds the strength workouts to openGym', () => {
   it('says what to tap there, with the words of openGym in this language', () => {
-    expect(openGym.title).toBe('Strength in openGym');
+    expect(openGym.title).toBe('Strength');
     expect(openGym.intro).toBe(
       'Add these workouts one after the other. In openGym, tap "Add to my routines", then come back here.',
     );
@@ -24,6 +24,12 @@ describe('the page that adds the strength workouts to openGym', () => {
     expect(openGym.row.workouts(4, 0)).toBe('4 workouts');
     expect(openGym.row.workouts(4, 2)).toBe('4 workouts, 2 to add');
     expect(openGym.row.workouts(1, 1)).toBe('1 workout, 1 to add');
+  });
+
+  it('says from which day the workouts are when a change is ahead', () => {
+    expect(openGym.newFrom('2026-12-14')).toBe(
+      'These workouts are for your sessions from Mon 14 Dec.',
+    );
   });
 
   it('says how a light week differs', () => {

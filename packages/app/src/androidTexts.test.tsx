@@ -395,6 +395,7 @@ const PAGES: Record<Route['name'], Record<string, Stop>> = {
       shows: 'Get it at opengym.ch',
     },
   },
+  strengthSettings: { [at('/opengym/settings')]: { shows: 'Session length' } },
   insights: { [at('/insights')]: { shows: 'Pace check' } },
   activity: { [at('/activity')]: { shows: 'This counts every run since' } },
   activities: { [at('/activities')]: { shows: 'All activities' } },
@@ -690,17 +691,7 @@ const SHEETS: Record<string, Record<string, Stop>> = {
       shows: 'It moves to Past plans',
     },
   },
-  OpenGymSheets: {
-    [at('/opengym')]: {
-      seed: withOpenGym,
-      press: [/^Lifting experience/],
-      shows: 'No session of your plan changes',
-    },
-    [at('/opengym?checklist')]: {
-      seed: withOpenGym,
-      press: ['Go back to the checklist'],
-      shows: 'The workouts stay in openGym',
-    },
+  SendAgainSheet: {
     [at('/opengym?changed')]: {
       seed: () => {
         withOpenGym();

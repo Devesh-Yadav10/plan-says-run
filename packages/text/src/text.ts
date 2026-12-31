@@ -6,7 +6,7 @@ import { garminText as germanGarmin } from './de/app/garmin.js';
 import { healthText as germanHealth } from './de/app/health.js';
 import { healthConnectText as germanHealthConnect } from './de/app/healthConnect.js';
 import { LIVE as GERMAN_LIVE } from './de/app/live.js';
-import { OPEN_GYM as GERMAN_OPEN_GYM } from './de/app/openGym.js';
+import { openGymText as germanOpenGym } from './de/app/openGym.js';
 import { planText as germanPlan } from './de/app/plan.js';
 import { progressText as germanProgress } from './de/app/progress.js';
 import { settingsText as germanSettings } from './de/app/settings.js';
@@ -72,7 +72,7 @@ import { garminText as hungarianGarmin } from './hu/app/garmin.js';
 import { healthText as hungarianHealth } from './hu/app/health.js';
 import { healthConnectText as hungarianHealthConnect } from './hu/app/healthConnect.js';
 import { LIVE as HUNGARIAN_LIVE } from './hu/app/live.js';
-import { OPEN_GYM as HUNGARIAN_OPEN_GYM } from './hu/app/openGym.js';
+import { openGymText as hungarianOpenGym } from './hu/app/openGym.js';
 import { planText as hungarianPlan } from './hu/app/plan.js';
 import { progressText as hungarianProgress } from './hu/app/progress.js';
 import { settingsText as hungarianSettings } from './hu/app/settings.js';
@@ -126,7 +126,7 @@ function englishWith(format: Format) {
     healthConnect: healthConnectText(format, plural),
     language: 'en' as Language,
     live: LIVE,
-    openGym: openGymText(plural),
+    openGym: openGymText(format, plural),
     openGymExercise,
     phaseName: PHASE_NAMES,
     plan,
@@ -181,7 +181,7 @@ export function hungarian(region?: string): Text {
     healthConnect: hungarianHealthConnect(format),
     language: 'hu',
     live: HUNGARIAN_LIVE,
-    openGym: HUNGARIAN_OPEN_GYM,
+    openGym: hungarianOpenGym(format),
     openGymExercise: hungarianOpenGymExercise,
     phaseName: hungarianNames.PHASE_NAMES,
     plan,
@@ -231,7 +231,7 @@ export function german(region?: string): Text {
     healthConnect: germanHealthConnect(format),
     language: 'de',
     live: GERMAN_LIVE,
-    openGym: GERMAN_OPEN_GYM,
+    openGym: germanOpenGym(format),
     openGymExercise: germanOpenGymExercise,
     phaseName: germanNames.PHASE_NAMES,
     plan,

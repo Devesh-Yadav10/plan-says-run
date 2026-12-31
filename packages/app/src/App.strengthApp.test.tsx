@@ -1,5 +1,6 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { easeOff, strengthWorkouts } from '@plansays/engine';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { easeOff, strengthOn, strengthWorkouts } from '@plansays/engine';
+import type { Plan } from '@plansays/engine';
 import { workoutName } from '@plansays/text';
 import { newChainState, rebuildNext } from '@plansays/training';
 import type { StrengthApp } from '@plansays/training';
@@ -232,7 +233,7 @@ describe('the page of openGym', () => {
     render(<App />);
     return screen.findByRole('heading', { level: 1 });
   };
-  const titled = () => screen.findByRole('heading', { level: 1, name: 'Strength in openGym' });
+  const titled = () => screen.findByRole('heading', { level: 1, name: 'Strength' });
   const storeBenchmark = () =>
     saveChain(
       writeStorage,
@@ -289,16 +290,65 @@ describe('the page of openGym', () => {
     screen.getByText('PSR Legs');
     expect(window.location.hash).toBe('#/opengym?date=2026-12-11');
 
-    press(/^Lifting experience/);
+    fireEvent.click(screen.getByRole('link', { name: /^Strength settings/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Strength settings' });
     press(/^I lift regularly/);
     press('Save');
+    await titled();
     expect(read(STRENGTH_APP_KEY)).toEqual(APP);
 
-    press('Go back to the checklist');
-    press('Use the checklist');
-    await waitFor(() => expect(window.location.hash).toBe('#/plan?date=2026-12-11'));
+    fireEvent.click(screen.getByRole('link', { name: /^Strength settings/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Strength settings' });
+    press(/^Checklist/);
+    press('Save');
+    await screen.findByRole('button', { name: 'Use openGym' });
     expect(localStorage.getItem(STRENGTH_APP_KEY)).toBeNull();
     expect(storedPlan()).toEqual(before);
+  });
+
+  describe('settings that change the plan', () => {
+    const minutes = () => {
+      const { plan } = read(PLAN_KEY) as { plan: Plan };
+      return strengthOn(plan, '2026-12-14').minutes;
+    };
+    const settings = () => screen.findByRole('heading', { level: 1, name: 'Strength settings' });
+    const edit = async () => {
+      store(STRENGTH_APP_KEY, APP);
+      storeBenchmark();
+      await show('#/opengym?date=2026-12-11');
+      fireEvent.click(screen.getByRole('link', { name: /^Strength settings/ }));
+      await settings();
+      press(/^20/);
+      press(/^New to it/);
+      press('Preview change');
+      return screen.findByRole('dialog', { name: 'Proposed change' });
+    };
+
+    it('apply both kinds of choice with the preview, and undo takes back the plan', async () => {
+      const preview = await edit();
+      expect(preview.textContent).toMatch(/20.min/);
+      expect(preview.textContent).toContain("you're new to strength training");
+      press('Apply');
+      await titled();
+      expect(minutes()).toBe(20);
+      expect(read(STRENGTH_APP_KEY)).toEqual({ app: 'openGym', experience: 'new' });
+
+      cleanup();
+      await show('#/changes?date=2026-12-11');
+      fireEvent.click(await screen.findByRole('button', { name: /^Undo/ }));
+      const confirm = screen.queryByRole('dialog');
+      if (confirm) fireEvent.click(within(confirm).getByRole('button', { name: /^Undo/ }));
+      expect(minutes()).toBe(fixturePlans.benchmark.request.strength.minutes);
+      expect(read(STRENGTH_APP_KEY)).toEqual({ app: 'openGym', experience: 'new' });
+    });
+
+    it('apply neither when the runner leaves the preview, and keep the answers', async () => {
+      await edit();
+      press('Cancel');
+      expect(minutes()).toBe(fixturePlans.benchmark.request.strength.minutes);
+      expect(read(STRENGTH_APP_KEY)).toEqual(APP);
+      expect(screen.getByRole('button', { name: /^20/ }).getAttribute('aria-pressed')).toBe('true');
+    });
   });
 
   it('shows Today without a plan', async () => {
@@ -322,7 +372,7 @@ describe('strength in openGym', () => {
     open('#/today?date=2026-12-16');
     await screen.findByRole('heading', { level: 2, name: 'PSR Upper' });
     fireEvent.click(screen.getByRole('link', { name: IMPORT }));
-    await screen.findByRole('heading', { level: 1, name: 'Strength in openGym' });
+    await screen.findByRole('heading', { level: 1, name: 'Strength' });
     screen.getByRole('link', { name: 'Back to Today' });
 
     open('#/workout/2026-12-16-strength-1');
@@ -330,7 +380,7 @@ describe('strength in openGym', () => {
     screen.getByRole('link', { name: IMPORT });
 
     open('#/plan');
-    await screen.findByRole('link', { name: /^Strength in openGym 4 workouts/ });
+    await screen.findByRole('link', { name: /^Strength 4 workouts/ });
   });
 
   it('has a workout more to add once an eased week needs it', async () => {

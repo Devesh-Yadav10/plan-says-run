@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { generatePlan } from '@plansays/engine';
+import { changeStrength, generatePlan, strengthOn } from '@plansays/engine';
 import type { LiftingExperience, Plan, PlanRequest } from '@plansays/engine';
 import type { StrengthApp } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addDays } from '../lib/dates';
 import { pressBack } from '../lib/navigation';
 import { SENT_KEY } from '../lib/openGym/sent';
 import { readWriteStorage } from '../lib/storage';
@@ -48,7 +49,7 @@ type Shown = {
   onLater?: () => void;
 };
 function show(shown: Shown = {}) {
-  const [onUse, onChecklist] = [vi.fn(), vi.fn()];
+  const onUse = vi.fn();
   const page = (now: Shown) => {
     const { plan = PLAN, next, today = TODAY, onLater } = now;
     return (
@@ -57,18 +58,19 @@ function show(shown: Shown = {}) {
         next={next}
         date={today}
         today={today}
+        pendingIds={[]}
         strengthApp={'strengthApp' in now ? now.strengthApp : openGym()}
         onUse={onUse}
-        onChecklist={onChecklist}
         onLater={onLater}
       />
     );
   };
   const { rerender } = render(page(shown));
-  return { onUse, onChecklist, change: (now: Shown) => rerender(page(now)) };
+  return { onUse, change: (now: Shown) => rerender(page(now)) };
 }
 
 const list = () => within(screen.getByRole('list'));
+const settings = () => screen.getByRole('link', { name: /^Strength settings/ });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const labels = () =>
   list()
@@ -99,7 +101,7 @@ it('keeps the name openGym whole in the title', () => {
 describe('the workouts to add to openGym', () => {
   it('are a button each, in the order the plan uses them, with how many exercises they have', () => {
     show();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Strength in openGym');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Strength');
     screen.getByText(/tap "Add to my routines", then come back here/);
     expect(labels().map((l) => l?.replace(/ \d exercises$/, ''))).toEqual(NAMES);
     expect(labels()[1]).toBe('PSR Legs 6 exercises');
@@ -118,7 +120,7 @@ describe('the workouts to add to openGym', () => {
     const start = base.weeks[2]?.startDate ?? '';
     const next = planWith({}, { ...fixturePlans.baseOpenEnded.request, startDate: start });
     show({ plan: base, next, today: start });
-    screen.getByText('Your plan has no more strength days.');
+    screen.getByText('Your plan has no strength sessions from today on.');
   });
 
   it('are marked as sent once openGym opened, and stay so', async () => {
@@ -284,45 +286,85 @@ describe('the workouts to add to openGym', () => {
     const rows = list().getAllByRole('listitem');
     expect(rows[1]?.textContent).toMatch(/^PSR Legs +6 exercises$/);
     expect(rows).toHaveLength(NAMES.length);
-    button(/^Lifting experience/);
-    button(/^Go back to the checklist/);
+    settings();
   });
 
   it.each([undefined, openGym()])(
     'are none in a plan without strength from today on',
     (strengthApp) => {
       show({ plan: planWith({ enabled: false }), strengthApp });
-      screen.getByText('Your plan has no more strength days.');
+      screen.getByText('Your plan has no strength sessions from today on.');
       expect(screen.queryByRole('list')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Use openGym' })).toBeNull();
+      const add = screen.getByRole('link', { name: 'Add strength' });
+      expect(add.getAttribute('href')).toBe(`#/opengym/settings?date=${TODAY}`);
     },
   );
 });
 
-describe('the choices under them', () => {
-  it('change the lifting experience', async () => {
-    const { onUse } = show();
-    await tap("Lifting experience I've done some");
-    const sheet = within(screen.getByRole('dialog', { name: 'Lifting experience' }));
-    sheet.getByText(/No session of your plan changes/);
-    const save = sheet.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
-    fireEvent.click(sheet.getByRole('button', { name: /^I lift regularly/ }));
-    fireEvent.click(save);
-    expect(onUse).toHaveBeenCalledExactlyOnceWith('regular');
-    expect(screen.queryByRole('dialog')).toBeNull();
+describe('the row to the settings', () => {
+  it.each([undefined, openGym()])('says what the plan holds', (strengthApp) => {
+    show({ strengthApp });
+    expect(settings().textContent?.replaceAll('\u00a0', ' ')).toContain('45 min · gym · 2 a week');
+    expect(settings().getAttribute('href')).toBe(`#/opengym/settings?date=${TODAY}`);
   });
 
-  it('go back to the checklist after asking', async () => {
-    const { onChecklist } = show();
-    await tap('Go back to the checklist');
-    const sheet = within(screen.getByRole('dialog', { name: 'Go back to the checklist?' }));
-    sheet.getByText('No session of your plan changes. The workouts stay in openGym.');
-    fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }));
-    expect(onChecklist).not.toHaveBeenCalled();
-    await tap('Go back to the checklist');
-    await tap('Use the checklist');
-    expect(onChecklist).toHaveBeenCalledOnce();
+  it('says what holds in the week that it can change', () => {
+    const from = addDays(TODAY, 7);
+    const strength = { ...strengthOn(PLAN, from), minutes: 75 } as const;
+    const { proposed } = changeStrength(PLAN, { from, strength }, TODAY);
+    show({ plan: proposed, today: addDays(TODAY, 2) });
+    expect(settings().textContent).toContain('75');
+  });
+});
+
+describe('with a change of strength ahead', () => {
+  const from = addDays(TODAY, 14);
+  const longer = changeStrength(
+    PLAN,
+    { from, strength: { ...strengthOn(PLAN, from), minutes: 75 } },
+    TODAY,
+  ).proposed;
+
+  it('says from which day the new workouts are for, until that day', () => {
+    show({ plan: longer });
+    screen.getByText(/^These workouts are for your sessions from /);
+    expect(labels()[0]).toBe('PSR Upper 10 exercises');
+    cleanup();
+    show({ plan: longer, today: from });
+    expect(screen.queryByText(/^These workouts are for/)).toBeNull();
+    cleanup();
+    show();
+    expect(screen.queryByText(/^These workouts are for/)).toBeNull();
+  });
+});
+
+describe('with a workout sent that a change ahead replaces', () => {
+  const from = addDays(TODAY, 14);
+  const strength = { ...strengthOn(PLAN, from), minutes: 75 } as const;
+  const longer = changeStrength(PLAN, { from, strength }, TODAY).proposed;
+
+  it('says to keep the old one for the sessions before', async () => {
+    const { change } = show();
+    await tap(/^PSR Legs 6/);
+    await waitFor(() => button('PSR Legs Sent'));
+    change({ plan: longer });
+    screen.getByText(/^A workout marked "Changed" .* Keep the old one in openGym until then/);
+    await tap('PSR Legs Changed');
+    const sheet = within(screen.getByRole('dialog', { name: 'PSR Legs has changed' }));
+    sheet.getByText(/^Keep the old one in openGym until/);
+    expect(screen.queryByText(/first/)).toBeNull();
+  });
+});
+
+describe('without strength, once the next plan starts before a week can change', () => {
+  it('there is no button to add it', () => {
+    const { request: base } = fixturePlans.baseOpenEnded;
+    const plan = planWith({ enabled: false }, base);
+    const startDate = plan.weeks[1]?.startDate ?? '';
+    show({ plan, today: addDays(base.startDate, 2), next: planWith({}, { ...base, startDate }) });
+    screen.getByText('Your plan has no strength sessions from today on.');
+    expect(screen.queryByRole('link', { name: 'Add strength' })).toBeNull();
   });
 });
 
@@ -346,7 +388,7 @@ describe('right after setup', () => {
   it('has Later in place of the way back, and Done once every workout is sent', async () => {
     const onLater = vi.fn();
     show({ onLater });
-    expect(screen.queryByRole('link', { name: 'Back to Plan' })).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
     for (const name of NAMES) {
       button('Later');
       await tap(new RegExp(`^${name} \\d`));

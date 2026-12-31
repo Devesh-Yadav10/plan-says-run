@@ -32,6 +32,8 @@ export function proposalText(
     },
 
     nothing: 'Semmi nem változik.',
+    sameDays:
+      'Egyik edzés napja és hossza sem változik. A gyakorlatok az új beállításaidhoz igazodnak.',
     changeGoalTime: 'Célidő módosítása',
     outdated:
       'Amíg ez nyitva volt, változtak a futásaid vagy a terved. Zárd be, és add meg újra a módosítást.',

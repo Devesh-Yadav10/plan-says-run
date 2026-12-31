@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
+import { deepEqual } from '@plansays/engine';
 import type { Plan, PlanDiff, Proposal, Session, WeekChange } from '@plansays/engine';
 import { unbroken, weekSizes } from '@plansays/text';
 import { weekOn } from '../lib/dates';
@@ -60,6 +61,16 @@ function Side({
   );
 }
 
+// Only what differs. A side with nothing else keeps the rest, as it would read as a day of rest
+function differing({ date, before, after }: Day): Day {
+  const without = (sessions: readonly Session[], others: readonly Session[]) =>
+    sessions.filter((s) => !others.some((o) => deepEqual(s, o)));
+  const [was, is] = [without(before, after), without(after, before)];
+  return was.length > 0 && is.length > 0
+    ? { date, before: was, after: is }
+    : { date, before, after };
+}
+
 function DayRow({ day, plan }: { day: Day; plan: Plan }) {
   const { adjust, format } = useText();
   return (
@@ -113,13 +124,24 @@ type Recheck = {
 export const ChangePreview: FC<{
   proposal: Proposal;
   label: string;
+  // What the change is about, when no day may show it
+  detail?: string | undefined;
   // The plan or its runs changed since the proposal was made, so applying it would undo that
   outdated?: boolean;
   onApply: () => void;
   onCancel: () => void;
   onChangeGoalTime?: () => void;
   recheck?: Recheck;
-}> = ({ proposal, label, outdated = false, onApply, onCancel, onChangeGoalTime, recheck }) => {
+}> = ({
+  proposal,
+  label,
+  detail,
+  outdated = false,
+  onApply,
+  onCancel,
+  onChangeGoalTime,
+  recheck,
+}) => {
   const unit = useUnit();
   const text = useText();
   const words = text.adjust.proposal;
@@ -130,7 +152,7 @@ export const ChangePreview: FC<{
   const { proposed } = proposal;
   const first = groups[0];
   const last = groups[groups.length - 1];
-  const empty = groups.length === 0;
+  const empty = groups.length === 0 && detail === undefined;
 
   return (
     <Sheet title={words.title} onClose={recheck?.busy ? undefined : onCancel}>
@@ -140,11 +162,14 @@ export const ChangePreview: FC<{
           {first && last && <p className="sheet-sub">{words.weeks(first.index, last.index)}</p>}
         </header>
         {recheck && <p className="preview-warnings">{words.recheck.why}</p>}
+        {detail !== undefined && <p className="body">{unbroken(detail)}</p>}
         {empty ? (
           <>
             <p className="body">{words.nothing}</p>
             {recheck && <p className="body">{words.recheck.nothing}</p>}
           </>
+        ) : groups.length === 0 ? (
+          <p className="body">{words.sameDays}</p>
         ) : (
           <div>
             {shown.map((group) => (
@@ -154,7 +179,11 @@ export const ChangePreview: FC<{
                 )}
                 <ul aria-label={words.changesInWeek(group.index)}>
                   {group.days.map((day) => (
-                    <DayRow key={day.date} day={day} plan={proposed} />
+                    <DayRow
+                      key={day.date}
+                      day={detail === undefined ? day : differing(day)}
+                      plan={proposed}
+                    />
                   ))}
                 </ul>
               </section>

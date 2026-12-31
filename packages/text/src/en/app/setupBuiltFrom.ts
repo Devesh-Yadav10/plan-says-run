@@ -134,6 +134,11 @@ export function builtFromText(f: Format, plural: Plural, list: List) {
         LEG_DAY[s.legDay],
       ]);
     },
+    // On a row, for a plan that runs
+    strengthShort: (s: StrengthPrefs): string =>
+      s.enabled
+        ? `${f.minutes(s.minutes)} · ${EQUIPMENT[s.equipment]} · ${s.sessionsPerWeek} a week`
+        : 'Off',
     style: ({ volume, difficulty }: Style): string =>
       factLine([VOLUME[volume], DIFFICULTY[difficulty]]),
   };

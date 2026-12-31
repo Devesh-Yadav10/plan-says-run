@@ -222,8 +222,11 @@ const SCREENS: Record<string, readonly Screen[]> = {
     { ...page('/opengym'), data: DATA },
     ...[
       page('/opengym'),
-      sheet('Experience', '/opengym', (page, { openGym }) => tap(page, openGym.experience.title)),
-      sheet('Checklist', '/opengym', (page, { openGym }) => tap(page, openGym.toChecklist.row)),
+      page('/opengym/settings'),
+      sheet('Change strength', '/opengym/settings', async (page, { setup, shared }) => {
+        await tap(page, setup.strength.equipmentOption.none.label);
+        await tap(page, shared.previewChange);
+      }),
       ...[
         '/plan',
         ...[strength, strengthWithRun, oneSetLess].map((s) => `/today?date=${s.date}`),

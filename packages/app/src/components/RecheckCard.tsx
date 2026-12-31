@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { applyOperation, fingerprint, proposalOf } from '@plansays/training';
-import type { DistanceUnit, IsoDate, PlanRequest, Proposal } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, PlanRequest, Proposal, StrengthPrefs } from '@plansays/engine';
 import { unbroken } from '@plansays/text';
 import type { SyncedChange } from '@plansays/text';
 import type { Operation, TrainingDocument } from '@plansays/training';
@@ -30,7 +30,7 @@ export const RecheckCard: FC<{
 };
 
 export type Held =
-  | { kind: 'proposal'; proposal: Proposal }
+  | { kind: 'proposal'; proposal: Proposal; strength?: StrengthPrefs }
   | { kind: 'start'; request: PlanRequest; unit: DistanceUnit; isUpdate: boolean }
   | { kind: 'unknown' };
 
@@ -56,6 +56,7 @@ export function heldOn(before: TrainingDocument, after: TrainingDocument, op: Op
     return {
       kind: 'proposal',
       proposal: proposalOf(before, op, { today: op.today }, op.waiting),
+      ...(op.op === 'changeStrength' && { strength: op.args.change.strength }),
     };
   } catch (e) {
     if (!isRefusal(e)) throw e;
@@ -71,7 +72,7 @@ export const RecheckPreview: FC<{
   today: IsoDate;
   onClose: () => void;
 }> = ({ sync, behind, today, onClose }) => {
-  const { adjust, data } = useText();
+  const { adjust, data, setup } = useText();
   const words = data.server.recheck;
   const { apply: applyLabel, recheck: preview } = adjust.proposal;
   const unit = useUnit();
@@ -114,6 +115,7 @@ export const RecheckPreview: FC<{
       <ChangePreview
         proposal={held.proposal}
         label={label}
+        detail={held.strength && setup.builtFrom.strength(held.strength)}
         onApply={apply}
         onCancel={onClose}
         recheck={{ behind, busy, error: failed, onDrop: drop }}

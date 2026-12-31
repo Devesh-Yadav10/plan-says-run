@@ -1,4 +1,5 @@
 import { textFor, workoutName } from '@plansays/text';
+import type { Plan } from '@plansays/engine';
 import type { Page } from '@playwright/test';
 import {
   chooseKind,
@@ -31,8 +32,9 @@ import {
   workout,
 } from './textFit';
 
-const TITLE = 'Strength in openGym';
-const heading = (page: Page) => page.getByRole('heading', { level: 1, name: TITLE });
+const TITLE = 'Strength';
+const heading = (page: Page) => page.getByRole('heading', { level: 1, name: TITLE, exact: true });
+const settings = (page: Page) => page.getByRole('link', { name: /^Strength settings/ });
 // On Plan
 const row = (page: Page) =>
   page.getByRole('main').getByRole('link', { name: new RegExp(`^${TITLE} `) });
@@ -88,9 +90,14 @@ test('a plan with openGym leads to its workouts, and Plan and Today lead back to
   await row(page).click();
   await expect(heading(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Later' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Lifting experience/ })).toContainText(
-    'I lift regularly',
+  await expect(settings(page)).toContainText('30 min · gym · 2 a week');
+  await settings(page).click();
+  await expect(page.getByRole('button', { name: /^I lift regularly/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
+  await page.getByRole('link', { name: 'Back to Strength' }).click();
+  await expect(heading(page)).toBeVisible();
   await page.getByRole('link', { name: 'Back to Plan' }).click();
   await expect(row(page)).toBeVisible();
 
@@ -126,8 +133,11 @@ test.describe('on a plan that is running', () => {
     await expect(page.getByRole('heading', { level: 2, name: /^PSR / })).toBeVisible();
 
     await open(page, '/opengym');
-    await page.getByRole('button', { name: 'Go back to the checklist' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Use the checklist' }).click();
+    await settings(page).click();
+    await page.getByRole('button', { name: /^Checklist/ }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('button', { name: 'Use openGym' })).toBeVisible();
+    await open(page, '/plan');
     await expect(row(page)).toContainText('Get guided workouts instead of the checklist');
     const back = await storedData(page);
     expect(back).not.toHaveProperty('plansays.strengthApp');
@@ -203,6 +213,55 @@ test.describe('on a phone', () => {
         await open(page, '/plan');
         await fits();
       });
+
+  test('a longer session from next Monday changes only strength and its workouts, and is undone', async ({
+    page,
+  }) => {
+    await asPhone(page, 'ios', 'en', OPEN_GYM_DATA);
+    await page.addInitScript(() => (window.plansaysSkipWelcome = true));
+    const legs = page.getByRole('button', { name: /^PSR Legs (?!Light|B )/ });
+    // A reload would start from the seeded data again
+    const goTo = (hash: string) => page.evaluate((h) => (window.location.hash = h), hash);
+    const runs = () =>
+      page.evaluate(() => {
+        const { files } = window as unknown as { files: Map<string, string> };
+        const { plan } = JSON.parse(files.get('plansays/plansays.plan.json') ?? '{}') as {
+          plan: Plan;
+        };
+        return plan.weeks.flatMap((w) => w.sessions).filter((s) => s.kind !== 'strength');
+      });
+    await open(page, '/opengym');
+    const before = await runs();
+    await legs.click();
+    await expect(legs).toContainText('Sent');
+
+    await settings(page).click();
+    const length = page.getByRole('group', { name: 'Session length' });
+    const [now, other] = [/^75/, /^45/];
+    await expect(length.getByRole('button', { name: now })).toHaveAttribute('aria-pressed', 'true');
+    await length.getByRole('button', { name: other }).click();
+    await expect(page.getByLabel('Starting')).toHaveValue('2026-12-21');
+    await page.getByRole('button', { name: 'Preview change' }).click();
+    const preview = page.getByRole('dialog', { name: 'Proposed change' });
+    await expect(preview).toContainText('Change strength: from 21 Dec');
+    await preview.getByRole('button', { name: 'Apply' }).click();
+
+    await expect(heading(page)).toBeVisible();
+    await expect(page.getByText(/for your sessions from Mon 21 Dec/)).toBeVisible();
+    await expect(legs).toContainText('Changed');
+    await expect(settings(page)).toContainText('45 min');
+    expect(await runs()).toEqual(before);
+    await expectStill(page);
+
+    await goTo('/changes');
+    const last = page.getByRole('main').getByRole('listitem').first();
+    await expect(last).toContainText('Change strength: from 21 Dec');
+    await last.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1);
+    await goTo('/opengym');
+    await expect(legs).toContainText('Sent');
+    expect(await runs()).toEqual(before);
+  });
 
   test('Today shows that openGym is not installed clear of the tab bar', async ({ page }) => {
     await asPhone(page, 'ios', 'en', OPEN_GYM_DATA);
