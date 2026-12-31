@@ -22,6 +22,7 @@ export type Preview = {
   // The grants apply_change needs: the tool's own and what the proposal changes
   categories: readonly Category[];
   base: ChainState; // the chain the operation was made on
+  doneStrength: readonly string[]; // of its plan, which a move leaves on its day
   createdAt: Date;
 };
 
@@ -133,7 +134,12 @@ export class PreviewBook {
     return preview;
   }
 
-  take(id: string, current: ChainState | undefined, now: Date): Preview {
+  take(
+    id: string,
+    current: ChainState | undefined,
+    now: Date,
+    doneStrength: readonly string[] = [],
+  ): Preview {
     const preview = this.previews.get(id);
     if (!preview)
       throw new InvalidRequestError('preview_id', 'is unknown; preview the change again');
@@ -142,7 +148,7 @@ export class PreviewBook {
     if (now.getTime() - preview.createdAt.getTime() > EXPIRES_AFTER_MS) {
       throw new InvalidRequestError('preview_id', 'has expired; preview the change again');
     }
-    if (!deepEqual(preview.base, current)) {
+    if (!deepEqual(preview.base, current) || !deepEqual(preview.doneStrength, doneStrength)) {
       throw new InvalidRequestError(
         'preview_id',
         'was made on a plan that has changed since; preview the change again',

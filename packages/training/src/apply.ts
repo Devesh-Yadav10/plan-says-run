@@ -46,7 +46,7 @@ import { withBestCopies, withCopiesOf, withoutNames } from './copies.js';
 import { linkedRunIds } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
-import { chainOf, namingOperation, proposalOf } from './operation.js';
+import { chainOf, namingOperation, proposalOf, stayingIn } from './operation.js';
 import type { Operation, RunDetailsArgs } from './operation.js';
 import { applyProposal, newChainState, recordChange, undoTo, updatePlan } from './plan.js';
 import type { ChainState } from './plan.js';
@@ -350,6 +350,7 @@ function imported(
     op.today,
     doc.runs,
     linkedIds,
+    (plan) => stayingIn(plan, doc, { ...op, waiting: [] }),
   );
   let after = chain;
   let cause: FitnessCause | undefined;
@@ -414,7 +415,7 @@ function linked(
     });
   }
   const until = next && chainEnd(plan, next.plan);
-  const link = linkRun(plan, sessionId, run, op.today, treadmill, op.waiting, until);
+  const link = linkRun(plan, sessionId, run, op.today, treadmill, stayingIn(plan, doc, op), until);
   const { sessionId: linkedId, movedFrom } = link;
   const moved = movedFrom && { sessionId: linkedId, fromDate: movedFrom.date };
   const { after, cause } = withRunsLogged(doc, op, link.plan, moved);
@@ -539,7 +540,7 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
     }
     default: {
       checkNewEntry(doc, chain, op.entry.id, 'entry.id');
-      const proposal = proposalOf(doc, op, { today: op.today }, op.waiting);
+      const proposal = proposalOf(doc, op, { today: op.today }, op.waiting, op.engineVersion);
       const current = applyProposal(chain.current, proposal, op.entry, op.at);
       const cause: FitnessCause = { kind: 'change', note: op.entry.note, changeId: op.entry.id };
       return written(doc, withCurrent(chain, current, unit), op.today, cause);

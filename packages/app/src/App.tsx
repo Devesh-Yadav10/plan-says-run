@@ -15,6 +15,7 @@ import {
   chainEnd,
   countedRuns,
   distanceMetres,
+  doneStrengthIds,
   personalRecords,
   resolveZones,
   withCopies,
@@ -167,6 +168,10 @@ import { useHashRoute } from './useHashRoute';
 // The changes the server doesn't have; only the web view of a server asks
 const useUnsent: typeof useServedSession = __SERVED__ ? useServedSession : () => 0;
 
+// A move leaves strength that is done on its day, so what a preview shows depends on it
+const doneStrengthKey = (...args: Parameters<typeof doneStrengthIds>) =>
+  doneStrengthIds(...args).join();
+
 type Pending = {
   body: PlanChangeBody;
   proposal: Proposal;
@@ -176,6 +181,7 @@ type Pending = {
   // What the proposal was made from
   plan: Plan;
   pendingIds: readonly string[];
+  doneStrength: string;
   // The engine refused the change at the tap, such as after midnight
   refused?: true;
 };
@@ -1002,7 +1008,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     const { plan: from } = currentChain().current;
     const proposal = proposalOf(store.doc(), body, { today: localToday(new Date()) }, pendingIds);
     const note = given ?? changeNote(body, from, unit, extra);
-    setPending({ body, proposal, note, detail, afterApply, plan: from, pendingIds });
+    setPending({
+      body,
+      proposal,
+      note,
+      detail,
+      afterApply,
+      plan: from,
+      pendingIds,
+      doneStrength: doneStrengthKey(from, store.doc().activities, today),
+    });
   };
 
   // The change runs again on the newest plan, made at the tap. One the engine refuses then shows as
@@ -1413,6 +1428,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
                 route.plan === NEXT ? { name: 'next' } : { name: 'past', id: route.plan },
                 date,
               ),
+              ...(view.archivedOn !== undefined && { archivedOn: view.archivedOn }),
             }}
           />
         )}
@@ -1678,7 +1694,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           label={text.change(pending.note, context)}
           detail={pending.detail}
           outdated={
-            pending.refused === true || pending.plan !== plan || pending.pendingIds !== pendingIds
+            pending.refused === true ||
+            pending.plan !== plan ||
+            pending.pendingIds !== pendingIds ||
+            pending.doneStrength !== doneStrengthKey(pending.plan, activities, today)
           }
           onApply={() => apply(pending)}
           onCancel={() => setPending(undefined)}

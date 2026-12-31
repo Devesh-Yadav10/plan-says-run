@@ -1,12 +1,21 @@
 import { textFor } from '@plansays/text';
 import { logSession } from '@plansays/engine';
-import type { IsoDate, Plan, RaceResult, RunSession, Session } from '@plansays/engine';
+import type {
+  ActivityRecord,
+  IsoDate,
+  Plan,
+  RaceResult,
+  RunSession,
+  Session,
+} from '@plansays/engine';
 import { describe, expect, it } from 'vitest';
 import { fixturePlans, withActivity, withTuneUp } from '../test/plans';
+import { eveningRecord, strengthRecord } from '../test/strengthRecord';
 import { addDays, planRange } from './dates';
 import {
   barHeight,
   barLook,
+  dayActivities,
   dayLabel,
   dayTitle,
   mainSession,
@@ -104,6 +113,49 @@ describe('sessionState', () => {
 
   it('is past for strength before today', () => {
     expect(sessionState(strength, ctx(addDays(strength.date, 1)))).toBe('past');
+  });
+});
+
+describe('sessionState of a strength session', () => {
+  const record = strengthRecord(strength.date);
+  const on = (today: IsoDate, activities: ActivityRecord[]) =>
+    sessionState(strength, ctx(today, { activities }));
+
+  it('is done once a strength workout is stored for its day, that day and later', () => {
+    expect(on(strength.date, [record])).toBe('done');
+    expect(on(addDays(strength.date, 5), [record])).toBe('done');
+  });
+
+  it('is not done with one of another day or type', () => {
+    expect(on(strength.date, [strengthRecord(addDays(strength.date, 1))])).toBe('today');
+    expect(on(strength.date, [{ ...record, type: 'yoga' }])).toBe('today');
+  });
+
+  it('is not done after the day a past plan was left', () => {
+    expect(on(addDays(strength.date, -1), [record])).toBe('upcoming');
+  });
+});
+
+describe('dayActivities', () => {
+  const day = strength.date;
+  const record = strengthRecord(day);
+  const evening = eveningRecord(day);
+  const yoga: ActivityRecord = { ...record, id: 'yoga', type: 'yoga' };
+
+  it('leaves out the workout the planned strength was done with, not the others', () => {
+    const activities = [evening, yoga, record, strengthRecord(addDays(day, 1))];
+    expect(dayActivities(day, ctx(day, { activities }))).toEqual([evening, yoga]);
+  });
+
+  it('has every workout of a day without planned strength', () => {
+    const rest = '2026-11-27';
+    const activities = [strengthRecord(rest), eveningRecord(rest)];
+    expect(dayActivities(rest, ctx(rest, { activities }))).toEqual(activities);
+  });
+
+  it('has the workouts of a day after a past plan was left', () => {
+    const left = ctx(addDays(day, -1), { activities: [record] });
+    expect(dayActivities(day, left)).toEqual([record]);
   });
 });
 

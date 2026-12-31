@@ -14,6 +14,8 @@ import { DEFAULT_GRANTS, planOf } from './data.js';
 import type { CoachData } from './data.js';
 import {
   ENGLISH,
+  STRENGTH_RECORD,
+  TODAY,
   TAKEN_OVER_ON,
   midweekPlan,
   noPlanData,
@@ -55,6 +57,32 @@ const pacedRun = (plan: Plan) =>
   runs(plan).find((s) =>
     s.blocks.some((b) => b.repeat > 1 && b.steps.some((x) => x.target.pace)),
   ) as RunSession;
+
+describe('a strength session with a strength workout on its day', () => {
+  const data = raceData({ activities: [STRENGTH_RECORD] });
+  const id = `${TODAY}-strength-1`;
+  const session = (d: unknown) =>
+    (d as { sessions: { id: string }[] }).sessions.find((s) => s.id === id);
+
+  it('is done, with the recorded time', () => {
+    for (const r of [call(data, 'plan_week'), call(data, 'session_detail', { sessionId: id })]) {
+      expect(r.text).toContain(`[done, 1:02:00] (${id})`);
+      expect(session(r.data)).toMatchObject({ status: 'done', recordedS: 3720 });
+    }
+    const { thisWeek } = call(data, 'plan_overview').data as { thisWeek: { id: string }[] };
+    expect(thisWeek.find((s) => s.id === id)).toMatchObject({ status: 'done', recordedS: 3720 });
+  });
+
+  it('is planned when runs are not shared, as only a recorded workout tells', () => {
+    const r = call(data, 'plan_week', {}, { ...DEFAULT_GRANTS, runs: 'none' });
+    expect(r.text).toContain(`[planned] (${id})`);
+    expect(session(r.data)).toMatchObject({ status: 'planned', recordedS: null });
+  });
+
+  it('is planned without one', () => {
+    expect(call(raceData(), 'plan_week').text).toContain(`[planned] (${id})`);
+  });
+});
 
 describe('a plan taken over from another app', () => {
   const data = raceData({ plan: takenOverPlan(), today: TAKEN_OVER_ON });

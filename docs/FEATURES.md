@@ -215,6 +215,8 @@ experimental: it hasn't been tried with a real watch yet.
   in all, with a few supersets for the smaller muscles. You add each one to openGym with a tap, and
   Today names the one to do. Choose it when you set up a plan, or switch on a running one: no session
   changes.
+- **Ticked off by itself (iPhone or Android).** When Apple Health or Health Connect has a strength workout
+  on a strength day, that session is done and shows your time and heart rate.
 - **Change it in a running plan.** Longer or shorter sessions, other days, other equipment, or strength
   added or taken out, from the Monday you pick. Your runs stay as they are, and you see the change before
   it applies.

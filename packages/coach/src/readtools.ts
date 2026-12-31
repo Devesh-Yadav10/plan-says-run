@@ -30,6 +30,7 @@ import { loadHr, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
 import { PAST_PLANS_TOOL } from './history.js';
 import { contextOf, sharedNote } from './operation.js';
+import { statusOf, statusText } from './status.js';
 import { strengthDay } from './strength.js';
 import { READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
@@ -381,7 +382,8 @@ function profile(data: CoachData): ToolResult {
   };
 }
 
-function strengthWeek({ data, text }: CoachContext, args: Record<string, unknown>): ToolResult {
+function strengthWeek(ctx: CoachContext, args: Record<string, unknown>): ToolResult {
+  const { data, text } = ctx;
   const { today } = data;
   const plan = planOf(data);
   if (!plan) return { text: NO_PLAN };
@@ -408,12 +410,13 @@ function strengthWeek({ data, text }: CoachContext, args: Record<string, unknown
       data: { week: week.index, sessions: [] },
     };
   }
+  const isDone = (s: StrengthSession) => statusOf(ctx, plan, s).status === 'done';
   const rows = sessions.map((s) => ({ s, ...strengthDay(data, text, plan, s) }));
   return {
     text: [
       `Week ${week.index}`,
       ...rows.flatMap(({ s, heading, lines }) => [
-        sessionLine(text, s, unitOf(data)),
+        `${sessionLine(text, s, unitOf(data))}${isDone(s) ? ` [${statusText(ctx, plan, s)}]` : ''}`,
         ...heading,
         ...lines.map((line) => `- ${line}`),
       ]),
@@ -426,6 +429,7 @@ function strengthWeek({ data, text }: CoachContext, args: Record<string, unknown
         type: s.type,
         intensity: s.intensity,
         minutes: s.minutes,
+        ...statusOf(ctx, plan, s),
         ...(workout !== undefined && { workout }),
         items,
       })),
@@ -498,7 +502,7 @@ export const READ_TOOLS: readonly Tool[] = [
     name: 'strength_week',
     title: 'Strength week',
     description:
-      'Shows the strength sessions of one week with their date, type, intensity and exercises (sets, reps or seconds): those of the checklist, or of the workout in openGym when the runner does strength there. Give a week number as the plan shows it; with none it shows this week.',
+      'Shows the strength sessions of one week with their date, type, intensity, whether they are done, and exercises (sets, reps or seconds): those of the checklist, or of the workout in openGym when the runner does strength there. Give a week number as the plan shows it; with none it shows this week.',
     category: 'strength',
     access: 'see',
     annotations: READ_ONLY,

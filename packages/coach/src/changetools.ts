@@ -6,6 +6,7 @@ import {
   activitySuggestion,
   diffPlans,
   distanceMetres,
+  doneStrengthIds,
   metresPer,
   missedSuggestion,
   paceCheck,
@@ -82,6 +83,9 @@ type PreviewOptions = NoteExtra & {
   own?: readonly Category[];
 };
 
+const doneStrengthOf = ({ doc, today }: CoachData): string[] =>
+  doc.chain ? doneStrengthIds(doc.chain.current.plan, doc.activities, today) : [];
+
 // An undo has no proposal of its own: it brings back the plan the app's undo leaves
 function proposalFor(
   doc: TrainingDocument,
@@ -146,6 +150,7 @@ function previewChange(
     ...shown,
     categories,
     base,
+    doneStrength: doneStrengthOf(data),
     createdAt: ctx.now,
   });
   return {
@@ -378,7 +383,7 @@ function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResu
     const label = changeLabel(ctx.text, note, contextOf(ctx.data));
     return { text: sentence(`Already applied: ${label}`), data: { label, note } };
   }
-  const preview = ctx.previews.take(id, ctx.data.doc.chain, ctx.now);
+  const preview = ctx.previews.take(id, ctx.data.doc.chain, ctx.now, doneStrengthOf(ctx.data));
   const denied = deniedCategory(preview.categories, ctx.grants);
   if (denied) return notAllowed(denied);
   const { operation } = preview;

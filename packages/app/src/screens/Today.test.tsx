@@ -19,6 +19,7 @@ import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
 import runFixture from '../test/fixtures/run.json';
 import { fixturePlans, withActivity, withTreadmillLogs, withTuneUp } from '../test/plans';
+import { eveningRecord, strengthRecord } from '../test/strengthRecord';
 import { Today } from './Today';
 
 const text = textFor('en');
@@ -975,6 +976,66 @@ describe('Today with strength in openGym', () => {
   it('says that a light week has one set less', () => {
     show(LIGHT_DAY, { strengthApp });
     expect(screen.getByText('Light week: one set less of each exercise.')).toBeTruthy();
+  });
+
+  const DONE = /^PSR Legs/;
+  const activitiesPanel = () => screen.queryByRole('region', { name: 'Activities' });
+
+  it('shows strength beside a run once, ticked, when Health has a workout that day', () => {
+    show(RUN_DAY, { strengthApp, activities: [strengthRecord(RUN_DAY)] });
+    const row = screen.getByRole('link', { name: DONE });
+    expect(activitiesPanel()?.contains(row)).toBe(true);
+    expect(row.textContent).toContain('Done · 112\u00a0bpm');
+    expect(row.textContent).toMatch(/1.h 02$/);
+    expect(row.textContent).not.toContain('75');
+    expect(row.querySelector('.plan-day-done')).toBeTruthy();
+    expect(row.getAttribute('href')).toBe(workout(strengthOn(RUN_DAY), RUN_DAY));
+    expect(within(activitiesPanel() as HTMLElement).getAllByRole('listitem')).toHaveLength(1);
+    expect(actions()).toEqual([null, null]);
+  });
+
+  it('does so on a past day, by the plan’s own name', () => {
+    show(RUN_DAY, {
+      strengthApp,
+      today: '2026-11-27',
+      activities: [strengthRecord(RUN_DAY)],
+    });
+    const row = screen.getByRole('link', { name: /^Strength/ });
+    expect(row.textContent).toMatch(/Lower body, \w+ Done/);
+    expect(row.textContent).toContain('Done · 112\u00a0bpm');
+    expect(row.querySelector('.plan-day-done')).toBeTruthy();
+  });
+
+  it('shows a strength day that is done in its panel, with what was recorded', () => {
+    show(STRENGTH_DAY, {
+      strengthApp,
+      activities: [strengthRecord(STRENGTH_DAY), eveningRecord(STRENGTH_DAY)],
+    });
+    const panel = dayPanel().closest('a');
+    expect(dayPanel().textContent).toBe('PSR Upper');
+    expect(panel?.textContent).toContain('Strength · done');
+    expect(panel?.textContent).toContain('Time 1 h 02');
+    expect(panel?.textContent).toContain('Heart rate 112 bpm');
+    expect(panel?.textContent).not.toContain('75');
+    expect(actions()).toEqual([null, null]);
+    // The second workout of the day only
+    expect(activitiesPanel()?.textContent).toContain('20 min');
+    expect(activitiesPanel()?.textContent).not.toContain('1 h');
+  });
+
+  it('is one row with the checklist too', () => {
+    const { avgHr, ...noHr } = strengthRecord(RUN_DAY);
+    expect(avgHr).toBeDefined();
+    show(RUN_DAY, { activities: [noHr] });
+    const row = screen.getByRole('link', { name: /^Strength/ });
+    expect(row.textContent).toContain('Lower body, ');
+    expect(row.textContent).toMatch(/Done(?! ·)/);
+  });
+
+  it('keeps the openGym actions with a workout of another day', () => {
+    show(RUN_DAY, { strengthApp, activities: [strengthRecord('2026-11-25')] });
+    expect(actions()).not.toContain(null);
+    expect(activitiesPanel()).toBeNull();
   });
 
   it('shows nothing of it with the checklist', () => {

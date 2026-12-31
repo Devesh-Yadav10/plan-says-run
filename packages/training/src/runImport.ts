@@ -365,6 +365,7 @@ function runsToMatch(
 // A treadmill run that waited for speeds its session doesn't need is logged without being asked for.
 // A copy with laps takes the session over from one without, while the log is as the import wrote it.
 // stored: the runs the document holds; linked: the runs a log names, also one of a past plan.
+// doneStrength: the ids of a plan's strength that is done, which a run that moves leaves on its day.
 // Returns the plans as the import left them; replaced: the runs of other apps whose session our own
 // workout or a copy with laps took over.
 export function importRuns(
@@ -373,6 +374,7 @@ export function importRuns(
   today: IsoDate,
   stored: readonly StoredRun[],
   linked: ReadonlySet<string>,
+  doneStrength: (plan: Plan) => readonly string[] = () => [],
 ): { current: Plan; next?: Plan; outcome: ImportOutcome; replaced: ReadonlySet<string> } {
   const recorded = new Map(stored.map((r) => [r.id, r]));
   const readable = input.sent !== 'unreadable';
@@ -438,14 +440,16 @@ export function importRuns(
     if (id === undefined) throw new ImportInvariantError(`No id of the ${key} plan`);
     return id;
   };
-  // The sessions of a plan whose run still needs its treadmill speeds
-  const waitingIn = (key: Key): string[] =>
-    planOf(key)
+  // The sessions of a plan whose run still needs its treadmill speeds, and the strength that is done
+  const waitingIn = (key: Key): string[] => [
+    ...doneStrength(planOf(key)),
+    ...planOf(key)
       .weeks.flatMap((w) => w.sessions)
       .filter(
         (s) => s.kind === 'run' && waitingTreadmill.has(treadmillKey(idOf(key), plannedId(s))),
       )
-      .map((s) => s.id);
+      .map((s) => s.id),
+  ];
   // The run of an earlier import that gives its session to this one, unless the runner changed its
   // log. A sent workout is forgotten once its run is handled, so one that still has a run coming was
   // not logged from our own workout: only another app's run can hold its session. Our watch app can

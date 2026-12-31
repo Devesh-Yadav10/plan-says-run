@@ -3183,6 +3183,23 @@ describe('App', () => {
       ]);
     });
 
+    it('asks to make the change again when strength is done meanwhile', async () => {
+      const on = '2026-12-09';
+      const strength = {
+        workoutId: 'a1',
+        type: 'strength',
+        source: { bundleId: 'com.apple.health.test', name: 'Workout' },
+        start: new Date(Date.parse(noonOn(on)) - 3_600_000).toISOString(),
+        end: noonOn(on),
+        durationS: 3600,
+      };
+      await easeThenImport(
+        () => runImport.foundActivities.mockResolvedValue({ activities: [strength] }),
+        on,
+      );
+      await waitFor(() => expect(button('Apply')).toBeNull());
+    });
+
     it('still applies after a pass that found nothing new', async () => {
       await easeThenImport();
       fireEvent.click(preview().getByRole('button', { name: 'Apply' }));

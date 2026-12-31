@@ -968,6 +968,7 @@ export const EXAMPLES: Examples<Shown> = {
       rowLabel: [
         [{ session: RUN, state: 'upcoming' }, MOVED, [], 'km'],
         [{ session: STRENGTH_DAY, state: 'skipped' }, undefined, [LOGGED_RIDE], 'km'],
+        [{ session: STRENGTH_DAY, state: 'done', doneS: 3720 }, undefined, [], 'km'],
         [{ session: { ...RUN, nameId: 'easy' }, state: 'waiting' }, undefined, [], 'km'],
         [{ session: HIKE, state: 'upcoming', startTime: '9:00' }, undefined, [], 'km'],
         [{ session: TUNE_UP, state: 'upcoming' }, undefined, [], 'km'],

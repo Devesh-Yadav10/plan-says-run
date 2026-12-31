@@ -124,6 +124,7 @@ export function sessionText(f: Format): PlanText['session'] {
       raceDay: 'A verseny napja',
       tuneUp: 'Felkészülési verseny',
       strength: 'Erősítés',
+      strengthDone: 'Erősítés · teljesítve',
       activity: 'Betervezett tevékenység',
       activityDone: 'Betervezett tevékenység · teljesítve',
     },

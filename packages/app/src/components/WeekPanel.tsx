@@ -10,17 +10,20 @@ import type {
   StrengthSession,
   Week,
 } from '@plansays/engine';
-import { isTakenOver } from '@plansays/engine';
+import { doneStrengthIds, isTakenOver } from '@plansays/engine';
 import { unbroken } from '@plansays/text';
 import type { SessionState, Text } from '@plansays/text';
 import { daysOf, findSession, weekEnd } from '../lib/dates';
 import { watchDayDrag } from '../lib/dayDrag';
 import {
+  dayActivities,
   dayLabel,
   mainSession,
   sessionSeconds,
   sessionState,
+  sizeText,
   startTimeText,
+  strengthDoneIn,
 } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { activitySize, sized } from '../lib/format';
@@ -136,7 +139,7 @@ function SessionDay({
   const effort = colourless || state === 'skipped' ? undefined : dayEffort(session, profile);
   const look = now ? fillProps('plan-day plan-day-today', effort) : { className: 'plan-day' };
   const label = text.plan.session.rowLabel(
-    { session, state, startTime },
+    { session, state, startTime, doneS: strengthDoneIn(session, ctx)?.durationS },
     session.kind === 'run' ? changedForActivity(session, ctx.plan) : undefined,
     activities.map((a) => sized(a, unit)),
     unit,
@@ -163,7 +166,7 @@ function SessionDay({
         {startTime !== undefined && <span className="plan-day-note">{startTime}</span>}
         <ActivityLines activities={activities} />
       </span>
-      <span className="plan-day-size">{unbroken(text.plan.session.size(session, unit))}</span>
+      <span className="plan-day-size">{unbroken(sizeText(session, ctx, unit, text))}</span>
       <span className={done ? 'plan-day-mark plan-day-done' : 'plan-day-mark'}>
         <Icon name={done ? 'check' : 'chevron'} size={18} />
       </span>
@@ -217,7 +220,7 @@ type Drag = { id: string; from: IsoDate; days: readonly IsoDate[]; over: IsoDate
 // Drags a session to another day on the page, in its own week or one beside it, which opens the
 // preview of the move
 export function useSessionDrag(
-  { plan, ctx: { today, pendingIds }, until }: WeeksProps,
+  { plan, ctx: { today, pendingIds }, activities, until }: WeeksProps,
   { plan: wholePlan, propose }: Partial<WeeksDrag> = {},
 ) {
   const weeks = useRef<HTMLDivElement>(null);
@@ -230,13 +233,15 @@ export function useSessionDrag(
   // page only, and kept while one is dragged, as for a whole plan it takes a while
   const daysFor = useMemo(() => {
     const known = new Map<string, readonly IsoDate[]>();
+    const staying = wholePlan && [...pendingIds, ...doneStrengthIds(wholePlan, activities, today)];
     return (session: Session): readonly IsoDate[] => {
-      if (!wholePlan || (session.kind !== 'run' && session.kind !== 'strength')) return [];
-      const days = known.get(session.id) ?? moveDays(wholePlan, session, today, pendingIds, until);
+      if (!wholePlan || !staying || (session.kind !== 'run' && session.kind !== 'strength'))
+        return [];
+      const days = known.get(session.id) ?? moveDays(wholePlan, session, today, staying, until);
       known.set(session.id, days);
       return days;
     };
-  }, [wholePlan, today, pendingIds, until]);
+  }, [wholePlan, today, pendingIds, activities, until]);
   const lift = (id: string) => {
     const session = findSession(plan, id);
     if (!session) throw new Error(`No session ${id} in the plan`);
@@ -389,7 +394,7 @@ export function WeekPanel({
         {days.map((day) => {
           const sessions = week.sessions.filter((s) => s.date === day);
           const main = mainSession(sessions);
-          const own = activities.filter((a) => a.date === day);
+          const own = dayActivities(day, dayCtx);
           if (main === undefined)
             return (
               <li key={day} {...dayProps(day)}>

@@ -14,7 +14,7 @@ import {
   runById,
   stepPace,
 } from './log.js';
-import { moveSession, plannedId, relocated } from './operations.js';
+import { moveDays, moveSession, plannedId, relocated } from './operations.js';
 import { matchRecording } from './recording.js';
 import { runDaysOn } from './records.js';
 import { importRun } from './runimport.js';
@@ -498,6 +498,42 @@ describe('importRun', () => {
       expect(result.movedFrom).toEqual({ sessionId: thursday.id, date: thursday.date });
       expect(strengthOf(result.plan)).toEqual(strengthOf(plan));
       expect(undoPlan(plan, result.plan).weeks).toEqual(plan.weeks);
+    });
+
+    // Thursday and the Wednesday before and after it hold a run each, or strength, or both
+    describe('strength that is done stays on its day', () => {
+      const ofThursday = '2026-12-03-strength-1';
+      const byHand = (day: IsoDate, done: string[]) =>
+        moveSession(plan, thursday.id, day, undefined, { waiting: done }).proposed;
+
+      it.each(['2026-12-04', '2026-12-05', '2026-12-02', '2026-12-09'])(
+        'when its run moves to %s, by hand or as recorded',
+        (day) => {
+          const moved = byHand(day, [ofThursday]);
+          expect(strengthOf(moved)).toEqual(strengthOf(plan));
+          expect(runsIn(moved).some((r) => plannedId(r) === thursday.id && r.date === day)).toBe(
+            true,
+          );
+          const result = logged(plan, thursday, day, [ofThursday]);
+          expect(runById(result.plan, result.sessionId)?.date).toBe(day);
+          expect(strengthOf(result.plan)).toEqual(strengthOf(plan));
+        },
+      );
+
+      it('when a run comes to its day', () => {
+        const wednesday = '2026-12-02';
+        expect(strengthOf(byHand(wednesday, ['2026-12-02-strength-1']))).toEqual(strengthOf(plan));
+      });
+
+      it('and cannot be moved, or swapped with strength of another day', () => {
+        const move = (id: string, day: IsoDate) => () =>
+          moveSession(plan, id, day, undefined, { waiting: [ofThursday] });
+        expect(move(ofThursday, '2026-12-04')).toThrow('a logged session cannot move');
+        expect(move('2026-12-02-strength-1', '2026-12-03')).toThrow('holds a logged session');
+        const days = moveDays(plan, '2026-12-02-strength-1', undefined, [ofThursday]);
+        expect(days).not.toContain('2026-12-03');
+        expect(moveDays(plan, ofThursday, undefined, [ofThursday])).toEqual([]);
+      });
     });
 
     it('within a week, and when the runner moves it, the strength sessions still swap', () => {

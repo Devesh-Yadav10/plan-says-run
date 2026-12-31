@@ -14,7 +14,7 @@ import { workoutName } from '@plansays/text';
 import type { Text } from '@plansays/text';
 import { hasAllSpeeds } from '@plansays/training';
 import { sessionsOn } from '../lib/dates';
-import { mainSession, sessionState, startTimeText } from '../lib/dayState';
+import { mainSession, sessionState, startTimeText, strengthDoneIn } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { factLine } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
@@ -208,8 +208,10 @@ export function DayRows({
       ? linkableRuns(plan, run, counted, takenRunIds).filter((r) => r.date === date)
       : [];
   const [first] = linkable;
-  // A planned activity is listed with the day's activities
-  const others = sessions.filter((s) => s !== main && s.kind !== 'activity');
+  // A planned activity is listed with the day's activities, and so is strength once it is done
+  const others = sessions.filter(
+    (s) => s !== main && s.kind !== 'activity' && !strengthDoneIn(s, ctx),
+  );
   const usesOpenGym = ctx.strengthApp !== undefined && date >= ctx.today;
   const inOpenGym = usesOpenGym
     ? others.filter((s): s is StrengthSession => s.kind === 'strength')

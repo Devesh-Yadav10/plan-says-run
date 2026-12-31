@@ -98,7 +98,8 @@ function checkedActivity(plan: Plan, activity: PlannedActivity, today: IsoDate):
   return { date, type, minutes, ...(effort !== undefined && { effort }) };
 }
 
-// `waiting`: ids of runs that are done but not logged yet; they stay as they are
+// `waiting`: ids of runs that are done but not logged yet, and of strength that is done; they stay
+// as they are
 export function addActivity(
   plan: Plan,
   activity: PlannedActivity,
@@ -115,6 +116,7 @@ export function addActivity(
     withSession(recorded, checked),
     checked,
     (date) => date >= today && !done.has(date),
+    waiting,
   );
   const proposal = checkedProposal(plan, placed);
   return { ...proposal, warnings: [...warnings, ...proposal.warnings] };
@@ -177,6 +179,7 @@ function resolved(
   plan: Plan,
   activity: PlannedActivity,
   within: (date: IsoDate) => boolean,
+  waiting: readonly string[] = [],
 ): { readonly plan: Plan; readonly warnings: Reason[] } {
   let work = plan;
   const { vdot } = plan.profile;
@@ -211,7 +214,7 @@ function resolved(
   for (const key of keys) {
     const run = runFor(key);
     if (!isEasable(work, run.id, from)) continue;
-    const outcome = cleared(work, run, from, within);
+    const outcome = cleared(work, run, from, within, waiting);
     if (!outcome) {
       warnings.push({ code: 'ACTIVITY_CLASH_KEPT', params: reasonParams });
       continue;
@@ -247,6 +250,7 @@ function cleared(
   run: RunSession,
   from: IsoDate,
   within: (date: IsoDate) => boolean,
+  waiting: readonly string[],
 ): { readonly plan: Plan; readonly how: 'moved' | 'shortened' } | undefined {
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === run.id));
   if (!week) throw new Error(`run ${run.id} is in no week`);
@@ -286,7 +290,10 @@ function cleared(
     );
     if (swapped) continue;
     try {
-      return { plan: moveSession(plan, run.id, day).proposed, how: 'moved' };
+      return {
+        plan: moveSession(plan, run.id, day, undefined, { waiting }).proposed,
+        how: 'moved',
+      };
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
     }

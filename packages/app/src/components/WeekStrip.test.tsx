@@ -7,6 +7,7 @@ import { addDays, planRange, sessionsOn } from '../lib/dates';
 import { barHeight, dayLabel, sessionSeconds } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { fixturePlans, withActivity } from '../test/plans';
+import { strengthRecord } from '../test/strengthRecord';
 import { WeekStrip } from './WeekStrip';
 
 const text = textFor('en');
@@ -124,6 +125,13 @@ describe('WeekStrip', () => {
       `var(--effort-${both.effort})`,
       'var(--ink)',
     ]);
+  });
+
+  it('gives a done strength session a check, and says its recorded time', () => {
+    const ctx = ctxOn(both.date, { activities: [strengthRecord(both.date)] });
+    show(both.date, ctx);
+    const button = screen.getByRole('button', { name: /, Strength 1 h 02, done$/ });
+    expect(bars(button).map(hasCheck)).toEqual([false, true]);
   });
 
   it('draws an easy run with strides in the easy colour', () => {

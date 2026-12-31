@@ -242,6 +242,12 @@ button.chart-week {
     grid-template-columns: calc(32 * var(--u)) 40px minmax(0, 1fr) auto 18px;
     column-gap: 6px;
   }
+
+  /* Hours above minutes, where both have a unit */
+  .plan-day-size:not(:lang(en)) {
+    width: min-content;
+    text-align: right;
+  }
 }
 
 .plan-day-today {

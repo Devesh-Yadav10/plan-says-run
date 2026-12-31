@@ -115,6 +115,7 @@ describe('PreviewBook', () => {
       label: 'Move',
       categories: ['plan'],
       base,
+      doneStrength: [],
       createdAt: at,
     });
   const book = () => {

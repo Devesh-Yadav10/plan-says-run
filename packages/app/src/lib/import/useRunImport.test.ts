@@ -1300,6 +1300,13 @@ describe('useRunImport', () => {
       expect(order(store.dispatch)).toBeLessThan(order(plugin.markHandled));
     });
 
+    it('saves found activities before the runs, so a run that moves leaves done strength', async () => {
+      plugin.foundActivities.mockResolvedValue({ activities: [nativeActivity] });
+      mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(order(store.dispatch)).toBeLessThan(order(store.dispatchRuns));
+    });
+
     it('does not acknowledge activities when saving them failed', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       plugin.foundActivities.mockResolvedValue({ activities: [nativeActivity] });

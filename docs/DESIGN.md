@@ -294,7 +294,7 @@ Seven days, Mon–Sun, each with a bar over its date number.
 | To come | 40% |
 | Run skipped or missed | outline only |
 | Race or tune-up in the past | full colour; the goal race gets a check once its result is saved |
-| Strength | a 10 pt `ink` bar, under the run's if there is one; 40% when still to come, never done or missed |
+| Strength | a 10 pt `ink` bar, under the run's if there is one; 40% when still to come, 16 pt with a check in `bg` once done, never missed |
 | Rest | a thin `line` |
 | Outside the plan | nothing |
 
@@ -498,7 +498,8 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - **Race and tune-up:** name and distance, with a flag. A race shows goal, fitness today and
     estimated finish; a tune-up its target.
   - **Strength only:** a neutral panel with type, minutes and intensity. With openGym the title is the
-    workout's name, "PSR Legs".
+    workout's name, "PSR Legs". Once it is done: "Strength · done" and a check above, and the recorded
+    time and heart rate in place of minutes and intensity.
   - **With a start time:** the time stands after the words above the title, "Plan says threshold ·
     18:00", until the session is done, recorded or skipped; a missed one keeps it. The day's other session, a
     planned activity and the next run under a rest day show theirs in their quiet line. The week
@@ -513,6 +514,9 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
     app, or how many there are. Its sheet is the one of the workout page, with the runs of that day only.
   - The day's other session, such as strength after the run. With openGym it is a panel of its own under
     the others, with the workout's name.
+  - **Strength is done** once Health has a strength workout on its day; it can't be ticked by hand. It then
+    stands in the list of the day's activities, once, with a check, "Done · 112 bpm" and the recorded time,
+    and the rows for openGym go. The longest workout of the day counts, others stay in the list.
   - **openGym,** when it is chosen, on a strength day from today on: **Open openGym**, and under it the
     link "Haven't imported it yet?", which opens Strength. The button is primary right under
     the panel of a day with strength only, and quiet under the strength row on a day with a run. Above it,
@@ -567,7 +571,7 @@ Plan shows one week. The other weeks, the plans, the paces and the changes have 
     when you come Back to Plan, and is forgotten after another tab.
   - **A row per day:** weekday, shape, name and size, then a check when done, else a chevron. Under the
     name: "Skipped", "Missed", "Recorded" for a run that waits for its treadmill speeds, the type and
-    intensity of strength, or a tune-up's target. A start time has its own line under that, in the
+    intensity of strength, or a tune-up's target. Strength that is done has its recorded time as its size. A start time has its own line under that, in the
     same style.
   - **Today's row** is filled with the day's effort colour; on a day with strength, rest or a skipped
     run with `inset`.
@@ -708,7 +712,8 @@ Plan shows one week. The other weeks, the plans, the paces and the changes have 
 - **Strength:** the checklist, then why. With openGym: the workout's name in the hero, its exercises in
   place of the checklist, then the button and the link of Today from today on. In a light week the line
   about one set less stands above the exercises. The next plan has them without the button and the link.
-  A past day and a past plan keep the checklist, as the choice can be newer.
+  A past day and a past plan keep the checklist, as the choice can be newer. Once it is done: the recorded
+  time and heart rate in the hero, and no button, link or More.
 - **Past and next plans:** the same page without actions.
 - **Not built yet:** open warm-up, track mode, pace targets on/off (changes update the shape and
   resend to the watch), the AI's briefing (no persona, no avatar), notes, "Send again" and "Open in

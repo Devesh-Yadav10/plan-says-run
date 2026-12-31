@@ -62,6 +62,18 @@ export const ACTIVITIES: readonly ActivityRecord[] = [
   },
 ];
 
+// On the day of the week's upper body session
+export const STRENGTH_RECORD: ActivityRecord = {
+  id: 'strength-1',
+  source,
+  start: `${TODAY}T17:00:00Z`,
+  end: `${TODAY}T18:02:00Z`,
+  date: TODAY,
+  type: 'strength',
+  durationS: 3720,
+  avgHr: 112,
+};
+
 // The data as the tests think of it; a plan without a given next gets the follower the app builds
 export type Fixture = {
   today?: IsoDate;

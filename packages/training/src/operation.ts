@@ -11,6 +11,7 @@ import {
   changeStyle,
   changeUnit,
   clearHotDay,
+  doneStrengthIds,
   easeBackIn,
   easeForActivity,
   easeOff,
@@ -34,6 +35,7 @@ import type {
   HotDay,
   HrSetting,
   IsoDate,
+  Plan,
   PlanRequest,
   PlannedActivity,
   Proposal,
@@ -55,6 +57,7 @@ import type { ChainState } from './plan.js';
 import type { ImportInput } from './runImport.js';
 import type { StartTime } from './startTimes.js';
 import type { StrengthApp } from './strengthApp.js';
+import { isAtLeast } from './version.js';
 
 // What the runner asked for, before it gets its undo entry (the preview works on this)
 export type PlanChangeBody =
@@ -163,6 +166,24 @@ export const makeOperation = <B extends OperationBody>(
   engineVersion: ENGINE_VERSION,
 });
 
+// The first engine version whose moves leave strength that is done on its day
+const KEEPS_STRENGTH = '0.8.18';
+
+// The waiting sessions of an operation, with the strength of the plan that is done. An operation of
+// an older version has none, so that it gives what it gave when it was made
+export const stayingIn = (
+  plan: Plan,
+  { activities }: Pick<TrainingDocument, 'activities'>,
+  {
+    today,
+    waiting,
+    engineVersion,
+  }: { today: IsoDate; waiting: readonly string[]; engineVersion: string },
+): readonly string[] =>
+  isAtLeast(engineVersion, KEEPS_STRENGTH)
+    ? [...waiting, ...doneStrengthIds(plan, activities, today)]
+    : waiting;
+
 export function chainOf(doc: TrainingDocument): ChainState {
   if (doc.chain === undefined) throw new NoPlanError();
   return doc.chain;
@@ -178,27 +199,30 @@ export function namingOperation<T>(op: Operation['op'], run: () => T): T {
   }
 }
 
-// The preview, and the first step of applying
+// The preview, and the first step of applying. engineVersion: of the operation, when it is made already
 export const proposalOf = (
   doc: TrainingDocument,
   body: PlanChangeBody,
   at: { today: IsoDate },
   waiting: readonly string[],
-): Proposal => namingOperation(body.op, () => proposed(doc, body, at, waiting));
+  engineVersion: string = ENGINE_VERSION,
+): Proposal => namingOperation(body.op, () => proposed(doc, body, at, waiting, engineVersion));
 
 function proposed(
   doc: TrainingDocument,
   body: PlanChangeBody,
   { today }: { today: IsoDate },
   waiting: readonly string[],
+  engineVersion: string,
 ): Proposal {
   const chain = chainOf(doc);
   const { plan } = chain.current;
+  const staying = () => stayingIn(plan, doc, { today, waiting, engineVersion });
   const next = chain.next?.plan;
   switch (body.op) {
     case 'moveSession':
       return moveSession(plan, body.args.sessionId, body.args.toDate, chainEnd(plan, next), {
-        waiting,
+        waiting: staying(),
       });
     case 'shortenSession':
       return shortenSession(plan, body.args.sessionId, body.args.target, today, waiting);
@@ -224,7 +248,7 @@ function proposed(
           code: 'activity-after-plan',
         });
       }
-      return addActivity(plan, body.args.activity, today, waiting);
+      return addActivity(plan, body.args.activity, today, staying());
     case 'removeActivity':
       return removeActivity(plan, body.args.sessionId, today);
     case 'hotDay':

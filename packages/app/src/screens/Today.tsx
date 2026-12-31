@@ -177,7 +177,9 @@ export const Today: FC<{
   const main = mainSession(sessionsOn(shown, date));
   const runId = main && logFor(shown, main.id)?.runId;
   const workout =
-    main?.kind === 'strength' ? sessionWorkout(shown, main, strengthApp, today) : undefined;
+    main?.kind === 'strength' && sessionState(main, ctx) !== 'done'
+      ? sessionWorkout(shown, main, strengthApp, today)
+      : undefined;
   return (
     <div className="today columns">
       <ScreenHeader

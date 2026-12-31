@@ -2,7 +2,6 @@ import {
   InvalidRequestError,
   distanceMetres,
   isTakenOver,
-  logFor,
   plannedKph,
   resolveZones,
   runDaysOn,
@@ -24,6 +23,7 @@ import { changeNote } from '@plansays/training';
 import type { PlanChangeBody } from '@plansays/training';
 import { historyOf, planOf, unitOf } from './data.js';
 import { contextOf, sharedNote } from './operation.js';
+import { statusOf, statusText } from './status.js';
 import { strengthDay } from './strength.js';
 import { READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
@@ -69,27 +69,18 @@ export function goalText(
   };
 }
 
-const statusOf = (plan: Plan, s: Session): 'done' | 'skipped' | 'planned' =>
-  logFor(plan, s.id)?.status ?? 'planned';
-
-function statusText(plan: Plan, s: Session): string {
-  const log = logFor(plan, s.id);
-  if (!log) return 'planned';
-  if (isTakenOver(s)) return `${log.status}, from the plan before`;
-  return log.status === 'skipped' && log.skipReason ? `skipped (${log.skipReason})` : log.status;
-}
-
-const sessionData = (text: Text, plan: Plan, s: Session, unit: DistanceUnit) => ({
+const sessionData = (ctx: CoachContext, plan: Plan, s: Session, unit: DistanceUnit) => ({
   id: s.id,
   date: s.date,
   kind: s.kind,
   nameId: s.kind === 'run' ? s.nameId : null,
-  line: sessionLine(text, s, unit),
-  status: statusOf(plan, s),
+  line: sessionLine(ctx.text, s, unit),
+  ...statusOf(ctx, plan, s),
   takenOver: isTakenOver(s),
 });
 
-function overview({ data, text }: CoachContext): ToolResult {
+function overview(ctx: CoachContext): ToolResult {
+  const { data, text } = ctx;
   const { format } = text;
   const { today } = data;
   const todayLine = `Today is ${format.date(today, 'long')}.`;
@@ -160,7 +151,7 @@ function overview({ data, text }: CoachContext): ToolResult {
       runDays: days.availableDays,
       longRunDay: days.longRunDay,
       runsPerWeek: days.runsPerWeek,
-      thisWeek: (week?.sessions ?? []).map((s) => sessionData(text, plan, s, unit)),
+      thisWeek: (week?.sessions ?? []).map((s) => sessionData(ctx, plan, s, unit)),
       next: next ? { kind: next.kind, startDate: next.startDate } : null,
     },
   };
@@ -250,7 +241,9 @@ function weekDetail(ctx: CoachContext, args: Record<string, unknown>): ToolResul
     `Week ${index} of ${lastWeek(plan)}: ${format.dateRange(week.startDate, weekEnd(week))}, ${text.phaseName[week.phase]} phase${week.isCutback ? `, ${text.plan.week.cutback}` : ''}`,
     `Planned: ${size}`,
     ...notes.map((n) => `Note: ${n}`),
-    ...week.sessions.map((s) => `${sessionLine(text, s, unit)} [${statusText(plan, s)}] (${s.id})`),
+    ...week.sessions.map(
+      (s) => `${sessionLine(text, s, unit)} [${statusText(ctx, plan, s)}] (${s.id})`,
+    ),
   ];
   return {
     text: lines.join('\n'),
@@ -264,7 +257,7 @@ function weekDetail(ctx: CoachContext, args: Record<string, unknown>): ToolResul
       plannedDistanceM: week.plannedDistanceM ?? null,
       plannedDurationS: week.plannedDurationS,
       notes,
-      sessions: week.sessions.map((s) => sessionData(text, plan, s, unit)),
+      sessions: week.sessions.map((s) => sessionData(ctx, plan, s, unit)),
     },
   };
 }
@@ -326,12 +319,13 @@ const hasZoneStep = (steps: RunSteps): boolean =>
       step.target.hrZone !== undefined,
   );
 
-function detailOf({ data, text }: CoachContext, plan: Plan, s: Session) {
+function detailOf(ctx: CoachContext, plan: Plan, s: Session) {
+  const { data, text } = ctx;
   const { format } = text;
   const unit = unitOf(data);
   const limits = resolveZones(data.doc.hr, data.healthBirthDate, data.today)?.limits;
   const why = s.why.map((r) => text.reason(r, unit));
-  const lines = [`${sessionLine(text, s, unit)} [${statusText(plan, s)}] (${s.id})`];
+  const lines = [`${sessionLine(text, s, unit)} [${statusText(ctx, plan, s)}] (${s.id})`];
   const extra: Record<string, unknown> = {};
   switch (s.kind) {
     case 'run': {
@@ -375,7 +369,7 @@ function detailOf({ data, text }: CoachContext, plan: Plan, s: Session) {
   return {
     text: lines.join('\n'),
     data: {
-      ...sessionData(text, plan, s, unit),
+      ...sessionData(ctx, plan, s, unit),
       why,
       whyCodes: s.why.map((r) => r.code),
       ...extra,

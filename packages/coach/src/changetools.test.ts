@@ -42,6 +42,7 @@ import type { CoachData, Grants } from './data.js';
 import {
   ACTIVITIES,
   ENGLISH,
+  STRENGTH_RECORD,
   TAKEN_OVER_ON,
   TODAY,
   noPlanData,
@@ -838,6 +839,16 @@ describe('apply_change', () => {
       const replayed = applyOperation(d.doc, JSON.parse(JSON.stringify(applied.operation))).doc;
       expect(replayed, name).toEqual(applyOperation(d.doc, applied.operation).doc);
     }
+  });
+
+  it('refuses a preview made before strength of the plan was done', () => {
+    const ctx = context(data);
+    call(ctx, 'move_session', { sessionId: TEMPO, toDate: '2026-12-11' });
+    const { doc } = ctx.data;
+    ctx.data = { ...ctx.data, doc: { ...doc, activities: [...doc.activities, STRENGTH_RECORD] } };
+    expect(call(ctx, 'apply_change', { preview_id: 'id-1' }).text).toBe(
+      'preview_id: was made on a plan that has changed since; preview the change again',
+    );
   });
 
   it('refuses a second preview made on the plan the first one changed', () => {

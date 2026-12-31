@@ -144,6 +144,12 @@
   height: 10px;
 }
 
+/* Room for its check, which is on ink and not on an effort colour */
+.week-bar-strength.week-bar-done {
+  height: 16px;
+  color: var(--bg);
+}
+
 .week-rest {
   flex: none;
   width: 100%;

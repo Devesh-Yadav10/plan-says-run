@@ -266,6 +266,7 @@ describe("a session's panel and page", () => {
       raceDay: 'A verseny napja',
       tuneUp: 'Felkészülési verseny',
       strength: 'Erősítés',
+      strengthDone: 'Erősítés · teljesítve',
       activity: 'Betervezett tevékenység',
       activityDone: 'Betervezett tevékenység · teljesítve',
     });

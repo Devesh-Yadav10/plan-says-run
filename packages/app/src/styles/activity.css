@@ -230,6 +230,19 @@
   grid-template-columns: 44px minmax(0, 1fr) auto 18px;
 }
 
+/* On the narrowest phones the words need the room: hours above minutes, where both have a unit */
+@media (width < 340px) {
+  .planned-row {
+    column-gap: 8px;
+  }
+
+  .planned-row .past-run-distance:not(:lang(en)) {
+    width: min-content;
+    text-align: right;
+    white-space: normal;
+  }
+}
+
 /* With large text: without the shape, and distance, time and pace under the name */
 :root[data-rows='stacked'] .past-run-row {
   grid-template-columns: minmax(0, 1fr);

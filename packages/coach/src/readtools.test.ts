@@ -29,6 +29,7 @@ import {
   ACTIVITIES,
   ENGLISH as text,
   RUNS,
+  STRENGTH_RECORD,
   midweekPlan,
   noPlanData,
   raceData,
@@ -414,6 +415,19 @@ describe('fitness, profile and strength tools', () => {
     expect(ids?.length).toBeGreaterThan(0);
     const { data } = call(raceData({ plan, today: '2026-12-28' }), 'strength_week');
     expect(data).toMatchObject({ week: 1, sessions: ids?.map((id) => ({ id })) });
+  });
+
+  it('strength_week says which sessions are done, with the recorded time', () => {
+    const data = raceData({ activities: [STRENGTH_RECORD] });
+    const r = call(data, 'strength_week');
+    expect(r.text).toContain('Wed 9 Dec: Strength · 75 min · upper body, moderate [done, 1:02:00]');
+    expect(r.text).toMatch(/Thu 10 Dec: Strength [^[]*$/m);
+    expect(r.data).toMatchObject({
+      sessions: [
+        { status: 'done', recordedS: 3720 },
+        { status: 'planned', recordedS: null },
+      ],
+    });
   });
 
   it('gives the strength checklist of a week', () => {

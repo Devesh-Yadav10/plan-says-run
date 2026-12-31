@@ -232,6 +232,14 @@ describe('labels for screen readers', () => {
     ).toBe('Thursday 26 November, 400 m reps, Moved for your hike, 8 km, planned, Walk 8.02 km');
   });
 
+  it('names a done strength session by its recorded time', () => {
+    const done = { session: strength, state: 'done', doneS: 3720 } as const;
+    expect(words.dayLabel(strength.date, [done], [], 'km')).toMatch(/, Strength 1 h 02, done$/);
+    expect(words.rowLabel(done, undefined, [], 'km')).toMatch(
+      /, Strength, .*, moderate, 1 h 02, done$/,
+    );
+  });
+
   it('says how hard the parts of a session are', () => {
     expect(words.effortShape([2])).toBe('Effort shape: easy');
     expect(words.effortShape([1, 2, 3, 4, 5])).toBe(

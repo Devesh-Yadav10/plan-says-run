@@ -135,6 +135,7 @@ export function sessionText(f: Format, plural: Plural) {
       raceDay: 'Race day',
       tuneUp: 'Tune-up',
       strength: 'Strength',
+      strengthDone: 'Strength · done',
       activity: 'Planned activity',
       activityDone: 'Planned activity · done',
     },

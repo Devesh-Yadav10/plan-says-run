@@ -25,8 +25,8 @@ import type {
 } from './types.js';
 import { watchWorkout } from './watch.js';
 
-// Moves the session to the day it was run. waiting: ids of sessions done on a treadmill whose speeds
-// are still to be typed; they stay on their day, as a logged session does. until: as in moveSession
+// Moves the session to the day it was run. waiting, until: as in moveSession, but the session itself
+// can be one that waits
 export function onRunDay(
   plan: Plan,
   session: RunSession,
@@ -41,7 +41,10 @@ export function onRunDay(
   if (hasRun && week !== weekOn(plan, session.date)) return { plan, session };
   let target: Plan;
   try {
-    target = moveSession(plan, session.id, runDate, until, { recorded: true }).proposed;
+    target = moveSession(plan, session.id, runDate, until, {
+      recorded: true,
+      waiting: waiting.filter((id) => id !== session.id),
+    }).proposed;
   } catch (e) {
     if (!(e instanceof InvalidRequestError)) throw e;
     // The day cannot take the session (a race, a tune-up, out of range): the run still counts, on

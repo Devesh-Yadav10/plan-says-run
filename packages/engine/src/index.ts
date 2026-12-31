@@ -238,3 +238,5 @@ export { periodVolume, shiftPeriod } from './runvolume.js';
 export type { PeriodVolume, VolumeBucket, VolumePeriod, VolumeRun } from './runvolume.js';
 export { activityDone, addActivity, placeActivity, removeActivity } from './plannedactivity.js';
 export type { PlannedActivity } from './plannedactivity.js';
+export { doneStrengthIds, strengthDone } from './strengthdone.js';
+export type { StrengthDone } from './strengthdone.js';

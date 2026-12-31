@@ -20,6 +20,7 @@ import {
   InvalidRequestError,
   STANDARD_DISTANCES,
   distanceMetres,
+  doneStrengthIds,
   isTakenOver,
   linkableRuns,
   logFor,
@@ -56,7 +57,7 @@ import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
-import { startTimeText } from '../lib/dayState';
+import { sessionState, startTimeText, strengthDoneIn } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { factLine } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
@@ -107,8 +108,8 @@ function Why({ session, hero }: { session: Session; hero: SessionHero }) {
   return <TextPanel title={text.plan.session.page.why} texts={texts} />;
 }
 
-// back: the plan's page
-type ReadOnly = { readOnly?: { back: string } | undefined };
+// back: the plan's page; archivedOn: the day a past plan was left
+type ReadOnly = { readOnly?: { back: string; archivedOn?: IsoDate } | undefined };
 
 // notices: the app-wide warnings, shown under the hero
 type Notices = { notices?: ReactNode };
@@ -133,7 +134,7 @@ type Link = {
   onLink: (link: RunLinkRequest) => string;
 };
 
-// The stored activities, which make a planned one done
+// The stored activities, which make planned strength and activities done
 type Activities = { activities: readonly ActivityRecord[] };
 
 type Watch = { watch: WatchState; onTurnOn: () => void };
@@ -182,6 +183,7 @@ function Page({
   >();
   const close = () => setSheet(undefined);
   const movable = session.kind === 'run' || session.kind === 'strength' ? session : undefined;
+  const staying = [...ctx.pendingIds, ...doneStrengthIds(plan, ctx.activities ?? [], today)];
   const timed = typeof sheet === 'object' ? sheet.startTimeOf : session;
   const time = startTimeOf({ startTimes }, timed);
   return (
@@ -201,8 +203,9 @@ function Page({
             startTimeText(session, { ...ctx, startTimes }, text),
           )}
           action={
-            // Whatever else can change, a start time can be set
+            // Whatever else can change, a start time can be set, but not once strength is done
             !readOnly &&
+            !strengthDoneIn(session, ctx) &&
             canSetStartTime(plan, session, today) && (
               <IconButton
                 icon="more"
@@ -224,7 +227,7 @@ function Page({
           plan={plan}
           session={session}
           today={today}
-          pendingIds={ctx.pendingIds}
+          pendingIds={staying}
           {...(until !== undefined && { until })}
           onMove={() => setSheet('move')}
           onShorten={() => setSheet('shorten')}
@@ -239,7 +242,7 @@ function Page({
           plan={plan}
           session={movable}
           today={today}
-          pendingIds={ctx.pendingIds}
+          pendingIds={staying}
           {...(until !== undefined && { until })}
           propose={propose}
           onMoved={(id) => go({ name: 'workout', id }, date, { replace: true })}
@@ -293,13 +296,14 @@ function RunPage({
   setTreadmill,
   pendingTreadmill,
   runs,
+  activities,
   counted,
   takenRunIds,
   onLink,
   watch,
   onTurnOn,
   ...page
-}: PageProps & Indoor & Link & Watch & { run: RunSession; onLog: OnLog }) {
+}: PageProps & Activities & Indoor & Link & Watch & { run: RunSession; onLog: OnLog }) {
   const unit = useUnit();
   const text = useText();
   const words = text.plan.session;
@@ -313,7 +317,7 @@ function RunPage({
   const record = runs.find((r) => r.id === log?.runId);
   // A workout of the plan before was done, also when its run is gone
   const isDone = isTakenOver(run);
-  const ctx = { plan, today, pendingIds };
+  const ctx = { plan, today, pendingIds, activities };
   const hero = useSessionHero(run, ctx, record, mode);
   // An open session can be linked before its day, to a run made earlier
   const started = today >= run.date;
@@ -535,18 +539,22 @@ type InApp = { strengthApp?: StrengthApp | undefined };
 function StrengthPage({
   session,
   strengthApp,
+  activities,
   ...page
-}: PageProps & InApp & { session: StrengthSession }) {
+}: PageProps & InApp & Activities & { session: StrengthSession }) {
   const { plan, date, today, readOnly } = page;
   const { openGym } = useText();
-  const ctx = { plan, today, pendingIds: [], strengthApp };
+  const until = readOnly?.archivedOn ?? today;
+  const ctx = { plan, today: until, pendingIds: [], strengthApp, activities };
   const hero = useSessionHero(session, ctx, undefined);
   const workout = sessionWorkout(plan, session, strengthApp, today);
   return (
     <Page {...page} session={session} ctx={ctx} hero={hero}>
       {workout?.oneSetLess && <p className="body">{openGym.oneSetLess}</p>}
       <StrengthBlock items={workout?.exercises ?? strengthChecklist(plan, session.id)} />
-      {workout && !readOnly && <OpenGymActions workout={workout} date={date} />}
+      {workout && !readOnly && sessionState(session, ctx) !== 'done' && (
+        <OpenGymActions workout={workout} date={date} />
+      )}
       <Why session={session} hero={hero} />
     </Page>
   );
@@ -630,6 +638,7 @@ export const Workout: FC<
           setTreadmill={setTreadmill}
           pendingTreadmill={pendingTreadmill}
           runs={runs}
+          activities={activities}
           counted={counted}
           takenRunIds={takenRunIds}
           onLink={onLink}
@@ -649,7 +658,14 @@ export const Workout: FC<
         />
       );
     case 'strength':
-      return <StrengthPage {...page} session={session} strengthApp={strengthApp} />;
+      return (
+        <StrengthPage
+          {...page}
+          session={session}
+          strengthApp={strengthApp}
+          activities={activities}
+        />
+      );
     case 'activity':
       return <ActivityPage {...page} session={session} activities={activities} />;
     case undefined:

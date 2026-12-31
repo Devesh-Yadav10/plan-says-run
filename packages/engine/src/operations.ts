@@ -841,6 +841,7 @@ function movers(
   session: Movable,
   toDate: IsoDate,
   recorded: boolean,
+  waiting: readonly string[],
 ): { readonly going: readonly Movable[]; readonly returning: readonly Movable[] } {
   const on = (date: IsoDate): Movable[] =>
     (weekOn(plan, date)?.sessions ?? []).filter(
@@ -854,11 +855,16 @@ function movers(
   const returning = otherRun ? plannedWith(otherRun, there) : [];
   // A day holds one strength session, so where both days have one, they move together or not at all
   const isStrength = (s: Movable): boolean => s.kind === 'strength';
+  const runsOnly = (day: readonly Movable[]): Movable[] => day.filter((s) => !isStrength(s));
+  // Strength that is done stays on its day, and the other day's then has no place to swap with
+  const isStrengthDone = [...here, ...there].some((s) => isStrength(s) && waiting.includes(s.id));
+  if (session.kind === 'run' && isStrengthDone) {
+    return { going: runsOnly(going), returning: runsOnly(returning) };
+  }
   const strengthsMeet =
     here.some(isStrength) && there.some(isStrength) && [...going, ...returning].some(isStrength);
   // Only the runner swaps sessions across weeks
   if (strengthsMeet && recorded && weekOn(plan, session.date) !== weekOn(plan, toDate)) {
-    const runsOnly = (day: readonly Movable[]): Movable[] => day.filter((s) => !isStrength(s));
     return { going: runsOnly(going), returning: runsOnly(returning) };
   }
   const moving = (day: readonly Movable[], chosen: readonly Movable[]): Movable[] =>
@@ -942,7 +948,7 @@ function dayRefusal(
   if (target.sessions.some((s) => s.kind === 'tuneUp' && s.date === toDate)) {
     return new InvalidRequestError('toDate', 'is a tune-up race day', { code: 'move-on-tune-up' });
   }
-  const { going, returning } = movers(plan, session, toDate, recorded);
+  const { going, returning } = movers(plan, session, toDate, recorded, waiting);
   if (returning.some((s) => isTakenOver(s) || isDone(plan, s.id, waiting))) {
     return new InvalidRequestError('toDate', 'holds a logged session', { code: 'move-on-logged' });
   }
@@ -984,8 +990,8 @@ const totalsOf = ({ plannedDurationS, plannedDistanceM }: Week): WeekTotals => (
 
 // until: the last day the plan runs in its chain, such as an open-ended base whose follower takes
 // over mid-week. recorded: a recorded run makes the move; across weeks it then swaps no strength.
-// waiting: ids of sessions done on a treadmill whose speeds are still to be typed; they stay on their
-// day, as a logged session does
+// waiting: ids of sessions done on a treadmill whose speeds are still to be typed, and of strength
+// that is done; they stay on their day, as a logged session does
 export function moveSession(
   plan: Plan,
   sessionId: string,
@@ -1008,7 +1014,7 @@ export function moveSession(
   if (session instanceof InvalidRequestError) throw session;
   const refusal = dayRefusal(plan, session, toDate, waiting, recorded);
   if (refusal) throw refusal;
-  const { going, returning } = movers(plan, session, toDate, recorded);
+  const { going, returning } = movers(plan, session, toDate, recorded, waiting);
   const leaving: readonly Session[] = [...going, ...returning];
   const arriving = [
     ...going.map((s) => movedTo(asPlannedNow(plan, s, toDate), toDate)),

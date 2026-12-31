@@ -1,4 +1,4 @@
-import { activityDone, logFor } from '@plansays/engine';
+import { activityDone, logFor, strengthDone } from '@plansays/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -6,6 +6,7 @@ import type {
   Plan,
   RaceResult,
   Session,
+  StrengthDone,
 } from '@plansays/engine';
 import { addDays, nearDay, planRange, sessionsOn } from './dates';
 import type { SessionState, Text } from '@plansays/text';
@@ -15,7 +16,7 @@ import { sized, startTime } from './format';
 import { dayEffort } from './session';
 
 // end: the plan's last day, when the plan that follows takes over within its last week;
-// activities: the stored ones, which make a planned activity done; startTimes: of the
+// activities: the stored ones, which make planned strength and activities done; startTimes: of the
 // current plan only; strengthApp: what the strength sessions are done in, left out with the checklist
 export interface DayContext {
   plan: Plan;
@@ -32,10 +33,35 @@ const MIN_SCALE_S = 3600;
 const MAX_BAR = 56;
 const MIN_BAR = 10;
 
+// What a strength session was done with, once it is. Nothing after the last day a past plan was
+// followed, which is its today: such a workout belongs to the plan after it
+export const strengthDoneIn = (
+  session: Session,
+  { today, activities }: Pick<DayContext, 'today' | 'activities'>,
+): StrengthDone | undefined =>
+  session.kind === 'strength' && session.date <= today
+    ? strengthDone(session, activities ?? [])
+    : undefined;
+
+// The stored activities of a day, without the workout its planned strength was done with
+export function dayActivities(date: IsoDate, ctx: DayContext): readonly ActivityRecord[] {
+  const stored = (ctx.activities ?? []).filter((a) => a.date === date);
+  const strength = sessionsOn(ctx.plan, date).find((s) => s.kind === 'strength');
+  const done = strength && strengthDoneIn(strength, ctx);
+  return done ? stored.filter((a) => a.type !== 'strength' || done.others.includes(a)) : stored;
+}
+
+// How long a session is, or how long it took once a planned strength session is done
+export function sizeText(session: Session, ctx: DayContext, unit: DistanceUnit, text: Text) {
+  const done = strengthDoneIn(session, ctx);
+  return done ? text.format.activityTime(done.durationS) : text.plan.session.size(session, unit);
+}
+
 // Races, tune-ups, strength and planned activities cannot be logged, so they are never missed
 export function sessionState(s: Session, ctx: DayContext): SessionState {
   if (s.kind === 'race' && ctx.goalResult !== undefined) return 'done';
   if (s.kind === 'activity' && activityDone(s, ctx.activities ?? [])) return 'done';
+  if (strengthDoneIn(s, ctx)) return 'done';
   if (s.kind === 'run') {
     const log = logFor(ctx.plan, s.id);
     if (log) return log.status;
@@ -140,6 +166,7 @@ export function dayLabel(
           session,
           state: sessionState(session, ctx),
           startTime: startTimeText(session, ctx, text),
+          doneS: strengthDoneIn(session, ctx)?.durationS,
         }))
       : isOutside(date, ctx)
         ? 'outsidePlan'

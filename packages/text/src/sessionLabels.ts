@@ -14,11 +14,12 @@ import type { Format } from './format.js';
 import { namedByDistance, sessionSize, titleHasLength } from './sessionSize.js';
 import type { Unbroken } from './sessionSize.js';
 
-// startTime: as format.timeOfDay
+// startTime: as format.timeOfDay; doneS: how long it took, in place of what was planned
 type DaySession = {
   readonly session: Session;
   readonly state: SessionState;
   readonly startTime?: string | undefined;
+  readonly doneS?: number | undefined;
 };
 // An activity from Health
 type Logged = { readonly type: ActivityType; readonly amount: Amount };
@@ -63,6 +64,9 @@ export function sessionLabels(f: Format, words: SessionWords) {
     if (state === 'done') return effort ? doneWithEffort[effort] : done;
     return effort ? plannedWithEffort[effort] : planned;
   };
+
+  const sizeInLabel = ({ session, doneS }: DaySession, unit: DistanceUnit): string =>
+    doneS === undefined ? size(session, unit) : f.activityTime(doneS);
 
   const loggedActivity = ({ type, amount }: Logged, unit: DistanceUnit): string =>
     'metres' in amount
@@ -127,10 +131,10 @@ export function sessionLabels(f: Format, words: SessionWords) {
           ? [words.restInLabel]
           : day === 'outsidePlan'
             ? [words.outsidePlanInLabel]
-            : day.flatMap(({ session: s, state, startTime }) => [
-                `${sessionName(s, unit)} ${size(s, unit)}`,
-                ...startInLabel(startTime),
-                ...stateInLabel(state),
+            : day.flatMap((d) => [
+                `${sessionName(d.session, unit)} ${sizeInLabel(d, unit)}`,
+                ...startInLabel(d.startTime),
+                ...stateInLabel(d.state),
               ]);
       return [f.date(date, 'full'), ...facts, ...logged.map((a) => loggedActivity(a, unit))].join(
         ', ',
@@ -138,17 +142,18 @@ export function sessionLabels(f: Format, words: SessionWords) {
     },
     // For screen readers: one session with its note. changed: why its run was moved or shortened
     rowLabel: (
-      { session: s, state, startTime }: DaySession,
+      day: DaySession,
       changed: ForActivity | undefined,
       logged: readonly Logged[],
       unit: DistanceUnit,
     ): string => {
+      const { session: s, state, startTime } = day;
       const note = noteInLabel(s, state, changed);
       return [
         f.date(s.date, 'full'),
         sessionName(s, unit),
         ...(note === undefined ? [] : [note]),
-        size(s, unit),
+        sizeInLabel(day, unit),
         ...startInLabel(startTime),
         // An activity's note says its state already
         ...(s.kind === 'activity' ? [] : stateInLabel(state)),

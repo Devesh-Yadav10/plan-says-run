@@ -89,6 +89,12 @@ export function withCopies(
   return new Set([...ids, ...nodes.filter((n) => groups.has(groupOf(n))).map((n) => n.run.id)]);
 }
 
+// The runs in groups: each with its copies
+export function copyGroups<T extends TimedRun>(runs: readonly T[]): T[][] {
+  const { nodes, groupOf } = groupCopies(runs);
+  return [...new Set(nodes.map(groupOf))].map(({ members }) => members.map((n) => n.run));
+}
+
 // The copy to count of each run, by the id of every copy
 export function bestCopies<T extends CountableRun>(runs: readonly T[]): ReadonlyMap<string, T> {
   const { nodes, bestOf } = bestOfGroups(runs);

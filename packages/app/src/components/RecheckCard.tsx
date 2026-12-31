@@ -55,7 +55,7 @@ export function heldOn(before: TrainingDocument, after: TrainingDocument, op: Op
     }
     return {
       kind: 'proposal',
-      proposal: proposalOf(before, op, { today: op.today }, op.waiting),
+      proposal: proposalOf(before, op, { today: op.today }, op.waiting, op.engineVersion),
       ...(op.op === 'changeStrength' && { strength: op.args.change.strength }),
     };
   } catch (e) {

@@ -118,6 +118,8 @@ both.
   - A strength session planned with a run moves along with it, so leg day follows the tempo. One that
     only shares the day since a move stays.
   - A day holds one strength session: when both days have one and one of them moves, they swap.
+  - Strength that is done stays on its day when a run moves from or to it, by hand or as recorded.
+    Undo puts everything back where it was before the change.
 
 **The two ways to do a strength day**
 - **Checklist (built in):** a list of exercises with sets and reps or times, such as "Back squat

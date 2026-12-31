@@ -43,6 +43,7 @@ import {
   withTreadmillLogs,
   withTuneUp,
 } from '../test/plans';
+import { strengthRecord } from '../test/strengthRecord';
 import { takenDoc } from '../test/takeover';
 import { Workout } from './Workout';
 
@@ -1725,7 +1726,8 @@ describe('a workout of the plan before', () => {
 
 describe('a strength session in openGym', () => {
   const UPPER = '2026-12-16-strength-1';
-  const LEGS = '2026-12-24-strength-1';
+  const LEGS_DAY = '2026-12-24';
+  const LEGS = `${LEGS_DAY}-strength-1`;
   const strengthApp = { app: 'openGym', experience: 'some' } as const;
   const showStrength = (id: string, more: Partial<ComponentProps<typeof Workout>> = {}) =>
     render(
@@ -1776,6 +1778,26 @@ describe('a strength session in openGym', () => {
       ),
     );
     expect([openButton(), importLink()]).toEqual([null, null]);
+  });
+
+  it('shows what was recorded once it is done, without the actions', () => {
+    showStrength(LEGS, { today: LEGS_DAY, activities: [strengthRecord(LEGS_DAY)] });
+    expect(title()).toBe('PSR Legs');
+    expect(kicker()).toBe('Strength · done');
+    expect(figures()).toEqual(['Time 1 h 02', 'Heart rate 112 bpm']);
+    expect(moveButton()).toBeNull();
+    expect(items().length).toBeGreaterThan(1);
+    expect([openButton(), importLink()]).toEqual([null, null]);
+  });
+
+  it('is done in a past plan up to the day it was left', () => {
+    const activities = [strengthRecord(LEGS_DAY)];
+    const past = { activities, today: '2026-12-30' };
+    showStrength(LEGS, { ...past, readOnly: { back: '#/past', archivedOn: LEGS_DAY } });
+    expect(kicker()).toBe('Strength · done');
+    cleanup();
+    showStrength(LEGS, { ...past, readOnly: { back: '#/past', archivedOn: '2026-12-23' } });
+    expect(kicker()).toBe('Strength');
   });
 
   it('has no actions on a read-only page', () => {

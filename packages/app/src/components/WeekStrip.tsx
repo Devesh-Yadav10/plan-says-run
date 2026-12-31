@@ -43,9 +43,10 @@ function Bar({ session, longest, ctx }: { session: Session; longest: number; ctx
             : `var(--effort-${dayEffort(session, ctx.plan.profile)})`,
         height: barHeight(sessionSeconds(session), longest),
       };
+  const strengthClass = state === 'done' ? 'week-bar-strength week-bar-done' : 'week-bar-strength';
   return (
     <span
-      className={`week-bar week-bar-${barLook(state)}${isStrength ? ' week-bar-strength' : ''}`}
+      className={`week-bar week-bar-${barLook(state)}${isStrength ? ` ${strengthClass}` : ''}`}
       style={style}
     >
       {state === 'done' && <Icon name="check" size={16} />}

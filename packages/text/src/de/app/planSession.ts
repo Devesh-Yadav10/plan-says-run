@@ -122,6 +122,7 @@ export function sessionText(f: Format): PlanText['session'] {
       raceDay: 'Wettkampftag',
       tuneUp: 'Testwettkampf',
       strength: 'Krafttraining',
+      strengthDone: 'Krafttraining · erledigt',
       activity: 'Geplante Aktivität',
       activityDone: 'Geplante Aktivität · erledigt',
     },

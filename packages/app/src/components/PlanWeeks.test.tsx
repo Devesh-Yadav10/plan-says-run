@@ -21,6 +21,7 @@ import type { DayContext } from '../lib/dayState';
 import { openPlace } from '../lib/navigation';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans, withActivity, withTuneUp } from '../test/plans';
+import { eveningRecord, strengthRecord } from '../test/strengthRecord';
 import { proposing } from '../test/propose';
 import { ActivityGlyph } from './ActivityRow';
 import { PlanWeeks } from './PlanWeeks';
@@ -98,6 +99,34 @@ const earlier = () => screen.queryByRole('button', { name: /earlier week/ });
 
 // The opened weeks are kept in the history entry
 beforeEach(() => void openPlace());
+
+describe('a strength session that is done', () => {
+  const RUN_DAY = '2026-11-26';
+  const activities = [strengthRecord(RUN_DAY)];
+
+  it.each([
+    ['this week', RUN_DAY, {}],
+    ['later that week', '2026-11-28', {}],
+    ['in a past plan', '2026-12-04', { readOnly: true }],
+  ])('has a check and the recorded time, on one row: %s', (_, today, more) => {
+    show(benchmark, today, { ...more, activities });
+    const line = row(/^Thursday 26 November, Strength, lower body, .*, 1 h 02, done$/);
+    expect(line.querySelector('.plan-day-size')?.textContent).toBe('1\u00a0h 02');
+    expect(line.querySelector('.plan-day-done')).toBeTruthy();
+    expect(screen.getAllByText(/1.h.02/)).toHaveLength(1);
+  });
+
+  it('keeps a second workout of the day in the list', () => {
+    show(benchmark, RUN_DAY, { activities: [...activities, eveningRecord(RUN_DAY)] });
+    expect(screen.getByText(/^Strength · 20.min$/)).toBeTruthy();
+  });
+
+  it('stays open after the day a past plan was left, with the workout beside it', () => {
+    show(benchmark, '2026-11-25', { readOnly: true, activities });
+    expect(row(/^Thursday 26 November, Strength, .*, 75 min, planned$/)).toBeTruthy();
+    expect(screen.getByText(/^Strength · 1.h.02$/)).toBeTruthy();
+  });
+});
 
 describe('a week', () => {
   it('heads a week with its number, dates, phase and distance', () => {
@@ -539,7 +568,7 @@ describe('dragging a session', () => {
       <PlanWeeks
         plan={plan}
         ctx={{ plan, today, pendingIds }}
-        activities={[]}
+        activities={options.activities ?? []}
         href={(id) => `#/workout/${id}`}
         drag={{ plan, propose }}
         {...(options.until !== undefined && { until: options.until })}
@@ -677,6 +706,34 @@ describe('dragging a session', () => {
         .filter(inWeek3),
     ).toEqual(['2026-12-09', '2026-12-10', '2026-12-10', '2026-12-12']);
     expect(document.querySelector('[data-drag-id*="race"]')).toBeNull();
+  });
+
+  it('strength that is done stays on its day', () => {
+    const today = '2026-12-09';
+    const strength = `[data-drag-id="${today}-strength-1"]`;
+    const { unmount } = showDraggable(benchmark, { today });
+    expect(document.querySelector(strength)).toBeTruthy();
+    unmount();
+    showDraggable(benchmark, { today, activities: [strengthRecord(today)] });
+    expect(document.querySelector(strength)).toBeNull();
+  });
+
+  it('strength cannot be dragged to a day whose strength is done', () => {
+    const today = '2026-12-09';
+    const daysOff = (activities: ActivityRecord[]) => {
+      const { unmount } = showDraggable(benchmark, { today, activities });
+      layOut();
+      const id = '[data-drag-id="2026-12-10-strength-1"]';
+      const row = document.querySelector(id) as HTMLElement;
+      const from = 200 + rows().indexOf(row) * ROW_PX + ROW_PX / 2;
+      fireEvent.mouseDown(within(row).getByRole('link'), { clientX: 100, clientY: from });
+      fireEvent.mouseMove(window, { clientX: 100, clientY: y('2026-12-12') });
+      const off = marked('off');
+      unmount();
+      return off;
+    };
+    expect(daysOff([])).not.toContain(today);
+    expect(daysOff([strengthRecord(today)])).toContain(today);
   });
 
   it('says in the week why a move is refused', () => {

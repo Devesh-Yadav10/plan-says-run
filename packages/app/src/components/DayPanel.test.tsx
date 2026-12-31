@@ -516,7 +516,7 @@ describe('DayPanel with a planned activity', () => {
     const link = within(activities()).getByRole('link', { name: /^Yoga/ });
     expect(link.getAttribute('href')).toBe(target(yoga.id, RUN_DAY));
     expect(link.textContent).toContain('Planned · easy');
-    expect(link.textContent).toContain('30 min');
+    expect(link.textContent).toContain('30\u00a0min');
     unmount();
 
     render(

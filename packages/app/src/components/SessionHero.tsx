@@ -10,11 +10,12 @@ import type {
   RunSummary,
   Session,
   ShapeBar,
+  StrengthDone,
 } from '@plansays/engine';
 import { workoutName } from '@plansays/text';
 import type { Mode, Text } from '@plansays/text';
 import { shapeBars } from '@plansays/training';
-import { sessionState } from '../lib/dayState';
+import { sessionState, strengthDoneIn } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { dayEffort, mainPaceParts, otherReasons, purposeOf } from '../lib/session';
 import { sessionWorkout } from '../lib/openGym/workouts';
@@ -78,6 +79,16 @@ function recordedFigures(
       : [{ label: figure.heartRate, value: text.format.heartRateParts(hr) }]),
   ];
 }
+
+const doneFigures = (
+  { durationS, avgHr }: StrengthDone,
+  { format, plan: { session } }: Text,
+): Figure[] => [
+  { label: session.figure.time, value: format.activityTimeParts(durationS) },
+  ...(avgHr === undefined
+    ? []
+    : [{ label: session.figure.heartRate, value: format.heartRateParts(Math.round(avgHr)) }]),
+];
 
 // In two rows, as the three figures don't fit beside each other on a small phone
 const raceFigures = (
@@ -172,13 +183,15 @@ export function useSessionHero(
       };
     case 'strength': {
       const workout = sessionWorkout(ctx.plan, session, ctx.strengthApp, ctx.today);
+      const done = strengthDoneIn(session, ctx);
       return {
-        kicker: words.kicker.strength,
+        kicker: done ? words.kicker.strengthDone : words.kicker.strength,
+        ...(done && { mark: 'check' }),
         title: workout ? workoutName(workout.id) : words.strengthTitle[session.type],
         // The name of a workout is the same in every language, so it breaks at no syllable
         ownWords: workout === undefined,
-        sub: words.strengthLength(session),
-        figures: [],
+        ...(!done && { sub: words.strengthLength(session) }),
+        figures: done ? [doneFigures(done, text)] : [],
       };
     }
     case 'activity': {

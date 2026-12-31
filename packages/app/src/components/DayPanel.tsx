@@ -1,22 +1,30 @@
+import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import type {
   ActivityRecord,
   ActivitySession,
+  ActivityType,
   IsoDate,
   RunSummary,
   Session,
+  StrengthSession,
 } from '@plansays/engine';
+import { unbroken, workoutName } from '@plansays/text';
 import { nextRunAfter, sessionsOn } from '../lib/dates';
 import {
+  dayActivities,
   dayTitle,
   mainSession,
   planSays,
   restLine,
   sessionState,
+  sizeText,
   startTimeText,
+  strengthDoneIn,
 } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { factLine } from '../lib/format';
+import { sessionWorkout } from '../lib/openGym/workouts';
 import { toHash } from '../lib/route';
 import { dayEffort } from '../lib/session';
 import { nameClass } from '../lib/ownWords';
@@ -27,6 +35,9 @@ import { HeroBody, useSessionHero } from './SessionHero';
 import { EffortPanel, fillProps } from './ui/EffortPanel';
 import { Icon } from './ui/Icon';
 import { Panel } from './ui/Panel';
+
+// What the day's activities list of the plan: other sports, and strength once it is done
+type Listed = ActivitySession | StrengthSession;
 
 const workoutHref = (session: { id: string }, date: IsoDate) =>
   toHash({ name: 'workout', id: session.id }, date);
@@ -77,16 +88,46 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
   );
 }
 
-// A planned activity under the day's run, linking to its page
-function PlannedRow({ ctx, session }: { ctx: DayContext; session: ActivitySession }) {
+type Planned = {
+  name: string;
+  className: string;
+  type: ActivityType;
+  notes: (string | undefined)[];
+};
+
+// What a row shows of a planned activity, or of strength that is done
+function usePlanned(session: Listed, ctx: DayContext): Planned {
   const unit = useUnit();
   const text = useText();
-  const state = sessionState(session, ctx);
-  const done = state === 'done';
-  const note = factLine(
-    text.plan.session.activityNote(state, session.effort),
-    startTimeText(session, ctx, text),
-  );
+  const words = text.plan.session;
+  const own = {
+    name: text.sessionName(session, unit),
+    className: nameClass('past-run-name', session),
+  };
+  if (session.kind === 'activity') {
+    const said = words.activityNote(sessionState(session, ctx), session.effort);
+    return {
+      ...own,
+      type: session.type,
+      notes: [factLine(said, startTimeText(session, ctx, text))],
+    };
+  }
+  const avgHr = strengthDoneIn(session, ctx)?.avgHr;
+  const heartRate =
+    avgHr === undefined ? undefined : text.format.unbroken.heartRate(Math.round(avgHr));
+  const said = factLine(words.state.done, heartRate);
+  const workout = sessionWorkout(ctx.plan, session, ctx.strengthApp, ctx.today);
+  return workout
+    ? { name: workoutName(workout.id), className: 'past-run-name', type: 'strength', notes: [said] }
+    : { ...own, type: 'strength', notes: [words.note(session), said] };
+}
+
+// A planned activity under the day's run, or strength that is done, linking to its page
+function PlannedRow({ ctx, session }: { ctx: DayContext; session: Listed }) {
+  const unit = useUnit();
+  const text = useText();
+  const { name, className, type, notes } = usePlanned(session, ctx);
+  const done = sessionState(session, ctx) === 'done';
   return (
     <li>
       <a
@@ -94,16 +135,22 @@ function PlannedRow({ ctx, session }: { ctx: DayContext; session: ActivitySessio
         href={workoutHref(session, session.date)}
       >
         <span className="activity-glyph">
-          <ActivityGlyph type={session.type} />
+          <ActivityGlyph type={type} />
         </span>
         <span className="past-run-main">
-          <span className={nameClass('past-run-name', session)}>
-            {text.sessionName(session, unit)}
-          </span>{' '}
-          {note !== undefined && <span className="past-run-date">{note}</span>}
+          <span className={className}>{name}</span>
+          {notes.map(
+            (note) =>
+              note !== undefined && (
+                <Fragment key={note}>
+                  {' '}
+                  <span className="past-run-date">{note}</span>
+                </Fragment>
+              ),
+          )}
         </span>{' '}
         <span className="past-run-stats">
-          <span className="past-run-distance">{text.plan.session.size(session, unit)}</span>
+          <span className="past-run-distance">{unbroken(sizeText(session, ctx, unit, text))}</span>
         </span>
         <span className={done ? 'plan-day-mark plan-day-done' : 'plan-day-mark'}>
           <Icon name={done ? 'check' : 'chevron'} size={18} />
@@ -119,7 +166,7 @@ function Activities({
   logged,
 }: {
   ctx: DayContext;
-  planned: readonly ActivitySession[];
+  planned: readonly Listed[];
   logged: readonly ActivityRecord[];
 }) {
   const { activities } = useText().plan.today;
@@ -160,8 +207,11 @@ export function DayPanel({
   const own = (
     <Activities
       ctx={ctx}
-      planned={sessions.filter((s): s is ActivitySession => s !== main && s.kind === 'activity')}
-      logged={(ctx.activities ?? []).filter((a) => a.date === date)}
+      planned={sessions.filter(
+        (s): s is Listed =>
+          s !== main && (s.kind === 'activity' || strengthDoneIn(s, ctx) !== undefined),
+      )}
+      logged={dayActivities(date, ctx)}
     />
   );
   // A day of a planned activity alone is no running day either, so the next run shows under it

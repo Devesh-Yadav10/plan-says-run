@@ -254,8 +254,6 @@ export function useRunImport({
         return { handled: [], failed: true };
       }
     }
-    // Always, so an activity recorded earlier is not acknowledged before its write reached the disk
-    await flushStorage([ACTIVITIES_KEY]);
     return { handled, failed: false };
   }, []);
 
@@ -384,13 +382,16 @@ export function useRunImport({
       localToday(new Date()),
       recordOnlyRef.current(),
     );
+    // Before the runs: one that moves its session leaves strength that is done on its day
+    const activities = await saveActivityPass();
     const input = followingChanges(gathered, read, docRef.current());
     // Read now, as a plan can be made or ended while the runs are read
     let imported: Awaited<ReturnType<typeof importIntoPlan>> | undefined;
     if (health === 'connect' && docRef.current().chain === undefined) await recordFound(input.runs);
     else imported = await importIntoPlan(input);
     const completed = await completeRuns(late);
-    const activities = await saveActivityPass();
+    // Always, so an activity recorded earlier is not acknowledged before its write reached the disk
+    if (!activities.failed) await flushStorage([ACTIVITIES_KEY]);
     // Android's own check tells about runs. A notification that cannot be posted must not hold back
     // the acknowledgement
     const notices =
