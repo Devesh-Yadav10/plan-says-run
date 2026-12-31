@@ -16,9 +16,10 @@ import type {
 
 const registered = vi.hoisted(() => [] as string[]);
 vi.mock('@capacitor/core', () => ({
-  registerPlugin: (name: string) => {
+  // As in a browser: the web version when there is one
+  registerPlugin: (name: string, versions?: { web?: object }) => {
     registered.push(name);
-    return {};
+    return versions?.web ?? {};
   },
 }));
 
@@ -31,6 +32,7 @@ it('registers RunImport next to WatchScheduler', async () => {
     CalendarSync,
     RunChecks,
     LiveRun,
+    OpenLink,
   } = await import('./index');
   expect(WatchScheduler).toBeDefined();
   expect(RunImport).toBeDefined();
@@ -39,6 +41,7 @@ it('registers RunImport next to WatchScheduler', async () => {
   expect(CalendarSync).toBeDefined();
   expect(RunChecks).toBeDefined();
   expect(LiveRun).toBeDefined();
+  expect(OpenLink).toBeDefined();
   expect(registered).toEqual([
     'WatchScheduler',
     'RunImport',
@@ -47,7 +50,13 @@ it('registers RunImport next to WatchScheduler', async () => {
     'CalendarSync',
     'RunChecks',
     'LiveRun',
+    'OpenLink',
   ]);
+});
+
+it('opens no link in a browser', async () => {
+  const { OpenLink } = await import('./index');
+  await expect(OpenLink.open({ url: 'opengym://home' })).resolves.toEqual({ opened: false });
 });
 
 it('describes a Workout-app run without a plan id, with its track', () => {

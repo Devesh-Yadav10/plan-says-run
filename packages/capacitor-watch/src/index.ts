@@ -397,3 +397,14 @@ export interface LiveRunPlugin {
 }
 
 export const LiveRun = registerPlugin<LiveRunPlugin>('LiveRun');
+
+export interface OpenLinkPlugin {
+  // Opens a link of openGym or an https link outside the app. opened: false when nothing on the phone
+  // can open it, so for openGym when it isn't installed. Rejects with code 'invalidLink' for any other link
+  open(options: { url: string }): Promise<{ opened: boolean }>;
+}
+
+// Not on Android yet. A browser can't tell whether another app opened, so there it opens nothing
+export const OpenLink = registerPlugin<OpenLinkPlugin>('OpenLink', {
+  web: { open: () => Promise.resolve({ opened: false }) } satisfies OpenLinkPlugin,
+});
