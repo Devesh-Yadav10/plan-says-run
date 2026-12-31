@@ -3,6 +3,31 @@
 What is new in each release of Plan Says Run, newest first, and how to update to it.
 In a version like 1.2.3, the last number goes up for fixes, the middle one for something new, and the first one when you have to do something by hand beyond the normal update.
 
+## 1.6.0 - 2026-12-31
+
+Your strength training, guided by openGym. Plan Says Run plans the workouts around your runs, and openGym takes you through them.
+
+### New
+
+- **Strength workouts in openGym (iPhone and Android).** [openGym](https://opengym.ch) is a free and open-source app for strength training. Choose it when you set up a plan, or on Plan under "Strength" for a plan that is already running. You get a few ready workouts for your equipment, your experience and your time. Send each one to openGym with a tap and add it there. On strength days, Today says which one to do.
+- **Supersets.** Some smaller exercises come in pairs in openGym, so you spend less time resting. The heavy lifts keep their full rest.
+- **Done by itself (iPhone and Android).** When Apple Health or Health Connect has a strength workout on a strength day, that session is ticked, with your time and heart rate. It works with any app that saves there, and with the checklist too.
+- **Change your strength training in a running plan.** Session length, days, equipment, focus, or no strength at all: pick the Monday it starts from, and see the change before it applies. Your runs stay as they are.
+- **Better strength weeks.** Four sessions a week now include two leg days and upper body, where your days allow it. The plan never puts two leg days next to each other, core takes half an hour at most, and the last two days before your race are free of strength. A plan that is running keeps its sessions until you change it.
+
+openGym can't replace a workout you added before. If one changes, add the new one and delete the old one in openGym.
+
+### Updating
+
+Update phone and server together, on the same day, and the server first. Until the server is updated, changes you make in the new app wait on the phone. If you have no server, just update the app.
+
+1. [Back up](https://github.com/akosbeke/plan-says-run/blob/v1.6.0/docs/SELF_HOSTING.md#back-up) your server first. You need the backup if you ever want to go back, because an older version can't open the updated data.
+2. [Update](https://github.com/akosbeke/plan-says-run/blob/v1.6.0/docs/SELF_HOSTING.md#update) the server.
+3. On an iPhone, [build the app again](https://github.com/akosbeke/plan-says-run/blob/v1.6.0/docs/SELF_HOSTING.md#build-the-iphone-app). If you have an Apple Watch, [put the app on it](https://github.com/akosbeke/plan-says-run/blob/v1.6.0/docs/SELF_HOSTING.md#the-app-on-your-apple-watch) too.
+4. On Android, [download the new version and install it over the old one](https://github.com/akosbeke/plan-says-run/blob/v1.6.0/docs/INSTALL_ANDROID.md#update).
+
+Your data moves over by itself, and backup files you saved earlier still work.
+
 ## 1.5.0 - 2026-12-30
 
 Small things around the watch app and your own server.
