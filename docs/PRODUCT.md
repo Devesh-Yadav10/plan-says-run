@@ -137,8 +137,12 @@ both.
     a light version for light weeks and one for race week. No new exercises per phase, so there is
     little to add and progress stays visible. The names are the same in every language.
   - The exercises follow focus, equipment, length and lifting experience (new to it, some, regular). A
-    past injury leaves out the jumps. In a light week, a workout without a light version is done with
+    past injury leaves out the jumps. Biceps and triceps come together or not at all. In a light week, a workout without a light version is done with
     one set less.
+  - **Supersets** save time where neither exercise needs full strength: rear shoulder with side raises,
+    biceps with triceps, standing with seated calf raises, the hip adduction machine with the Pallof
+    press. Only when both are in the workout, and never heavy lifts, jumps, holds or work on one leg.
+    There is no setting for them, and the checklist has none.
   - **Sent by link:** a tap opens the workout in openGym, where the runner adds it with one more. A
     phone only, as a browser can't open openGym. Plan Says Run knows what it sent, not whether it was
     added. A workout that has changed since has to be deleted in openGym by hand.

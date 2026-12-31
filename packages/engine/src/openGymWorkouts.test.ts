@@ -40,6 +40,29 @@ const PER_SIDE =
     ' ',
   );
 const HOLDS = '0133 0463 0715 1246 2910 3714 7557'.split(' ');
+// What may be done in turns, written out from the spec by exercise
+const SUPERSETS = [
+  // Rear shoulder and side raises
+  '11060 0334',
+  '0383 0334',
+  '0378 0334',
+  // Biceps and triceps
+  '0294 0200',
+  '0315 0194',
+  '0294 0430',
+  '0313 0430',
+  '0313 0333',
+  // Standing and seated calf raises
+  '0605 0594',
+  '1373 0594',
+  '1373 1379',
+  '0417 1379',
+  '1373 4900',
+  // Hip adduction machine and Pallof press
+  '0598 4193',
+];
+const BICEPS = ['0294', '0313', '0315'];
+const TRICEPS = ['0129', '0194', '0200', '0333', '0430'];
 const AT_HOME = { none: BODY_WEIGHT, dumbbells: [...BODY_WEIGHT, ...DUMBBELL] };
 
 function requestWith(over: Partial<StrengthPrefs> = {}, injuryHistory = false): PlanRequest {
@@ -50,6 +73,11 @@ function requestWith(over: Partial<StrengthPrefs> = {}, injuryHistory = false): 
     strength: { ...base.strength, ...over },
   };
 }
+
+const setup = (over: Partial<StrengthPrefs>): StrengthPrefs => ({
+  ...benchmarkRequest().strength,
+  ...over,
+});
 
 const idsOf = (workout: ReturnType<typeof strengthWorkout>) =>
   workout.exercises.map((e) => e.openGymId as string);
@@ -104,6 +132,29 @@ describe.each(CASES)('strength workouts with $name', ({ request, experience }) =
     else if (minutes >= 45) expect(jumps).not.toEqual([]);
   });
 
+  it('has biceps only with triceps', () => {
+    for (const { id, exercises } of workouts) {
+      const has = (ids: readonly string[]) => exercises.some((e) => ids.includes(e.openGymId));
+      if (equipment === 'none') expect(has(BICEPS), id).toBe(false);
+      else expect(has(BICEPS), id).toBe(has(TRICEPS));
+    }
+  });
+
+  it('does two exercises in turns only where neither is heavy, a jump, on one leg or a hold', () => {
+    for (const { id, exercises } of workouts) {
+      const pairs = exercises.flatMap(({ pair }) => pair ?? []);
+      expect(pairs, id).toEqual([...new Set(pairs)].flatMap((pair) => [pair, pair]));
+      expect([...new Set(pairs)], id).toEqual([1, 2, 3].slice(0, pairs.length / 2));
+      for (const [i, first] of exercises.entries()) {
+        const second = exercises[i + 1];
+        if (first.pair === undefined || first.pair !== second?.pair) continue;
+        expect(SUPERSETS, id).toContain(`${first.openGymId} ${second.openGymId}`);
+        expect([first.restS, second.restS], id).toEqual([45, 60]);
+        expect(first.sets, id).toBe(second.sets);
+      }
+    }
+  });
+
   it('needs nothing that the runner does not have', () => {
     if (equipment === 'gym') return;
     const needsMore = workouts.flatMap(idsOf).filter((id) => !AT_HOME[equipment].includes(id));
@@ -124,20 +175,20 @@ it('knows which exercises are done for each side, and which are holds', () => {
 it.each<[WorkoutId, string, string, string]>([
   [
     'legs',
-    '3650 0043 0085 2290 1060 0605 0594 0598 10859 4193',
+    '3650 0043 0085 2290 1060 0605 0594 0598 4193 10859',
     '1760 1459 0431 2471 1373 1379 4051 10859 1241 0276',
     '9070 3948 2475 1581 2473 5003 4900 4863 10859 1241',
   ],
   [
     'legsB',
     '9070 8375 0078 0599 0594 0597 0409 10859 0715 1246',
-    '4742 2960 3335 1379 2461 1373 10859 0133 0276 3714',
+    '4742 2960 3335 2461 1373 1379 10859 0133 0276 3714',
     '9070 7557 4256 3928 4900 4051 5003 10859 0715 1246',
   ],
   [
     'upper',
-    '0025 0652 0405 9698 0314 11060 0315 0194 0334 0472',
-    '0493 4318 0426 0292 1182 0383 0294 0430 0334 0276',
+    '0025 0652 0405 9698 0314 11060 0334 0315 0194 0472',
+    '0493 4318 0426 0292 1182 0383 0334 0294 0430 0276',
     '0662 11648 2921 3381 0283 3225 0129 0463 0715 3436',
   ],
   [
@@ -183,11 +234,11 @@ describe('a strength workout', () => {
         { openGymId: '0085', sets: 4, reps: 5, restS: 180 },
         { openGymId: '2290', sets: 3, reps: 8, restS: 90, perSide: true },
         { openGymId: '1060', sets: 3, reps: 8, restS: 90 },
-        { openGymId: '0605', sets: 3, reps: 12, restS: 45 },
-        { openGymId: '0594', sets: 3, reps: 12, restS: 45 },
-        { openGymId: '0598', sets: 3, reps: 12, restS: 45 },
+        { openGymId: '0605', sets: 3, reps: 12, restS: 45, pair: 1 },
+        { openGymId: '0594', sets: 3, reps: 12, restS: 60, pair: 1 },
+        { openGymId: '0598', sets: 3, reps: 12, restS: 45, pair: 2 },
+        { openGymId: '4193', sets: 3, reps: 10, restS: 60, perSide: true, pair: 2 },
         { openGymId: '10859', sets: 3, reps: 12, restS: 45 },
-        { openGymId: '4193', sets: 3, reps: 10, restS: 45, perSide: true },
       ],
     });
   });
@@ -199,12 +250,42 @@ describe('a strength workout', () => {
         { openGymId: '3650', sets: 2, reps: 5, restS: 60 },
         { openGymId: '0043', sets: 2, reps: 3, restS: 180 },
         { openGymId: '0085', sets: 2, reps: 3, restS: 180 },
-        { openGymId: '0605', sets: 2, reps: 12, restS: 45 },
-        { openGymId: '0594', sets: 2, reps: 12, restS: 45 },
-        { openGymId: '0598', sets: 2, reps: 12, restS: 45 },
-        { openGymId: '4193', sets: 2, reps: 10, restS: 45, perSide: true },
+        { openGymId: '0605', sets: 2, reps: 12, restS: 45, pair: 1 },
+        { openGymId: '0594', sets: 2, reps: 12, restS: 60, pair: 1 },
+        { openGymId: '0598', sets: 2, reps: 12, restS: 45, pair: 2 },
+        { openGymId: '4193', sets: 2, reps: 10, restS: 60, perSide: true, pair: 2 },
       ],
     });
+  });
+
+  it.each<[WorkoutId, StrengthPrefs, LiftingExperience, string[]]>([
+    ['upper', setup({ minutes: 45 }), 'regular', []],
+    ['upper', setup({ minutes: 60 }), 'regular', ['0315 0194']],
+    ['upper', setup({ minutes: 75 }), 'regular', ['11060 0334', '0315 0194']],
+    ['upperB', setup({ minutes: 60 }), 'regular', ['0313 0430']],
+    ['upperB', setup({ minutes: 75, equipment: 'dumbbells' }), 'some', ['0378 0334', '0313 0333']],
+    ['upper', setup({ minutes: 75, equipment: 'none' }), 'some', []],
+    ['legs', setup({ minutes: 45 }), 'regular', []],
+    ['legs', setup({ minutes: 60 }), 'regular', ['0605 0594']],
+    // The hip abduction machine of someone new to it has no partner
+    ['legs', setup({ minutes: 75 }), 'new', ['0605 0594']],
+    ['legs', setup({ minutes: 75, equipment: 'dumbbells' }), 'some', ['0417 1379']],
+    // Calf raises on one leg
+    ['legs', setup({ minutes: 75, equipment: 'dumbbells' }), 'regular', []],
+    ['legsB', setup({ minutes: 75 }), 'regular', []],
+    ['legsB', setup({ minutes: 75 }), 'new', ['1373 0594']],
+    ['full', setup({ minutes: 75 }), 'regular', []],
+    ['core', setup({ minutes: 30 }), 'regular', []],
+    ['raceWeek', setup({ minutes: 60 }), 'regular', []],
+  ])('does these in turns: %s, %o, %s', (id, strength, experience, supersets) => {
+    const { exercises } = strengthWorkout(requestWith(strength), experience, id);
+    const pairs = [1, 2, 3].map((n) =>
+      exercises
+        .filter((e) => e.pair === n)
+        .map((e) => e.openGymId)
+        .join(' '),
+    );
+    expect(pairs.filter((p) => p !== '')).toEqual(supersets);
   });
 
   it('leaves the least important exercises out of a light full body day', () => {
@@ -246,7 +327,7 @@ describe('a strength workout', () => {
     ['new', 'legs', '0605', { sets: 2, reps: 12, restS: 45 }],
     ['some', 'legs', '0605', { sets: 3, reps: 12, restS: 45 }],
     ['new', 'legs', '4193', { sets: 2, reps: 8, restS: 45, perSide: true }],
-    ['some', 'legs', '4193', { sets: 3, reps: 10, restS: 45, perSide: true }],
+    ['some', 'full', '4193', { sets: 3, reps: 10, restS: 45, perSide: true }],
     ['some', 'legs', '9070', { sets: 3, reps: 5, restS: 60 }],
     ['new', 'core', '0463', { sets: 2, seconds: 20, restS: 45 }],
     ['some', 'core', '0463', { sets: 3, seconds: 30, restS: 45 }],

@@ -12,9 +12,10 @@ export type Mark = 'sent' | 'changed';
 
 // Only what openGym gets, so a new field of the engine changes no print
 function exercisePrint(exercise: WorkoutExercise): string {
-  const { openGymId, sets, restS, perSide } = exercise;
+  const { openGymId, sets, restS, perSide, pair } = exercise;
   const work = 'seconds' in exercise ? `${exercise.seconds}s` : exercise.reps;
-  return [openGymId, `${sets}x${work}`, restS, ...(perSide ? ['side'] : [])].join(' ');
+  const more = [...(perSide ? ['side'] : []), ...(pair ? [`pair ${pair}`] : [])];
+  return [openGymId, `${sets}x${work}`, restS, ...more].join(' ');
 }
 const printOf = ({ exercises }: StrengthWorkout): string => exercises.map(exercisePrint).join(', ');
 

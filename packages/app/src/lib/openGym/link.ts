@@ -4,15 +4,18 @@ import { base64url } from '../base64url';
 // The easy versions: openGym plans the next normal workout as if they had not been done
 const EASY: readonly WorkoutId[] = ['legsLight', 'fullLight', 'raceWeek'];
 
+// openGym does neighbours with the same id in turns
+const SUPERSET_IDS = { 1: 'a', 2: 'b', 3: 'c' } as const;
+
 function planExercise(exercise: WorkoutExercise) {
-  const { openGymId, sets, restS, perSide } = exercise;
-  const side = perSide && { side: true };
+  const { openGymId, sets, restS, perSide, pair } = exercise;
+  const more = { ...(perSide && { side: true }), ...(pair && { sg: SUPERSET_IDS[pair] }) };
   if ('seconds' in exercise) {
-    return { id: openGymId, sets, mode: 'time', sec: exercise.seconds, restSec: restS, ...side };
+    return { id: openGymId, sets, mode: 'time', sec: exercise.seconds, restSec: restS, ...more };
   }
   // openGym counts the reps of both sides together, but the seconds of each
   const reps = perSide ? exercise.reps * 2 : exercise.reps;
-  return { id: openGymId, sets, reps, restSec: restS, ...side };
+  return { id: openGymId, sets, reps, restSec: restS, ...more };
 }
 
 // undefined where the browser can't compress this way

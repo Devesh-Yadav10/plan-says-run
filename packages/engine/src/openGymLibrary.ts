@@ -147,6 +147,20 @@ const row = (
 export type WorkoutList =
   'legs' | 'legsB' | 'upper' | 'upperB' | 'full' | 'core' | 'shortCore' | 'raceWeek';
 
+// Exercises done in turns, the first and the second, by slot. Never heavy lifts, jumps, holds or work on
+// one leg. only: where the slots also hold others that make no pair
+export const SUPERSETS: readonly {
+  readonly slots: readonly [string, string];
+  readonly bothLegs?: true;
+  readonly only?: readonly [OpenGymExerciseId, OpenGymExerciseId];
+}[] = [
+  { slots: ['rear shoulder', 'side shoulder'] },
+  { slots: ['biceps', 'triceps'] },
+  { slots: ['straight-knee calf', 'bent-knee calf'], bothLegs: true },
+  // The adduction machine and the Pallof press
+  { slots: ['inner or outer hip', 'trunk'], only: ['0598', '4193'] },
+];
+
 // Most important first: the length of the workout decides how far down it goes. Each list fills the
 // longest workout without its jump
 export const WORKOUT_ROWS: Record<WorkoutList, readonly WorkoutRow[]> = {
@@ -339,13 +353,6 @@ export const WORKOUT_ROWS: Record<WorkoutList, readonly WorkoutRow[]> = {
       ['0383', '0383', '0383'],
       ['3225', '3225', '3225'],
     ),
-    row(
-      'second push',
-      'accessory',
-      ['0493', '0314', '0314'],
-      ['1182', '0662', '0662'],
-      ['0659', '0283', '0283'],
-    ),
     row('biceps', 'small', ['0294', '0294', '0315'], ['0294', '0294', '0294'], [null, null, null]),
     row(
       'triceps',
@@ -353,6 +360,13 @@ export const WORKOUT_ROWS: Record<WorkoutList, readonly WorkoutRow[]> = {
       ['0200', '0200', '0194'],
       ['0430', '0430', '0430'],
       ['0129', '0129', '0129'],
+    ),
+    row(
+      'second push',
+      'accessory',
+      ['0493', '0314', '0314'],
+      ['1182', '0662', '0662'],
+      ['0659', '0283', '0283'],
     ),
     row(
       'side shoulder',
@@ -426,13 +440,6 @@ export const WORKOUT_ROWS: Record<WorkoutList, readonly WorkoutRow[]> = {
       ['0378', '0378', '0378'],
       ['3225', '3225', '3225'],
     ),
-    row(
-      'side shoulder',
-      'small',
-      ['0334', '0334', '0334'],
-      ['0334', '0334', '0334'],
-      [null, null, null],
-    ),
     row('biceps', 'small', ['0313', '0313', '0313'], ['0313', '0313', '0313'], [null, null, null]),
     row(
       'triceps',
@@ -440,6 +447,13 @@ export const WORKOUT_ROWS: Record<WorkoutList, readonly WorkoutRow[]> = {
       ['0430', '0430', '0430'],
       ['0333', '0333', '0333'],
       ['0129', '0129', '0129'],
+    ),
+    row(
+      'side shoulder',
+      'small',
+      ['0334', '0334', '0334'],
+      ['0334', '0334', '0334'],
+      [null, null, null],
     ),
     row(
       'side of trunk',

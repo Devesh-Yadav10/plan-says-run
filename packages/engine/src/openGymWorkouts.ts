@@ -1,5 +1,5 @@
 import { InvalidRequestError } from './errors.js';
-import { OPEN_GYM_EXERCISES, WORKOUT_ROWS } from './openGymLibrary.js';
+import { OPEN_GYM_EXERCISES, SUPERSETS, WORKOUT_ROWS } from './openGymLibrary.js';
 import type {
   LiftingExperience,
   OpenGymExerciseId,
@@ -26,6 +26,7 @@ export type WorkoutExercise = {
   readonly sets: number;
   readonly restS: number;
   readonly perSide?: true; // reps and seconds count for each side
+  readonly pair?: 1 | 2 | 3; // done in turns with the one beside it that has the same number
 } & ({ readonly reps: number } | { readonly seconds: number });
 
 export interface StrengthWorkout {
@@ -65,6 +66,8 @@ const LIGHT_MAX_EXERCISES = 7;
 const SHORT_EXERCISES = 4;
 const RACE_WEEK_SETS = 2;
 
+const PAIR_REST_S = { first: 45, second: 60 } as const;
+
 const TRAINING_ORDER: readonly WorkoutKind[] = ['jump', 'main', 'accessory', 'small', 'core'];
 
 const LIGHT_VERSION_OF = { legsLight: 'legs', fullLight: 'full' } as const;
@@ -73,6 +76,26 @@ const isLight = (id: WorkoutId): id is keyof typeof LIGHT_VERSION_OF => id in LI
 // Accessories (single leg, glute) and shin work can wait in a light week
 const inLightVersion = ({ kind, slot }: WorkoutRow): boolean =>
   kind !== 'accessory' && slot !== 'shin';
+
+interface Chosen {
+  readonly row: WorkoutRow;
+  readonly openGymId: OpenGymExerciseId;
+}
+
+// The supersets of a workout that has both exercises
+function supersetsOf(chosen: readonly Chosen[]): (readonly [Chosen, Chosen])[] {
+  return SUPERSETS.flatMap(({ slots, bothLegs, only }) => {
+    const [first, second] = slots.map((slot) => chosen.find(({ row }) => row.slot === slot));
+    if (!first || !second) return [];
+    const ids = [first.openGymId, second.openGymId];
+    if (only && ids.some((id, i) => id !== only[i])) return [];
+    const fits = ids.every((id) => {
+      const { perSide, hold }: { perSide?: true; hold?: true } = OPEN_GYM_EXERCISES[id];
+      return !hold && !(bothLegs && perSide);
+    });
+    return fits ? [[first, second] as const] : [];
+  });
+}
 
 export function strengthWorkout(
   request: PlanRequest,
@@ -108,12 +131,25 @@ export function strengthWorkout(
     const fewer = light && kind === 'main' ? LIGHT_MAIN_REPS[normal.amount] : undefined;
     return { ...common, reps: fewer ?? normal.amount };
   };
-  return {
-    id,
-    exercises: TRAINING_ORDER.flatMap((kind) =>
-      chosen.filter(({ row }) => row.kind === kind).map((e) => exerciseOf(kind, e.openGymId)),
-    ),
-  };
+  const ordered = TRAINING_ORDER.flatMap((kind) => chosen.filter(({ row }) => row.kind === kind));
+  const supersets = supersetsOf(ordered).sort(
+    ([a], [b]) => ordered.indexOf(a) - ordered.indexOf(b),
+  );
+  const exercises = ordered.flatMap((e): WorkoutExercise[] => {
+    const exercise = exerciseOf(e.row.kind, e.openGymId);
+    const at = supersets.findIndex((s) => s.includes(e));
+    const superset = supersets[at];
+    if (!superset) return [exercise];
+    // The second one stands right after the first
+    const [first, second] = superset;
+    if (e !== first) return [];
+    const pair = (at + 1) as 1 | 2 | 3;
+    return [
+      { ...exercise, restS: PAIR_REST_S.first, pair },
+      { ...exerciseOf(second.row.kind, second.openGymId), restS: PAIR_REST_S.second, pair },
+    ];
+  });
+  return { id, exercises };
 }
 
 // Four a week for overall strength has two leg days in place of core, but older plans had core there

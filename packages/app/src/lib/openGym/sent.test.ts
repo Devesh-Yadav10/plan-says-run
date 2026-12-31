@@ -60,6 +60,7 @@ it.each([
     [{ openGymId: '0043', sets: 4, seconds: 5, restS: 180 }, SPLIT_SQUAT, PLANK],
   ],
   ['another rest', [{ ...SQUAT, restS: 120 }, SPLIT_SQUAT, PLANK]],
+  ['a superset', [SQUAT, { ...SPLIT_SQUAT, pair: 1 }, { ...PLANK, pair: 1 }]],
   ['a side each', [{ ...SQUAT, perSide: true }, SPLIT_SQUAT, PLANK]],
 ] as [string, StrengthWorkout['exercises']][])(
   'marks a workout with %s as changed',

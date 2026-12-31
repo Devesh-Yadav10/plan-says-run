@@ -95,6 +95,27 @@ it.each<[WorkoutId, boolean]>([
   expect(plan.routines[0]?.excludeFromProgression).toBe(excluded ? true : undefined);
 });
 
+it('marks the exercises done in turns with the same letter, another one for each pair', async () => {
+  const upper: StrengthWorkout = {
+    id: 'upper',
+    exercises: [
+      { openGymId: '0025', sets: 4, reps: 5, restS: 180 },
+      { openGymId: '11060', sets: 3, reps: 12, restS: 45, pair: 1 },
+      { openGymId: '0334', sets: 3, reps: 12, restS: 60, pair: 1 },
+      { openGymId: '0313', sets: 3, reps: 12, restS: 45, pair: 2 },
+      { openGymId: '0333', sets: 3, reps: 12, restS: 60, perSide: true, pair: 2 },
+    ],
+  };
+  const plan = (await read(await openGymLink(upper, WORDS))) as { routines: { ex: unknown }[] };
+  expect(plan.routines[0]?.ex).toEqual([
+    { id: '0025', sets: 4, reps: 5, restSec: 180 },
+    { id: '11060', sets: 3, reps: 12, restSec: 45, sg: 'a' },
+    { id: '0334', sets: 3, reps: 12, restSec: 60, sg: 'a' },
+    { id: '0313', sets: 3, reps: 12, restSec: 45, sg: 'b' },
+    { id: '0333', sets: 3, reps: 24, restSec: 60, side: true, sg: 'b' },
+  ]);
+});
+
 it('stays under the length that openGym reads, also uncompressed', async () => {
   vi.stubGlobal('CompressionStream', undefined);
   const ids: WorkoutId[] = ['legs', 'legsB', 'full', 'upper', 'upperB', 'core'];
