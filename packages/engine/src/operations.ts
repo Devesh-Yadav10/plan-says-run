@@ -249,7 +249,19 @@ function sundayRole(w: Week, planned: Week): Role {
   const roles = [...held, ...planned.sessions.filter((s) => plannedDate(s) === sunday)]
     .filter((s): s is RunSession => s.kind === 'run')
     .map((s) => getTemplate(s.templateId).role);
-  return roles.find(isHardRole) ?? roles[0] ?? 'rest';
+  const hard = roles.find(isHardRole);
+  if (hard) return hard;
+  // A kept non-light leg session needs the same Monday gap as a quality run.
+  if (
+    held.some(
+      (s) =>
+        s.kind === 'strength' &&
+        (s.type === 'lower' || s.type === 'full') &&
+        s.intensity !== 'light',
+    )
+  )
+    return 'quality';
+  return roles[0] ?? 'rest';
 }
 
 // A plan on `days` that continues from the weeks `before` it. It is told the Sunday before its

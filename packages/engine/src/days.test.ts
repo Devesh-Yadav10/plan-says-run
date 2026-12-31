@@ -448,3 +448,34 @@ describe('changing the days after a tune-up race the week before', () => {
     expect(twice).toEqual(longRunOn(raced, 'wed'));
   });
 });
+
+it('keeps a Sunday leg session clear of hard runs in the rebuilt week', () => {
+  const request = benchmarkRequest();
+  const before = generatePlan({
+    ...request,
+    runner: {
+      ...request.runner,
+      ...days(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], 'tue', 3),
+    },
+    strength: {
+      ...request.strength,
+      enabled: true,
+      sessionsPerWeek: 1,
+      availableDays: ['sun'],
+      legDay: 'separate',
+      focus: 'running',
+      minutes: 75,
+      equipment: 'gym',
+    },
+  });
+  const { proposed } = changeDays(
+    before,
+    { from: from4, days: days(['mon', 'tue', 'thu', 'sat'], 'mon', 3) },
+    today,
+  );
+  expect(proposed.weeks.slice(0, 3)).toEqual(before.weeks.slice(0, 3));
+  expect(() => checkPlan(proposed)).not.toThrow();
+  expect(runs(proposed, from4, from4).some((r) => getTemplate(r.templateId).role === 'long')).toBe(
+    false,
+  );
+});
