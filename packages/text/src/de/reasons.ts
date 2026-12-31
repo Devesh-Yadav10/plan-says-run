@@ -119,11 +119,11 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'STRENGTH_DOWNGRADED': {
         const from = inForm(strengthNounWithIntensity(warning.params.from), 'none', 'dative');
         const to = inForm(strengthNounWithIntensity(warning.params.to), 'none', 'nominative');
-        return `${when} wird aus ${from} ${to}, damit deine harten Läufe nicht darunter leiden.`;
+        return `${when} wird aus ${from} ${to}, damit deine Beine fürs Laufen frisch bleiben.`;
       }
       case 'STRENGTH_DROPPED': {
         const strength = inForm(strengthNoun(warning.params.type), 'the', 'nominative');
-        return `${when} entfällt ${strength}, weil es an jedem Tag einem harten Lauf schaden würde.`;
+        return `${when} entfällt ${strength}, weil kein passender Tag dafür übrig ist.`;
       }
       case 'RUNS_REDUCED': {
         const { from, to } = warning.params;

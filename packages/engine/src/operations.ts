@@ -289,6 +289,7 @@ export function continued(
     strengthOn: (i) => strengthOn(plan, startOf(i)),
     ...(nextFirstHard && { nextFirstHard }),
     ...(last && {
+      weekBefore: (i) => (i === last.index + 1 ? last : undefined),
       previousSunday: (i) => {
         if (i !== last.index + 1) return undefined;
         const { longSunday } = plan.takeover?.resume ?? {};

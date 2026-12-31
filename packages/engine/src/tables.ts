@@ -549,13 +549,13 @@ export const STRENGTH_TYPES_BY_FOCUS: Record<
     1: ['full'],
     2: ['lower', 'upper'],
     3: ['lower', 'upper', 'core'],
-    4: ['lower', 'upper', 'core', 'upper'],
+    4: ['lower', 'upper', 'lower', 'upper'],
   },
   running: {
     1: ['lower'],
     2: ['lower', 'core'],
     3: ['lower', 'core', 'lower'],
-    4: ['lower', 'core', 'lower', 'core'],
+    4: ['lower', 'upper', 'lower', 'core'],
   },
 };
 export const STRENGTH_MINUTES: readonly StrengthMinutes[] = [20, 30, 45, 60, 75];
@@ -571,6 +571,11 @@ export const STRENGTH_DOWNGRADED_MINUTES = 20;
 // Minimum date difference (2 = one clear day between) from a moderate or heavy lower session to the
 // next hard day.
 export const STRENGTH_MIN_HARD_GAP_DAYS = 2;
+// Minimum date difference (2 = one clear day between) between two leg days, light ones too.
+export const STRENGTH_MIN_LEG_GAP_DAYS = 2;
+// Days right before the race without any strength.
+export const STRENGTH_RACE_FREE_DAYS = 2;
+export const STRENGTH_CORE_MAX_MINUTES = 30;
 
 // VDOT points a runner gains per week of training before the race, by level: a low and a high
 // rate, and the most they can gain in total. Newer runners improve faster and for longer.

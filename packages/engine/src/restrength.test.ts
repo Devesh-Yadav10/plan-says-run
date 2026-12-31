@@ -135,6 +135,11 @@ describe('changeStrength on every plan and setup', () => {
           );
           expect(others(proposed).weeks, setup).toEqual(others(before).weeks);
           if (strength.sessionsPerWeek === 0) continue;
+          // The new plan can have strength on the Sunday before, which the Monday after it goes by
+          if (strengthOf(wanted, addDays(from, -1), addDays(from, -1)).length > 0) {
+            expect(strengthOf(proposed, from).length, setup).toBe(strengthOf(wanted, from).length);
+            continue;
+          }
           expect(strengthOf(proposed, from), setup).toEqual(strengthOf(wanted, from));
           const said = (p: Plan) =>
             p.warnings.filter(
@@ -280,6 +285,95 @@ describe('changeStrength', () => {
   });
 });
 
+describe('legs from one week to the next', () => {
+  // Legs on Sunday, and also possible on the Monday after it: both are clear of the hard runs
+  const request = {
+    ...benchmarkRequest(),
+    runner: {
+      ...benchmarkRequest().runner,
+      availableDays: ['wed', 'fri', 'sat'],
+      longRunDay: 'fri',
+      runsPerWeek: 3,
+    },
+    strength: { ...mine, sessionsPerWeek: 1, availableDays: ['sun'], legDay: 'separate' },
+  } as const;
+  const plan = generatePlan(request);
+  const mondays = plan.weeks.filter((w) => w.index > 1 && w.index < 8).map((w) => w.startDate);
+  const legsInARow = (p: Plan) => {
+    const legs = strengthOf(p)
+      .filter((s) => s.type === 'lower' || s.type === 'full')
+      .map((s) => s.date);
+    return legs.filter((d) => legs.includes(addDays(d, 1)));
+  };
+  const anyDay = { sessionsPerWeek: 1, availableDays: ['mon', 'tue'] } as const;
+
+  it('keep a day between them where the strength choices change', () => {
+    let tried = 0;
+    for (const from of mondays) {
+      const after = changed(plan, from, anyDay, plan.request.startDate);
+      expect(legsInARow(after)).toEqual([]);
+      if (strengthOf(plan).some((s) => s.date === addDays(from, -1) && s.type === 'full')) tried++;
+    }
+    expect(tried).toBeGreaterThan(0);
+  });
+
+  it('keep a day between them where the weeks are made again', () => {
+    const unit = 'mi';
+    const on = plan.request.startDate;
+    for (const from of mondays) {
+      const later = addDays(from, 7);
+      const both = changed(
+        plan,
+        from,
+        { availableDays: WEEKDAYS, sessionsPerWeek: 4 },
+        '2026-11-23',
+      );
+      if (later >= mondayOfWeek(plan, 9)) continue;
+      const again = changeUnit(both, { from: later, unit }, on).proposed;
+      expect(legsInARow(again)).toEqual([]);
+    }
+  });
+
+  it('keep a day between them after legs that the runner moved to the Sunday', () => {
+    const on = plan.request.startDate;
+    const onMondays = generatePlan({
+      ...request,
+      strength: { ...request.strength, availableDays: ['mon'] },
+    });
+    const from = mondayOfWeek(plan, 3);
+    const legs = strengthOf(onMondays, addDays(from, -7))[0] as StrengthSession;
+    expect(legs.type).toBe('full');
+    const moved = moveSession(onMondays, legs.id, addDays(from, -1)).proposed;
+    expect(legsInARow(moved)).toEqual([addDays(from, -1)]);
+    expect(legsInARow(changeUnit(moved, { from, unit: 'mi' }, on).proposed)).toEqual([]);
+  });
+});
+
+it('changes a stored plan with core sessions of an hour, which stay so before the change', () => {
+  const fresh = generatePlan({
+    ...benchmarkRequest(),
+    strength: { ...mine, focus: 'running', minutes: 60 },
+  });
+  const stored: Plan = {
+    ...fresh,
+    weeks: fresh.weeks.map((w) => ({
+      ...w,
+      sessions: w.sessions.map((s) =>
+        isStrength(s) && s.minutes === 30 ? { ...s, minutes: 60 as const } : s,
+      ),
+    })),
+  };
+  const cores = (p: Plan, from?: IsoDate, to?: IsoDate) =>
+    new Set(
+      strengthOf(p, from, to)
+        .filter((s) => s.type === 'core' && s.minutes !== 20)
+        .map((s) => s.minutes),
+    );
+  const after = changed(stored, from5, { equipment: 'dumbbells' });
+  expect(cores(after, '', addDays(from5, -1))).toEqual(new Set([60]));
+  expect(cores(after, from5)).toEqual(new Set([30]));
+});
+
 describe('changeStrength on a plan the runner changed', () => {
   it('places strength around a moved run, which stays where it is', () => {
     let tried = 0;
@@ -325,7 +419,9 @@ describe('changeStrength on a plan the runner changed', () => {
           ] as const) {
             const plan = changed(moved, from, over);
             expect(strengthOf(plan)).toContainEqual(early);
-            expect(strengthOf(plan, from, end)).toHaveLength(mine.sessionsPerWeek - 1);
+            expect(strengthOf(plan, from, end)).toHaveLength(
+              week.sessions.filter(isStrength).length - 1,
+            );
           }
           expect(strengthOf(changed(moved, from, { enabled: false }))).toContainEqual(early);
           tried++;

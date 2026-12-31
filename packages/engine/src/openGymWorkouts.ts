@@ -8,7 +8,7 @@ import type {
   WorkoutRow,
 } from './openGymLibrary.js';
 import { strengthOf } from './records.js';
-import { STRENGTH_DOWNGRADED_MINUTES, STRENGTH_ITEMS, STRENGTH_TYPES_BY_FOCUS } from './tables.js';
+import { STRENGTH_DOWNGRADED_MINUTES, STRENGTH_ITEMS } from './tables.js';
 import type {
   IsoDate,
   Plan,
@@ -116,8 +116,16 @@ export function strengthWorkout(
   };
 }
 
+// Four a week for overall strength has two leg days in place of core, but older plans had core there
 const plansCore = ({ focus, sessionsPerWeek }: StrengthPrefs): boolean =>
-  sessionsPerWeek !== 0 && STRENGTH_TYPES_BY_FOCUS[focus][sessionsPerWeek].includes('core');
+  sessionsPerWeek >= (focus === 'running' ? 2 : 3);
+
+// The choices of its week, but as long as the session is: core is shorter than the others, and in
+// older plans it wasn't
+const strengthFor = (plan: Plan, session: StrengthSession): StrengthPrefs => ({
+  ...strengthOf(plan, session),
+  minutes: session.minutes,
+});
 
 function workoutIdOf(plan: Plan, week: Week, session: StrengthSession): WorkoutId {
   const prefs = strengthOf(plan, session);
@@ -161,7 +169,7 @@ export function strengthWorkoutOn(
 ): StrengthWorkout {
   const { week, session } = strengthDay(plan, sessionId);
   const id = workoutIdOf(plan, week, session);
-  return strengthWorkout({ ...plan.request, strength: strengthOf(plan, session) }, experience, id);
+  return strengthWorkout({ ...plan.request, strength: strengthFor(plan, session) }, experience, id);
 }
 
 // In a light week the leg workouts have a light version. These don't, so the runner does less of them
@@ -181,7 +189,7 @@ export function strengthWorkouts(
   for (const week of plan.weeks) {
     for (const s of week.sessions) {
       if (s.kind !== 'strength' || (from !== undefined && s.date < from)) continue;
-      last.set(workoutIdOf(plan, week, s), strengthOf(plan, s));
+      last.set(workoutIdOf(plan, week, s), strengthFor(plan, s));
     }
   }
   return [...last].map(([id, strength]) =>

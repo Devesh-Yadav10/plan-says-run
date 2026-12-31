@@ -113,7 +113,7 @@ describe('the workouts to add to openGym', () => {
   it('are those from today on, up to the start of the next plan', () => {
     const days = PLAN.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'strength');
     show({ today: days.at(-1)?.date ?? '' });
-    expect(labels()).toEqual(['PSR Upper 6 exercises']);
+    expect(labels()).toEqual(['PSR Race Week 4 exercises']);
     cleanup();
 
     const base = planWith({}, fixturePlans.baseOpenEnded.request);
@@ -263,7 +263,8 @@ describe('the workouts to add to openGym', () => {
 
   it('leave out those that only come after the next plan starts', () => {
     const { request: base } = fixturePlans.baseOpenEnded;
-    const plan = planWith({}, base);
+    // Only the cutback week has a hard run right after the Tuesday
+    const plan = planWith({ availableDays: ['tue', 'sat'] }, base);
     const cutback = plan.weeks.findIndex((w) => w.isCutback);
     const startDate = plan.weeks[cutback]?.startDate ?? '';
     const today = base.startDate;

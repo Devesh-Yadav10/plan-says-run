@@ -208,7 +208,7 @@ experimental: it hasn't been tried with a real watch yet.
 ## Strength and other sports
 
 - **Strength sessions.** One to four a week, from 20 to 75 minutes, for the gym, dumbbells at home or
-  no equipment. Each is a list of exercises with sets and reps.
+  no equipment. Each is a list of exercises with sets and reps. Core takes half an hour at most.
 - **Guided by openGym (iPhone or Android).** Do your strength days in
   [openGym](https://opengym.ch), a free and open-source app that guides you through the workouts. Plan
   Says Run picks the exercises for your plan, equipment and lifting experience, usually 3 to 6 workouts
@@ -218,7 +218,8 @@ experimental: it hasn't been tried with a real watch yet.
   added or taken out, from the Monday you pick. Your runs stay as they are, and you see the change before
   it applies.
 - **Leg day in the right place.** With your hard runs or on separate days, as you prefer. You choose
-  this when you set up the plan, and can change it later.
+  this when you set up the plan, and can change it later. The plan never puts two leg days next to each other,
+  and the last days before your race are free of strength.
 - **Plan another activity.** Add a hike, a ride or a ski day, and a long or hard run next to it moves
   or gets shorter.
 - **Other workouts from Apple Health (iPhone).** They show beside your runs. After a big one, it offers

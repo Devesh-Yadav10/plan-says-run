@@ -150,7 +150,7 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
         to: { type: 'core', intensity: 'light' },
         week: 5,
       },
-      'Az 5. héten közepes alsótest-erősítés helyett könnyű törzserősítés szerepel, hogy ne menjen a kemény futások rovására.',
+      'Az 5. héten közepes alsótest-erősítés helyett könnyű törzserősítés szerepel, hogy a lábad friss maradjon a futáshoz.',
     ],
     [
       {
@@ -158,17 +158,17 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
         to: { type: 'upper', intensity: 'moderate' },
         week: 10,
       },
-      'A 10. héten nehéz teljestest-erősítés helyett közepes felsőtest-erősítés szerepel, hogy ne menjen a kemény futások rovására.',
+      'A 10. héten nehéz teljestest-erősítés helyett közepes felsőtest-erősítés szerepel, hogy a lábad friss maradjon a futáshoz.',
     ],
   ],
   STRENGTH_DROPPED: [
     [
       { type: 'upper', week: 7 },
-      'A 7. héten kimarad a felsőtest-erősítés, mert bármelyik napon egy kemény futás rovására menne.',
+      'A 7. héten kimarad a felsőtest-erősítés, mert nem maradt rá megfelelő nap.',
     ],
     [
       { type: 'lower', week: 2 },
-      'A 2. héten kimarad az alsótest-erősítés, mert bármelyik napon egy kemény futás rovására menne.',
+      'A 2. héten kimarad az alsótest-erősítés, mert nem maradt rá megfelelő nap.',
     ],
   ],
   STRENGTH_PLACEMENT: [
@@ -478,13 +478,11 @@ describe('Hungarian warnings', () => {
         },
       })),
     ).toEqual([
-      'A 2. és 3. héten könnyű alsótest-erősítés helyett könnyű törzserősítés szerepel, hogy ne menjen a kemény futások rovására.',
+      'A 2. és 3. héten könnyű alsótest-erősítés helyett könnyű törzserősítés szerepel, hogy a lábad friss maradjon a futáshoz.',
     ]);
     expect(
       grouped((week) => ({ code: 'STRENGTH_DROPPED', params: { week, type: 'core' } })),
-    ).toEqual([
-      'A 2. és 3. héten kimarad a törzserősítés, mert bármelyik napon egy kemény futás rovására menne.',
-    ]);
+    ).toEqual(['A 2. és 3. héten kimarad a törzserősítés, mert nem maradt rá megfelelő nap.']);
     expect(grouped((week) => ({ code: 'RUNS_REDUCED', params: { week, from: 4, to: 3 } }))).toEqual(
       ['A 2. és 3. héten kevés a heti táv 4 elég hosszú futáshoz, ezért hetente csak 3 lesz.'],
     );

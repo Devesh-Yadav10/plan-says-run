@@ -155,7 +155,7 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
         to: { type: 'core', intensity: 'light' },
         week: 5,
       },
-      'In Woche 5 wird aus moderatem Krafttraining für den Unterkörper leichtes Krafttraining für den Rumpf, damit deine harten Läufe nicht darunter leiden.',
+      'In Woche 5 wird aus moderatem Krafttraining für den Unterkörper leichtes Krafttraining für den Rumpf, damit deine Beine fürs Laufen frisch bleiben.',
     ],
     [
       {
@@ -163,13 +163,13 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
         to: { type: 'upper', intensity: 'moderate' },
         week: 10,
       },
-      'In Woche 10 wird aus schwerem Krafttraining für den ganzen Körper moderates Krafttraining für den Oberkörper, damit deine harten Läufe nicht darunter leiden.',
+      'In Woche 10 wird aus schwerem Krafttraining für den ganzen Körper moderates Krafttraining für den Oberkörper, damit deine Beine fürs Laufen frisch bleiben.',
     ],
   ],
   STRENGTH_DROPPED: [
     [
       { type: 'upper', week: 7 },
-      'In Woche 7 entfällt das Krafttraining für den Oberkörper, weil es an jedem Tag einem harten Lauf schaden würde.',
+      'In Woche 7 entfällt das Krafttraining für den Oberkörper, weil kein passender Tag dafür übrig ist.',
     ],
   ],
   STRENGTH_PLACEMENT: [
@@ -481,11 +481,11 @@ describe('German warnings', () => {
           to: { type: 'core', intensity: 'light' },
         },
       }),
-      'In den Wochen 2 und 3 wird aus leichtem Krafttraining für den Unterkörper leichtes Krafttraining für den Rumpf, damit deine harten Läufe nicht darunter leiden.',
+      'In den Wochen 2 und 3 wird aus leichtem Krafttraining für den Unterkörper leichtes Krafttraining für den Rumpf, damit deine Beine fürs Laufen frisch bleiben.',
     ],
     [
       (week) => ({ code: 'STRENGTH_DROPPED', params: { week, type: 'core' } }),
-      'In den Wochen 2 und 3 entfällt das Krafttraining für den Rumpf, weil es an jedem Tag einem harten Lauf schaden würde.',
+      'In den Wochen 2 und 3 entfällt das Krafttraining für den Rumpf, weil kein passender Tag dafür übrig ist.',
     ],
     [
       (week) => ({ code: 'RUNS_REDUCED', params: { week, from: 4, to: 3 } }),

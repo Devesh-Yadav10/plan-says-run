@@ -102,7 +102,8 @@ describe('strengthChecklist', () => {
             }
           }
         }
-        const want = focus === 'overall' ? ['core', 'full', 'lower', 'upper'] : ['core', 'lower'];
+        const want =
+          focus === 'overall' ? ['core', 'full', 'lower', 'upper'] : ['core', 'lower', 'upper'];
         expect([...types].sort()).toEqual(want);
       }
     }
@@ -241,7 +242,7 @@ describe('strengthChecklist', () => {
   });
 
   it('keeps the checklist when a session moves within its week', () => {
-    const plan = planWith({ sessionsPerWeek: 3 }, THREE_A_WEEK);
+    const plan = planWith({ sessionsPerWeek: 4 }, ['mon', 'wed', 'thu', 'fri', 'sat']);
     const { session, week } = find(plan, (s) => s.slot === 'B');
     const used = new Set(week.sessions.map((s) => s.date));
     const free = [0, 1, 2, 3, 4, 5, 6]

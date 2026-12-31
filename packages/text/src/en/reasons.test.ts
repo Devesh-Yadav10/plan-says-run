@@ -335,7 +335,7 @@ describe('explain', () => {
 
   it('names both strength sessions of a downgrade in words', () => {
     expect(explain(SAMPLES.STRENGTH_DOWNGRADED, 'km')).toBe(
-      'Week 7: a moderate lower-body strength session became moderate core strength to protect your hard runs.',
+      'Week 7: a moderate lower-body strength session became moderate core strength to keep your legs fresh for running.',
     );
   });
 

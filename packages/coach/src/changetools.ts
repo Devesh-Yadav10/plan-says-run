@@ -620,7 +620,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
           focus: {
             type: 'string',
             enum: ['running', 'overall'],
-            description: 'running: legs and core; overall: the whole body',
+            description: 'running: mostly legs and core; overall: the whole body',
           },
           minutes: {
             type: 'integer',

@@ -8,6 +8,7 @@ import {
   hasOneSetLess,
   strengthWorkout,
   strengthWorkoutId,
+  strengthWorkoutOn,
   strengthWorkouts,
 } from './openGymWorkouts.js';
 import type { LiftingExperience } from './openGymLibrary.js';
@@ -325,6 +326,10 @@ describe('the workout of a session', () => {
     expect(idOf(SHORT, { focus: 'running', sessionsPerWeek: 2, minutes: 20 })).toBe('core');
   });
 
+  it('stays core at 20 minutes and four a week, where plans had core until the second leg day', () => {
+    expect(idOf(SHORT, { focus: 'overall', sessionsPerWeek: 4, minutes: 20 })).toBe('core');
+  });
+
   it('is race week for short core in the week of the race, also when core was planned', () => {
     expect(idOf(SHORT, {}, raceWeek)).toBe('raceWeek');
     expect(idOf(SHORT, { focus: 'running', minutes: 20 }, raceWeek)).toBe('raceWeek');
@@ -352,6 +357,30 @@ describe('the workout of a session', () => {
       'core',
     );
     expect(idOf({ type: 'upper', slot: 'A' }, {}, raceWeek)).toBe('upper');
+  });
+
+  it('is as long as the session, also a stored core session of an hour', () => {
+    const strength = { focus: 'running', minutes: 60 } as const;
+    const long = generatePlan(requestWith(strength));
+    const stored: Plan = {
+      ...long,
+      weeks: long.weeks.map((w) => ({
+        ...w,
+        sessions: w.sessions.map((s) =>
+          s.kind === 'strength' && s.minutes === 30 ? { ...s, minutes: 60 } : s,
+        ),
+      })),
+    };
+    const sizes = (plan: Plan) => {
+      const core = strengthDays(plan).find((s) => strengthWorkoutId(plan, s.id) === 'core');
+      const listed = strengthWorkouts(plan, 'some').find((w) => w.id === 'core');
+      return [
+        strengthWorkoutOn(plan, core?.id ?? '', 'some').exercises.length,
+        listed?.exercises.length,
+      ];
+    };
+    expect(sizes(long)).toEqual([4, 4]);
+    expect(sizes(stored)).toEqual([8, 8]);
   });
 
   it('refuses what is not a strength session of the plan', () => {
@@ -417,7 +446,7 @@ describe('the workouts of a plan', () => {
   ];
 
   it.each(Object.entries(RUNNERS))(
-    'needs at most seven for any strength setup: %s',
+    'needs at most eight for any strength setup: %s',
     (_, runner) => {
       for (const focus of ['overall', 'running'] as const) {
         for (const sessionsPerWeek of [1, 2, 3, 4] as const) {
@@ -434,7 +463,7 @@ describe('the workouts of a plan', () => {
               const setup = `${focus}, ${sessionsPerWeek} a week, ${legDay}`;
               expect(strengthDays(plan), setup).not.toEqual([]);
               const used = new Set(strengthDays(plan).map((s) => strengthWorkoutId(plan, s.id)));
-              expect(used.size, setup).toBeLessThanOrEqual(7);
+              expect(used.size, setup).toBeLessThanOrEqual(8);
               expect(strengthWorkouts(plan, 'some'), setup).toHaveLength(used.size);
             }
           }

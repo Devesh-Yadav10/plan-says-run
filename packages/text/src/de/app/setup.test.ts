@@ -256,7 +256,7 @@ describe('the pages of setup', () => {
       focusOption: {
         running: {
           label: 'Kraft fürs Laufen',
-          detail: 'Beine, Rumpf, Hüfte und Füße. Kein Oberkörper.',
+          detail: 'Vor allem Beine, Rumpf, Hüfte und Füße.',
         },
         overall: { label: 'Allgemeine Kraft', detail: 'Beine, Oberkörper und Rumpf.' },
       },

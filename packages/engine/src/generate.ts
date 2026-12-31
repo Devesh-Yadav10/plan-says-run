@@ -23,7 +23,7 @@ import { isHardRole, layoutWeek, qualityCount } from './skeleton.js';
 import type { Role } from './skeleton.js';
 import { SESSION_ORDER, buildRunSession, easyStepS, sessionId } from './steps.js';
 import type { SessionInput } from './steps.js';
-import { placeStrength } from './strength.js';
+import { placeStrength, strengthOnSunday } from './strength.js';
 import {
   BASE_EASY_VARIANTS,
   BASE_OPEN_ENDED_WEEKS,
@@ -75,7 +75,7 @@ import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
 // Also raised when an operation gives another result, so an older server asks for its update
-export const ENGINE_VERSION = '0.8.16';
+export const ENGINE_VERSION = '0.8.17';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;
@@ -92,6 +92,8 @@ export interface GenerateOptions {
   // The first hard day of the week after a week, by week index, where that week isn't the next one
   // made here
   readonly nextFirstHard?: (weekIndex: number) => { readonly day: Weekday | undefined } | undefined;
+  // The week that comes before a week, by week index, where that isn't the one made here
+  readonly weekBefore?: (weekIndex: number) => Week | undefined;
   // The style in effect for a week, by week index; undefined means the request's style
   readonly styleOn?: (weekIndex: number) => Style | undefined;
   // The unit in effect for a week, by week index; undefined means the request's unit
@@ -815,11 +817,12 @@ function buildWeeks(
     ceilingM = Infinity,
     previousSunday,
     nextFirstHard,
+    weekBefore,
     unitOn,
     strengthOn,
   }: { race?: RaceSession; ceilingM?: number } & Pick<
     GenerateOptions,
-    'previousSunday' | 'nextFirstHard' | 'unitOn' | 'strengthOn'
+    'previousSunday' | 'nextFirstHard' | 'weekBefore' | 'unitOn' | 'strengthOn'
   > = {},
 ): { weeks: Week[]; runReasons: Reason[]; strengthReasons: Reason[] } {
   const history: History = { quality: [], long: [] };
@@ -846,10 +849,12 @@ function buildWeeks(
     const rest = req.kind === 'recovery' ? recoveryRestRoles(req, frame.startDate) : {};
     const prefs = strengthOn?.(frame.index) ?? req.strength;
     const next = nextFirstHard?.(frame.index) ?? { day: firstHard(runWeeks[i + 1]?.roles) };
+    const before = weekBefore?.(frame.index) ?? weeks.at(-1);
     const strength = placeStrength({
       roles,
       // Week 1 has no previous run week; the lead-in never holds a long run, so nothing precedes it
       prevWeekLastRole: previousSunday?.(frame.index) ?? runWeeks[i - 1]?.roles.sun,
+      prevSundayStrength: strengthOnSunday(before),
       nextWeekFirstHard: next.day,
       prefs: {
         ...prefs,
@@ -857,7 +862,7 @@ function buildWeeks(
       },
       phase: frame.phase,
       isCutback: frame.volume?.isCutback ?? false,
-      isRaceWeek: frame.isRaceWeek,
+      raceDate: req.kind === 'race' ? req.race.date : undefined,
       weekStart: frame.startDate,
     });
     strengthReasons.push(...strength.reasons.map((r) => inWeek(r, frame.index)));

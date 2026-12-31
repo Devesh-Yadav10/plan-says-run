@@ -91,7 +91,8 @@ describe('benchmark 10K plan', () => {
     const upper = plan.weeks.flatMap((w) =>
       w.sessions.filter((s) => s.kind === 'strength' && s.type === 'upper'),
     );
-    expect(upper.length).toBe(9);
+    // None in race week
+    expect(upper.length).toBe(8);
     for (const s of upper) expect(weekdayOf(s.date)).toBe('wed');
   });
 

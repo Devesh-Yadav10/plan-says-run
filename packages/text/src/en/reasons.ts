@@ -109,15 +109,15 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
         const from = strengthLabel(warning.params.from);
         const to = strengthLabel(warning.params.to);
         return byCount(
-          `Week ${named}: a ${from} session became ${to} to protect your hard runs.`,
-          `Weeks ${named}: a ${from} session became ${to} to protect your hard runs.`,
+          `Week ${named}: a ${from} session became ${to} to keep your legs fresh for running.`,
+          `Weeks ${named}: a ${from} session became ${to} to keep your legs fresh for running.`,
         );
       }
       case 'STRENGTH_DROPPED': {
         const strength = strengthInSentence(warning.params.type);
         return byCount(
-          `Week ${named}: ${strength} was left out, as no day fits it without hurting a hard run.`,
-          `Weeks ${named}: ${strength} was left out, as no day fits it without hurting a hard run.`,
+          `Week ${named}: ${strength} was left out, as no suitable day was left for it.`,
+          `Weeks ${named}: ${strength} was left out, as no suitable day was left for it.`,
         );
       }
       case 'RUNS_REDUCED': {

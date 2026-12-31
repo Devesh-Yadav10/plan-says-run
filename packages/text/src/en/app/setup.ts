@@ -153,7 +153,7 @@ const EXPERIENCES: Record<LiftingExperience, Choice> = {
 const FOCUSES: Record<StrengthPrefs['focus'], Choice> = {
   running: {
     label: 'Strength for running',
-    detail: 'Legs, core, hips and feet. No upper body.',
+    detail: 'Mostly legs, core, hips and feet.',
   },
   overall: { label: 'Overall strength', detail: 'Legs, upper body and core.' },
 };

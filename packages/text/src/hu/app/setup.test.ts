@@ -256,7 +256,7 @@ describe('the pages of setup', () => {
       focusOption: {
         running: {
           label: 'Erősítés futáshoz',
-          detail: 'Láb, törzs, csípő és lábfej. Felsőtest nélkül.',
+          detail: 'Főleg láb, törzs, csípő és lábfej.',
         },
         overall: { label: 'Általános erősítés', detail: 'Láb, felsőtest és törzs.' },
       },

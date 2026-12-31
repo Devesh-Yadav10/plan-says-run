@@ -1,6 +1,8 @@
+import { WEEKDAYS } from './dates.js';
 import type { DayRole } from './skeleton.js';
 import { placeStrength } from './strength.js';
-import type { PhaseName, StrengthPrefs, Weekday } from './types.js';
+import type { StrengthType } from './tables.js';
+import type { IsoDate, PhaseName, StrengthPrefs, Weekday } from './types.js';
 
 type Roles = Record<Weekday, DayRole | 'race'>;
 
@@ -19,7 +21,8 @@ function run(over: {
   prefs?: Partial<StrengthPrefs>;
   phase?: PhaseName;
   isCutback?: boolean;
-  isRaceWeek?: boolean;
+  raceDate?: IsoDate;
+  prevSundayStrength?: StrengthType;
   nextWeekFirstHard?: Weekday | undefined;
   prevWeekLastRole?: DayRole | 'race';
 }) {
@@ -37,7 +40,8 @@ function run(over: {
     },
     phase: over.phase ?? 'build',
     isCutback: over.isCutback ?? false,
-    isRaceWeek: over.isRaceWeek ?? false,
+    raceDate: over.raceDate,
+    prevSundayStrength: over.prevSundayStrength,
     weekStart: '2026-12-07',
     nextWeekFirstHard: over.nextWeekFirstHard,
     prevWeekLastRole: over.prevWeekLastRole,
@@ -116,19 +120,40 @@ describe('placeStrength', () => {
     expect(run({ phase: 'taper', isCutback: true }).sessions[0]?.intensity).toBe('light');
   });
 
-  it('plans no lower or full work in race week', () => {
-    const roles: Roles = { ...benchmark, mon: 'easy', thu: 'easy', sat: 'race' };
-    const { sessions } = run({ roles, isRaceWeek: true, phase: 'taper' });
-    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'upper']);
-    expect(sessions.every((s) => s.intensity === 'light')).toBe(true);
+  const raceWeek = {
+    roles: { ...benchmark, mon: 'easy', thu: 'easy', sat: 'race' } as Roles,
+    raceDate: '2026-12-12',
+    phase: 'taper',
+  } as const;
+
+  it('plans one short core session in race week, however many the runner asks for', () => {
+    for (const focus of ['overall', 'running'] as const) {
+      for (const sessionsPerWeek of [1, 2, 3, 4] as const) {
+        const prefs = { focus, sessionsPerWeek, availableDays: WEEKDAYS, minutes: 75 } as const;
+        const { sessions } = run({ ...raceWeek, prefs });
+        expect(sessions.map((s) => [s.date, s.type, s.intensity, s.minutes])).toEqual([
+          ['2026-12-07', 'core', 'light', 20],
+        ]);
+      }
+    }
   });
 
-  it('leaves the day after the race free of strength', () => {
+  it('leaves the two days before the race free, also in the week before', () => {
+    const { sessions, reasons } = run({ ...raceWeek, prefs: { availableDays: ['thu', 'fri'] } });
+    expect(sessions).toEqual([]);
+    expect(reasons).toEqual([{ code: 'STRENGTH_DROPPED', params: { type: 'lower' } }]);
+    const before = run({
+      raceDate: '2026-12-14',
+      phase: 'taper',
+      prefs: { availableDays: ['fri', 'sat', 'sun'] },
+    });
+    expect(before.sessions.map((s) => s.date)).toEqual(['2026-12-11']);
+  });
+
+  it('leaves the day after a tune-up race free of strength', () => {
     const roles: Roles = { ...benchmark, mon: 'easy', thu: 'race', fri: 'rest', sat: 'rest' };
     const { sessions } = run({
       roles,
-      isRaceWeek: true,
-      phase: 'taper',
       prefs: { sessionsPerWeek: 2, availableDays: ['fri', 'sat'] },
     });
     expect(sessions.map((s) => s.date)).toEqual(['2026-12-12']);
@@ -194,11 +219,83 @@ describe('placeStrength', () => {
     expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'lower', 'upper']);
   });
 
-  it('adds a second upper session at four sessions per week', () => {
-    const { sessions } = run({
-      prefs: { sessionsPerWeek: 4, availableDays: ['tue', 'wed', 'thu', 'fri'] },
+  it('gives overall strength two leg and two upper sessions at four a week', () => {
+    const roles: Roles = { ...benchmark, tue: 'quality', thu: 'easy', sat: 'easy', sun: 'long' };
+    const prefs = { sessionsPerWeek: 4, availableDays: WEEKDAYS } as const;
+    const { sessions, reasons } = run({ roles: { ...roles, mon: 'easy' }, prefs });
+    expect(sessions.map((s) => [s.date, s.type, s.slot])).toEqual([
+      ['2026-12-07', 'upper', 'A'],
+      ['2026-12-08', 'lower', 'A'],
+      ['2026-12-10', 'lower', 'B'],
+      ['2026-12-11', 'upper', 'B'],
+    ]);
+    expect(reasons).toEqual([]);
+  });
+
+  it('turns a second leg session without a day into what the week has less of', () => {
+    const second = (focus: StrengthPrefs['focus'], sessionsPerWeek: 3 | 4) => {
+      const { sessions, reasons } = run({
+        prefs: { focus, sessionsPerWeek, availableDays: ['tue', 'wed', 'thu', 'fri'], minutes: 60 },
+      });
+      expect(sessions.filter((s) => s.type === 'lower')).toHaveLength(1);
+      return {
+        types: sessions.map((s) => [s.type, s.minutes].join(' ')).sort(),
+        became: reasons.map((r) => r.code === 'STRENGTH_DOWNGRADED' && r.params.to.type),
+      };
+    };
+    expect(second('running', 3)).toEqual({
+      types: ['core 30', 'lower 60', 'upper 60'],
+      became: ['upper'],
     });
-    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'lower', 'upper', 'upper']);
+    expect(second('running', 4)).toEqual({
+      types: ['core 30', 'lower 60', 'upper 60', 'upper 60'],
+      became: ['upper'],
+    });
+    expect(second('overall', 4)).toEqual({
+      types: ['core 30', 'lower 60', 'upper 60', 'upper 60'],
+      became: ['core'],
+    });
+  });
+
+  it('keeps legs off a Monday after leg work on Sunday, also light ones', () => {
+    const roles: Roles = { ...benchmark, mon: 'easy', tue: 'easy', wed: 'easy' };
+    const prefs = {
+      sessionsPerWeek: 1,
+      availableDays: ['mon', 'wed'],
+      legDay: 'separate',
+    } as const;
+    const on = (prevSundayStrength?: StrengthType) =>
+      run({ roles, prefs, phase: 'peak', ...(prevSundayStrength && { prevSundayStrength }) })
+        .sessions[0]?.date;
+    expect(on()).toBe('2026-12-07');
+    expect(on('upper')).toBe('2026-12-07');
+    expect(on('lower')).toBe('2026-12-09');
+    expect(on('full')).toBe('2026-12-09');
+  });
+
+  it('puts legs on an easy day two days clear where no hard run is on a strength day', () => {
+    const roles: Roles = { ...benchmark, mon: 'easy', tue: 'easy', wed: 'easy' };
+    const { sessions } = run({ roles, prefs: { sessionsPerWeek: 1, availableDays: ['tue'] } });
+    expect(sessions.map((s) => [s.date, s.type])).toEqual([['2026-12-08', 'full']]);
+  });
+
+  it('keeps two sessions of one type apart where the days allow it', () => {
+    const roles: Roles = { ...benchmark, thu: 'easy', sat: 'easy' };
+    const { sessions } = run({
+      roles,
+      phase: 'recovery',
+      prefs: { sessionsPerWeek: 4, availableDays: ['wed', 'thu', 'fri', 'sat'] },
+    });
+    const types = sessions.map((s) => s.type);
+    expect(types).toHaveLength(4);
+    for (const [i, type] of types.entries()) expect(types[i + 1]).not.toBe(type);
+  });
+
+  it('has core of half an hour at most', () => {
+    const core = (minutes: StrengthPrefs['minutes']) =>
+      run({ prefs: { focus: 'running', minutes } }).sessions.find((s) => s.type === 'core')
+        ?.minutes;
+    expect(([20, 30, 45, 60, 75] as const).map(core)).toEqual([20, 30, 30, 30, 30]);
   });
 
   it('plans one session a day, only on available days, sorted by date', () => {
@@ -249,7 +346,7 @@ describe('placeStrength', () => {
         },
       },
     ]);
-    const race = run({ phase: 'taper', isRaceWeek: true, isCutback: true });
+    const race = run({ ...raceWeek, isCutback: true });
     expect(race.reasons[0]).toEqual({
       code: 'STRENGTH_DOWNGRADED',
       params: {
@@ -259,12 +356,12 @@ describe('placeStrength', () => {
     });
   });
 
-  it('gives a second upper session a day before core when days are scarce', () => {
+  it('gives both upper sessions a day before what stands for the second legs', () => {
     const { sessions, reasons } = run({
       prefs: { sessionsPerWeek: 4, availableDays: ['wed', 'thu', 'fri'] },
     });
     expect(sessions.map((s) => s.type)).toEqual(['upper', 'lower', 'upper']);
-    expect(reasons).toEqual([{ code: 'STRENGTH_DROPPED', params: { type: 'core' } }]);
+    expect(reasons).toEqual([{ code: 'STRENGTH_DROPPED', params: { type: 'lower' } }]);
   });
 
   it('drops lower work when no day is free', () => {
@@ -314,27 +411,16 @@ describe('placeStrength', () => {
   });
 
   it('keeps a lone remaining lower as the A day when the other is downgraded', () => {
-    const roles: Roles = { ...benchmark, sat: 'easy' };
     const { sessions } = run({
-      roles,
       phase: 'base',
-      prefs: { focus: 'running', sessionsPerWeek: 3, availableDays: ['tue', 'thu', 'sat'] },
+      prefs: { focus: 'running', sessionsPerWeek: 3, availableDays: ['tue', 'wed', 'thu'] },
     });
     expect(sessions.filter((s) => s.type === 'lower').map((s) => s.slot)).toEqual(['A']);
-    expect(sessions.filter((s) => s.type === 'core').map((s) => s.slot)).toEqual(['A', 'B']);
   });
 
   it('builds sessions for the chosen length', () => {
     const { sessions } = run({ prefs: { minutes: 75 } });
     expect(sessions.map((s) => s.minutes)).toEqual([75, 75]);
-  });
-
-  it('caps downgraded core sessions at 20 minutes', () => {
-    const { sessions } = run({ isRaceWeek: true, prefs: { minutes: 75 } });
-    expect(sessions.map((s) => [s.type, s.minutes]).sort()).toEqual([
-      ['core', 20],
-      ['upper', 75],
-    ]);
   });
 
   it('caps every downgraded core session at 20 minutes in core-only phases', () => {
@@ -368,12 +454,12 @@ describe('placeStrength', () => {
     expect(sessions.map((s) => s.type)).toEqual(['lower']);
   });
 
-  it('gives running focus two lower and two core sessions at four a week, lowers A and B', () => {
+  it('gives running focus two lower sessions, A and B, upper and core at four a week', () => {
     const { sessions } = run({
       phase: 'base',
       prefs: { focus: 'running', sessionsPerWeek: 4, availableDays: ['tue', 'wed', 'thu', 'sat'] },
     });
-    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'core', 'lower', 'lower']);
+    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'lower', 'lower', 'upper']);
     expect(sessions.filter((s) => s.type === 'lower').map((s) => s.slot)).toEqual(['A', 'B']);
   });
 });

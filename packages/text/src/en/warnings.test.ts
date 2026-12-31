@@ -97,11 +97,11 @@ const reasons = (week: number): { [C in Reason['code']]: Extract<Reason, { code:
   ALTITUDE: { code: 'ALTITUDE', params: { metres: 2000, pct: 6, paces: true, reps: true } },
 });
 
-// What every example plan says, taken before the sentences for several weeks moved to the text package
+// What every example plan says
 const LINES: Record<string, readonly string[]> = {
   benchmark: [
     'Weekly volume stops growing at what 4 runs a week can hold without overlong easy runs. Adding a run day lets it grow further.',
-    'Week 9: a light lower-body strength session became light core strength to protect your hard runs.',
+    'Week 9: a light lower-body strength session became light core strength to keep your legs fresh for running.',
   ],
   runWalkFirstTimer: [],
   beginner5k: [
@@ -112,20 +112,19 @@ const LINES: Record<string, readonly string[]> = {
     'Weekly volume stops growing at what 3 runs a week can hold without overlong easy runs. Adding a run day lets it grow further.',
     'Week 14 is too small for 3 runs of a useful length, so it has 2.',
     'Week 14: instead of 1 hard session, your available days allow none, so no two hard days fall back to back.',
-    'Week 14: a light lower-body strength session became light core strength to protect your hard runs.',
+    'Week 14: a light lower-body strength session became light core strength to keep your legs fresh for running.',
   ],
   marathon315: [
     'Weekly volume stops growing at what 6 runs a week can hold without overlong easy runs. Adding a run day lets it grow further.',
     'Week 18 is too small for 5 runs of a useful length, so it has 2.',
     'Week 18: instead of 1 hard session, your available days allow none, so no two hard days fall back to back.',
-    'Weeks 4, 8, 12, 14 and 16–18: a light lower-body strength session became light core strength to protect your hard runs.',
-    'Weeks 6 and 10: a moderate lower-body strength session became moderate core strength to protect your hard runs.',
+    'Week 18: a light lower-body strength session became light core strength to keep your legs fresh for running.',
   ],
   firstMarathonInjury: [
     'Weekly volume grows more slowly because of your injury history.',
     'Week 16 is too small for 3 runs of a useful length, so it has 2.',
     'Weeks 2, 3 and 5–16 are too small for 1 hard session, even shortened, so they have none.',
-    'Weeks 4 and 16: a light lower-body strength session became light core strength to protect your hard runs.',
+    'Week 16: a light lower-body strength session became light core strength to keep your legs fresh for running.',
   ],
   baseOpenEnded: [],
   recoveryAfterMarathon: [],
@@ -205,10 +204,10 @@ describe('warnings', () => {
         'Weeks 2 and 3: instead of 2 hard sessions, your available days allow 1, so no two hard days fall back to back.',
       ],
       STRENGTH_DOWNGRADED: [
-        'Weeks 2 and 3: a light lower-body strength session became light core strength to protect your hard runs.',
+        'Weeks 2 and 3: a light lower-body strength session became light core strength to keep your legs fresh for running.',
       ],
       STRENGTH_DROPPED: [
-        'Weeks 2 and 3: core strength was left out, as no day fits it without hurting a hard run.',
+        'Weeks 2 and 3: core strength was left out, as no suitable day was left for it.',
       ],
       RUNS_REDUCED: ['Weeks 2 and 3 are too small for 4 runs of a useful length, so they have 3.'],
       TIME_TRIAL_SKIPPED: [

@@ -10,7 +10,7 @@ import { sameStrength, strengthOn } from './records.js';
 import { isHardRole } from './skeleton.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
-import { placeStrength } from './strength.js';
+import { placeStrength, strengthOnSunday } from './strength.js';
 import { inFreeSlot } from './takeoveragain.js';
 import { placeTuneUp } from './tuneup.js';
 import type {
@@ -55,15 +55,15 @@ export function changeStrength(
     throw new InvalidRequestError('change', 'changes nothing', { code: 'changes-nothing' });
 
   const reasons: Reason[] = [];
-  const placed: Plan = {
-    ...plan,
-    weeks: plan.weeks.map((w) => {
-      if (!isChanged(w)) return w;
-      const week = placedIn(plan, w, prefs);
+  const weeks: Week[] = [];
+  for (const w of plan.weeks) {
+    if (isChanged(w)) {
+      const week = placedIn(plan, w, prefs, strengthOnSunday(weeks.at(-1)));
       reasons.push(...week.reasons);
-      return withStrength(w, roomForMovedOut(plan, w, from, week.sessions));
-    }),
-  };
+      weeks.push(withStrength(w, roomForMovedOut(plan, w, from, week.sessions)));
+    } else weeks.push(w);
+  }
+  const placed: Plan = { ...plan, weeks };
   const isReplaced = (r: Reason): boolean =>
     (r.code === 'STRENGTH_DOWNGRADED' || r.code === 'STRENGTH_DROPPED') &&
     plan.weeks.some((w) => w.index === r.params.week && isChanged(w));
@@ -105,6 +105,7 @@ function placedIn(
   plan: Plan,
   w: Week,
   prefs: StrengthPrefs,
+  prevSundayStrength: StrengthSession['type'] | undefined,
 ): { sessions: StrengthSession[]; reasons: Reason[] } {
   const at = plan.weeks.indexOf(w);
   const [before, after] = [plan.weeks[at - 1], plan.weeks[at + 1]];
@@ -125,10 +126,11 @@ function placedIn(
     roles: rolesOf(w),
     prevWeekLastRole: before && rolesOf(before).sun,
     nextWeekFirstHard: next && WEEKDAYS.find((d) => isHardRole(next[d])),
+    prevSundayStrength,
     prefs: { ...prefs, availableDays: days.filter((d) => !isTaken(d)) },
     phase: w.phase,
     isCutback: w.isCutback,
-    isRaceWeek: w.sessions.some((s) => s.kind === 'race'),
+    raceDate: request.kind === 'race' ? request.race.date : undefined,
     weekStart: w.startDate,
   });
   // The runner knows why a trip or a tune-up race leaves no day

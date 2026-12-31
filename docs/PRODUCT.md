@@ -77,13 +77,23 @@ both.
 **Rules (engine, unit-tested)**
 - **Hard days hard, easy days easy.** Lower-body or heavy strength goes on the *same day* as a
   quality run (tempo, intervals, hills), ideally after the run or at least ~6 h apart. Recovery
-  days stay truly easy. This is the user's own pattern: legs on tempo day.
+  days stay truly easy. This is the user's own pattern: legs on tempo day. Leg work that finds no hard
+  run on a strength day goes on an easy or rest day that keeps the next rule.
 - **No heavy legs within 48 h before** the long run or the next quality session. No lower-body
   strength the day after a long run.
 - **Upper body and core** can go on easy-run days or rest days.
+- **The week by focus,** for 1 to 4 strength sessions: running is legs; legs and core; legs, core and
+  legs; legs, upper body, legs and core. Overall is full body; legs and upper body; legs, upper body and
+  core; legs, upper body, legs and upper body.
+- **At least one day between leg days,** light ones too, also from Sunday to the week after. A second leg
+  session without a day becomes upper body or core, whichever the week has less of. The first one becomes
+  20 minutes of core, and the plan says so in both cases.
+- Two sessions of the same type are kept apart where the days allow it.
+- **Core takes 30 minutes at most,** also when the runner chose longer sessions.
 - **Volume follows the plan's phases.** Strength builds in base, holds in build, gets lighter in
-  peak, is minimal in taper, and drops lower-body work in race week. In a cutback week, strength
-  is lighter too.
+  peak and is minimal in taper. In a cutback week, strength is lighter too.
+- **Race week has one short, easy session,** three days or more before the race. The last two days before
+  the race have no strength, also when they are in the week before.
 - **A strength day has a type** (lower, upper, full, core/mobility) and an intensity (light,
   moderate, heavy), so the engine can reason about it. Each day's fatigue counts both run and
   strength.

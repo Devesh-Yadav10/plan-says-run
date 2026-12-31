@@ -66,7 +66,7 @@ describe('parseOperation', () => {
   // call the kind invalid. Change both here together
   it('raises the engine version with every new kind', () => {
     expect({ version: ENGINE_VERSION, kinds: [...OPERATION_KINDS].sort() }).toEqual({
-      version: '0.8.16',
+      version: '0.8.17',
       kinds: [
         'addActivity',
         'addRunDetails',

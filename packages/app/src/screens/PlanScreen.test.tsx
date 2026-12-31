@@ -880,7 +880,7 @@ describe('the row for strength', () => {
     const { request } = baseOpenEnded;
     const base = generatePlan({
       ...request,
-      strength: { ...benchmark.request.strength, availableDays: ['tue', 'thu'] },
+      strength: { ...benchmark.request.strength, availableDays: ['tue', 'sat'] },
     } as PlanRequest);
     const startDate = base.weeks.find((w) => w.isCutback)?.startDate ?? '';
     const plan = generatePlan({ ...request, startDate });

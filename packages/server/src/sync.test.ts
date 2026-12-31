@@ -553,10 +553,16 @@ describe('an operation', () => {
       }
       const { generation, document } = await current(ada2);
       const golden = new URL('../../training/src/fixtures/format9/document.json', import.meta.url);
-      // The stored fixture stays as the engine of its time wrote it
-      const withThisEngine = (key: string, value: unknown) =>
-        key === 'engineVersion' ? ENGINE_VERSION : value;
-      expect(document).toEqual(JSON.parse(readFileSync(golden, 'utf8'), withThisEngine));
+      // The stored fixture stays as the engine of its time wrote it, which planned strength otherwise
+      const isStrength = (v: { kind?: string; code?: string }) =>
+        v.kind === 'strength' || v.code?.startsWith('STRENGTH_');
+      const comparable = (key: string, value: unknown) => {
+        if (key === 'engineVersion') return ENGINE_VERSION;
+        return Array.isArray(value) ? value.filter((v) => !isStrength(v ?? {})) : value;
+      };
+      expect(JSON.parse(JSON.stringify(document), comparable)).toEqual(
+        JSON.parse(readFileSync(golden, 'utf8'), comparable),
+      );
 
       // Another phone replays the log instead
       const log = await call('GET', `/api/operations?generation=${generation}&after=0`, ada2);

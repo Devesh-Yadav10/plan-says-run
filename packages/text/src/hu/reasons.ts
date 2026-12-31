@@ -122,11 +122,11 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       }
       case 'STRENGTH_DOWNGRADED': {
         const { from, to } = warning.params;
-        return `${when} ${strengthLabel(from)} helyett ${strengthLabel(to)} szerepel, hogy ne menjen a kemény futások rovására.`;
+        return `${when} ${strengthLabel(from)} helyett ${strengthLabel(to)} szerepel, hogy a lábad friss maradjon a futáshoz.`;
       }
       case 'STRENGTH_DROPPED': {
         const strength = strengthInSentence(warning.params.type);
-        return `${when} kimarad ${article(strength)} ${strength}, mert bármelyik napon egy kemény futás rovására menne.`;
+        return `${when} kimarad ${article(strength)} ${strength}, mert nem maradt rá megfelelő nap.`;
       }
       case 'RUNS_REDUCED': {
         const { from, to } = warning.params;
