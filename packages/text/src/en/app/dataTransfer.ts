@@ -59,6 +59,7 @@ export function restoreText(
     theme: () => 'the theme',
     language: () => 'the language',
     heartRate: () => 'the heart-rate settings',
+    strengthApp: () => 'the app for strength',
     runs: () => 'the runs',
     activities: () => 'the activities',
     pastPlans: () => 'the past plans',

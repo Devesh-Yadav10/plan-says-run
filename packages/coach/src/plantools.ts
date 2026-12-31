@@ -6,7 +6,6 @@ import {
   plannedKph,
   resolveZones,
   runDaysOn,
-  strengthChecklist,
   windowEnd,
 } from '@plansays/engine';
 import type {
@@ -25,6 +24,7 @@ import { changeNote } from '@plansays/training';
 import type { PlanChangeBody } from '@plansays/training';
 import { historyOf, planOf, unitOf } from './data.js';
 import { contextOf, sharedNote } from './operation.js';
+import { strengthDay } from './strength.js';
 import { READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import { NO_MAX_HR, runnerText, sessionLine } from './text.js';
@@ -360,11 +360,12 @@ function detailOf({ data, text }: CoachContext, plan: Plan, s: Session) {
       extra.targetTimeS = s.targetTimeS;
       break;
     case 'strength': {
-      const exercises = strengthChecklist(plan, s.id);
-      const items = exercises.map((item) => text.plan.session.strengthItem(item));
-      lines.push('Checklist:', ...items.map((i) => `  ${i}`));
-      extra.checklist = items;
-      extra.exercises = exercises;
+      const day = strengthDay(data, text, plan, s);
+      const heading = day.workout === undefined ? ['Checklist:'] : day.heading;
+      lines.push(...heading, ...day.lines.map((line) => `  ${line}`));
+      if (day.workout === undefined) extra.checklist = day.lines;
+      else extra.workout = day.workout;
+      extra.exercises = day.items;
       break;
     }
     case 'activity':

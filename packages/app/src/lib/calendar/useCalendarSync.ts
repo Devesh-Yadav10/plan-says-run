@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarSync } from '@plansays/capacitor-watch';
 import type { DistanceUnit } from '@plansays/engine';
 import type { TrainingDocument } from '@plansays/training';
+import { localToday } from '../dates';
 import { phone } from '../phone';
 import { readWriteStorage, storageHeld } from '../storage';
 import { useText } from '../text';
@@ -49,7 +50,9 @@ export function useCalendarSync(
       storage: readWriteStorage,
       events: () => {
         const { doc, unit, text } = latest.current;
-        return typeof doc === 'string' ? undefined : calendarEvents(doc, unit, text);
+        return typeof doc === 'string'
+          ? undefined
+          : calendarEvents(doc, unit, text, localToday(new Date()));
       },
     }),
   );

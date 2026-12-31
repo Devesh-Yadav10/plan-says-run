@@ -108,7 +108,7 @@ function hasOwnPlan(doc: TrainingDocument): boolean {
 export function exampleFingerprint(doc: TrainingDocument): string | undefined {
   const race = findRace(doc);
   if (!race) return undefined;
-  const { chain, pastPlans, runs, activities, hr, startTimes } = doc;
+  const { chain, pastPlans, runs, activities, hr, startTimes, strengthApp } = doc;
   return contentHash({
     plan: race.plan,
     history: race.history,
@@ -122,6 +122,7 @@ export function exampleFingerprint(doc: TrainingDocument): string | undefined {
     activities,
     hr,
     startTimes,
+    strengthApp,
   });
 }
 

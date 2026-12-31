@@ -208,6 +208,15 @@ describe('migrations', () => {
     expect(version(db)).toEqual({ user_version: MIGRATIONS.length + 1 });
   });
 
+  it('refuses, in a server from before the app for strength, a database that can hold it', () => {
+    db.close();
+    const file = join(dir, 'strength.db');
+    openDatabase(file).close();
+    // The migrations of the server of sync version 0.11.0
+    expect(() => openDatabase(file, MIGRATIONS.slice(0, 6))).toThrow(DatabaseTooNewError);
+    db = openDatabase(file);
+  });
+
   it('closes the file when opening fails', () => {
     db.close();
     const file = join(dir, 'failing.db');

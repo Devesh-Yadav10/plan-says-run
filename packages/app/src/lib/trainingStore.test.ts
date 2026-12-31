@@ -22,6 +22,7 @@ import { START_TIMES_KEY, START_TIMES_REJECTED_KEY } from './startTimeStore';
 import type { TrackStore } from './trackStore';
 import { createTrainingStore, loadTrainingDocument } from './trainingStore';
 import type { RunsOperation } from './trainingStore';
+import { STRENGTH_APP_KEY } from './strengthAppStore';
 import { UNIT_KEY } from './unit';
 import { SENT_KEY } from './watch/sync';
 
@@ -866,6 +867,40 @@ describe('createTrainingStore', () => {
     expect(storage.writes).toEqual([archiveKey('c1'), ARCHIVE_KEY, PLAN_KEY, FITNESS_KEY]);
     expect(JSON.parse(storage.data.get(FITNESS_KEY) ?? '')).toEqual(next.fitness);
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores the app for strength, and removes it when it is the checklist again', () => {
+    const { storage, store } = started();
+    const chosen = op({
+      op: 'setStrengthApp',
+      args: { strengthApp: { app: 'openGym', experience: 'some' } },
+    });
+    storage.failing.add(STRENGTH_APP_KEY);
+    expect(store.dispatch(chosen).saved).toBe(false);
+    storage.failing.delete(STRENGTH_APP_KEY);
+    expect(store.saveDirty().saved).toBe(true);
+    const loaded = () => loadTrainingDocument(storage, AFTER_RACE).doc.strengthApp;
+    expect(loaded()).toEqual({ app: 'openGym', experience: 'some' });
+
+    expect(store.dispatch(op({ op: 'setStrengthApp', args: {} })).saved).toBe(true);
+    expect(storage.data.has(STRENGTH_APP_KEY)).toBe(false);
+    expect(loaded()).toBeUndefined();
+  });
+
+  it('choosing the checklist removes an app for strength that could not be read', () => {
+    const { storage, store } = started();
+    storage.data.set(STRENGTH_APP_KEY, 'nope');
+    expect(store.dispatch(op({ op: 'setStrengthApp', args: {} })).saved).toBe(true);
+    expect(storage.data.has(STRENGTH_APP_KEY)).toBe(false);
+  });
+
+  it('replace takes over the app for strength, and removes it for a document without one', async () => {
+    const { storage, store } = started();
+    const strengthApp = { app: 'openGym', experience: 'regular' } as const;
+    await store.replace({ ...store.doc(), strengthApp }, new Map());
+    expect(JSON.parse(storage.data.get(STRENGTH_APP_KEY) ?? '')).toEqual(strengthApp);
+    await store.replace(emptyDocument, new Map());
+    expect(storage.data.has(STRENGTH_APP_KEY)).toBe(false);
   });
 
   it('replace removes the plan, the unit and a past plan the new document lacks', async () => {

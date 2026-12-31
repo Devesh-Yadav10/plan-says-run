@@ -49,6 +49,7 @@ import { isRecord } from './read.js';
 import type { FoundTrackPoint, ImportInput, ImportState } from './runImport.js';
 import { PLANNED_ID, isStartTime } from './startTimes.js';
 import type { StartTime } from './startTimes.js';
+import { readStrengthApp } from './strengthApp.js';
 import { MAX_DONE, MAX_TAKEN_WORKOUTS } from './takeover.js';
 
 // An operation from outside that is not one Plan Says Run makes. The message names the path
@@ -637,6 +638,13 @@ const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = 
   setHr: (a, today) => ({
     setting: engine(() => checkHrSetting(a.setting, today), 'hr', 'args.setting'),
   }),
+  setStrengthApp: (a) =>
+    opt(
+      a,
+      'strengthApp',
+      'args',
+      (v, path) => readStrengthApp(v) ?? fail(path, 'is not a known app and experience'),
+    ),
   setStartTime: (a) => ({
     planId: id(a.planId, 'args.planId'),
     plannedId: planned(a.plannedId, 'args.plannedId'),

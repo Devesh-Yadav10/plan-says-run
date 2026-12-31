@@ -36,6 +36,7 @@ const example: TrainingDocument = {
   activities: snapshot.activities,
   unit: 'mi',
   hr: snapshot.settings.heartRate,
+  ...(snapshot.settings.strengthApp && { strengthApp: snapshot.settings.strengthApp }),
 };
 
 const make = (body: OperationBody): Operation =>

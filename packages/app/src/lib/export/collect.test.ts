@@ -13,6 +13,7 @@ import { PLAN_KEY, newId, saveChain } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { LANGUAGE_KEY } from '../language';
 import { START_TIMES_KEY } from '../startTimeStore';
+import { STRENGTH_APP_KEY } from '../strengthAppStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { collectExport, hasOtherData } from './collect';
@@ -108,10 +109,17 @@ describe('collectExport', () => {
     storage.data.set(THEME_KEY, 'dark');
     storage.data.set(LANGUAGE_KEY, 'hu');
     storage.data.set(HR_KEY, JSON.stringify({ maxHr: 190 }));
+    storage.data.set(STRENGTH_APP_KEY, '{"app":"openGym","experience":"new"}');
     storage.data.set(START_TIMES_KEY, '{"2026-12-16-run-1":"18:00"}');
     const snapshot = collectExport(storage, today);
     expect(snapshot).toEqual({
-      settings: { unit: 'mi', theme: 'dark', language: 'hu', heartRate: { maxHr: 190 } },
+      settings: {
+        unit: 'mi',
+        theme: 'dark',
+        language: 'hu',
+        heartRate: { maxHr: 190 },
+        strengthApp: { app: 'openGym', experience: 'new' },
+      },
       training: {
         id: chain.currentId,
         plan,
@@ -135,6 +143,15 @@ describe('collectExport', () => {
     expect(collectExport(storage, today).settings.language).toBe('hu');
     storage.data.set(LANGUAGE_KEY, 'fr');
     expect(collectExport(storage, today).settings).not.toHaveProperty('language');
+  });
+
+  it('has null for the checklist, and names an app for strength that it cannot read', () => {
+    const storage = memoryStorage();
+    expect(collectExport(storage, today).settings.strengthApp).toBeNull();
+    storage.data.set(STRENGTH_APP_KEY, 'nope');
+    const { settings, missing } = collectExport(storage, today);
+    expect(settings).not.toHaveProperty('strengthApp');
+    expect(missing).toEqual([{ kind: 'strengthApp' }]);
   });
 
   it('writes nothing while collecting', () => {
@@ -215,6 +232,7 @@ describe('collectExport', () => {
       theme: 'system',
       language: null,
       heartRate: {},
+      strengthApp: null,
     });
   });
 

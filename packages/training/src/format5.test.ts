@@ -105,7 +105,12 @@ function* objectsIn(v: unknown): Generator<Record<string, unknown>> {
 // Added after format 5, so its files can't hold one. Those of format 6 hold the start time ones, those
 // of format 7 the ones for moves to another week, and those of format 8 the details of a run, and those of
 // format 9 a plan taken over from elsewhere (see format6.test.ts to format9.test.ts)
-const LATER_OPERATIONS: readonly Operation['op'][] = ['setStartTime', 'addRunDetails', 'takeOver'];
+const LATER_OPERATIONS: readonly Operation['op'][] = [
+  'setStartTime',
+  'addRunDetails',
+  'takeOver',
+  'setStrengthApp',
+];
 const LATER_NOTES: readonly ChangeNote['kind'][] = ['takeOver'];
 const LATER_PROBLEMS: readonly Problem['code'][] = [
   'start-time-logged',

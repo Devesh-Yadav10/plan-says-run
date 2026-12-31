@@ -54,6 +54,7 @@ const LOST: Record<LostData, (n: number) => string> = {
   theme: () => 'das Design',
   language: () => 'die Sprache',
   heartRate: () => 'die Herzfrequenz-Einstellungen',
+  strengthApp: () => 'die App fürs Krafttraining',
   runs: () => 'die Läufe',
   activities: () => 'die Aktivitäten',
   pastPlans: () => 'die früheren Pläne',

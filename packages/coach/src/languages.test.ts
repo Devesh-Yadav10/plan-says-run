@@ -223,6 +223,16 @@ describe('what the read tools say of the plan, in Hungarian', () => {
     expect(lines).toContain('- Bőröndtartás csigán 3 × 40 mp oldalanként');
   });
 
+  it('strength_week with openGym, whose workouts keep their names', () => {
+    const strengthApp = { app: 'openGym', experience: 'some' } as const;
+    const lines = linesOf(raceData({ strengthApp }), 'strength_week');
+    expect(lines.slice(1, 4)).toEqual([
+      'dec. 9., szerda: Erősítés · 75 perc · felsőtest, közepes',
+      'PSR Upper in openGym:',
+      '- Fekvenyomás kézisúlyzóval 3 × 8',
+    ]);
+  });
+
   it('past_plans', () => {
     const past: ArchivedPlan = {
       id: 'r1',

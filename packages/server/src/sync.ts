@@ -48,6 +48,9 @@ import { accountToday, parseWaiting, validTimeZone } from './today.js';
 // An older app sends the headers of openRun, as the app was called
 export const MIN_CLIENT_VERSION = '0.6.0';
 
+// The first version that keeps the app for strength when it stores a document
+const STRENGTH_APP_VERSION = '0.12.0';
+
 const PAGE_OPERATIONS = 500;
 const PAGE_BYTES = 4 * 1024 * 1024;
 const MAX_ID = 200;
@@ -104,6 +107,14 @@ const callerIsLive = (db: Database, caller: Caller, now: Date): boolean =>
 
 const READS = ['GET', 'HEAD'];
 
+/** The answer to an app that is older than the version, or that doesn't name its own. */
+function updateApp(req: Request, minimum: string): Reply | undefined {
+  const client = req.headers['plansays-client-version'];
+  const order = typeof client === 'string' ? compareVersions(client, minimum) : undefined;
+  if (order !== undefined && order >= 0) return undefined;
+  return json(426, { status: 'updateApp', minimum });
+}
+
 /** A route for a device or a signed-in browser, whose app must be new enough. */
 function api(deps: AppDeps, handler: ApiHandler): Handler {
   return (req) => {
@@ -117,12 +128,8 @@ function api(deps: AppDeps, handler: ApiHandler): Handler {
     ) {
       return json(403, { status: 'forbidden' });
     }
-    const client = req.headers['plansays-client-version'];
-    const order =
-      typeof client === 'string' ? compareVersions(client, MIN_CLIENT_VERSION) : undefined;
-    if (order === undefined || order < 0) {
-      return json(426, { status: 'updateApp', minimum: MIN_CLIENT_VERSION });
-    }
+    const tooOld = updateApp(req, MIN_CLIENT_VERSION);
+    if (tooOld) return tooOld;
     const problem = recordPhoneContext(deps, req, found.account.id);
     if (problem) return invalid(req, problem);
     return handler(req, found.account.id, found.caller, found.account);
@@ -390,9 +397,13 @@ export function registerSync(router: Router, deps: AppDeps): void {
 
   router.get(
     '/api/document',
-    api(deps, (_req, accountId) => {
+    api(deps, (req, accountId) => {
       const stored = loadDocument(db, accountId);
       if (!stored) return json(404, { status: 'empty' });
+      if (stored.document.strengthApp) {
+        const tooOld = updateApp(req, STRENGTH_APP_VERSION);
+        if (tooOld) return tooOld;
+      }
       const last = operationAt(db, accountId, stored.version);
       return json(200, { ...stored, ...(last !== undefined && { last }) });
     }),

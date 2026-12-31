@@ -6,6 +6,7 @@ import { HR_KEY, saveHrSetting } from '../hrSetting';
 import { PLAN_KEY, REJECTED_KEY, saveChain } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY } from '../runStore';
 import { START_TIMES_KEY, START_TIMES_REJECTED_KEY, saveStartTimes } from '../startTimeStore';
+import { STRENGTH_APP_KEY, saveStrengthApp } from '../strengthAppStore';
 import { UNIT_KEY, saveUnit } from '../unit';
 
 const TRAINING_KEYS = new Set([
@@ -22,6 +23,7 @@ const TRAINING_KEYS = new Set([
   HR_KEY,
   START_TIMES_KEY,
   START_TIMES_REJECTED_KEY,
+  STRENGTH_APP_KEY,
 ]);
 const PAST_PLAN = archiveKey('');
 
@@ -52,5 +54,6 @@ export function documentKeys(doc: TrainingDocument): Map<string, string> {
   if (doc.unit !== undefined) saveUnit(storage, doc.unit);
   saveHrSetting(storage, doc.hr);
   if (doc.startTimes !== undefined) saveStartTimes(storage, doc.startTimes);
+  if (doc.strengthApp !== undefined) saveStrengthApp(storage, doc.strengthApp);
   return keys;
 }

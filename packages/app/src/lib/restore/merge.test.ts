@@ -36,6 +36,7 @@ import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
 import { LANGUAGE_KEY } from '../language';
 import { START_TIMES_KEY, START_TIMES_REJECTED_KEY } from '../startTimeStore';
+import { STRENGTH_APP_KEY } from '../strengthAppStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { INDOOR_KEY } from '../watch/indoor';
@@ -1021,7 +1022,15 @@ describe('mergeRestore: settings and working state', () => {
     const { changes, summary } = merge(fileOf(edit), storage);
     expect(summary.plan).toEqual({ kind, planHere: false });
     const touched = [...changes.set.keys(), ...changes.remove];
-    for (const key of [PLAN_KEY, FITNESS_KEY, UNIT_KEY, THEME_KEY, HR_KEY, ...WORKING]) {
+    for (const key of [
+      PLAN_KEY,
+      FITNESS_KEY,
+      UNIT_KEY,
+      THEME_KEY,
+      HR_KEY,
+      STRENGTH_APP_KEY,
+      ...WORKING,
+    ]) {
       expect(touched).not.toContain(key);
     }
     expect(summary).toMatchObject({ runsAdded: 2, pastPlansAdded: 3 });
@@ -1035,12 +1044,12 @@ describe('mergeRestore: settings and working state', () => {
   it('keeps a setting the file lost, and rebuilds a lost fitness log', () => {
     const storage = memoryStorage();
     const file = fileOf((f) => {
-      f.settings = { unit: 'x', theme: 'x', language: 'x', heartRate: 'x' };
+      f.settings = { unit: 'x', theme: 'x', language: 'x', heartRate: 'x', strengthApp: 'x' };
       f.fitness = 'x';
     });
     const { changes } = merge(file, storage);
     const touched = [...changes.set.keys(), ...changes.remove];
-    for (const key of [UNIT_KEY, THEME_KEY, LANGUAGE_KEY, HR_KEY])
+    for (const key of [UNIT_KEY, THEME_KEY, LANGUAGE_KEY, HR_KEY, STRENGTH_APP_KEY])
       expect(touched).not.toContain(key);
     expect(changes.remove).toContain(FITNESS_KEY);
   });
@@ -1056,10 +1065,13 @@ describe('mergeRestore: settings and working state', () => {
     it('keeps the settings here that are at their default in the file, and rebuilds the fitness log', () => {
       const storage = memoryStorage();
       storage.data.set(UNIT_KEY, 'mi');
-      const file = storedFiles({ unit: null, theme: 'system', language: null, heartRate: {} }, []);
+      const file = storedFiles(
+        { unit: null, theme: 'system', language: null, heartRate: {}, strengthApp: null },
+        [],
+      );
       const merged = merge(file, storage);
       const touched = [...merged.changes.set.keys(), ...merged.changes.remove];
-      for (const key of [UNIT_KEY, THEME_KEY, LANGUAGE_KEY, HR_KEY])
+      for (const key of [UNIT_KEY, THEME_KEY, LANGUAGE_KEY, HR_KEY, STRENGTH_APP_KEY])
         expect(touched).not.toContain(key);
       expect(merged.changes.set.has(FITNESS_KEY)).toBe(false);
       expect(merged.changes.remove).toContain(FITNESS_KEY);
@@ -1096,6 +1108,28 @@ describe('mergeRestore: settings and working state', () => {
     expect(set.get(UNIT_KEY)).toBe('mi');
     expect(set.get(THEME_KEY)).toBe('dark');
     expect(JSON.parse(set.get(HR_KEY) ?? '')).toEqual({ maxHr: 190 });
+  });
+
+  it('takes the app for strength of the file, and keeps the one here when an older file has none', () => {
+    const here = { app: 'openGym', experience: 'new' };
+    const restored = (edit: (f: Json) => void) => {
+      const storage = memoryStorage();
+      storage.data.set(STRENGTH_APP_KEY, JSON.stringify(here));
+      const file = fileOf(edit);
+      restore(file, storage);
+      expect(file.unreadable).toEqual([]);
+      const kept = storage.data.get(STRENGTH_APP_KEY);
+      return kept === undefined ? undefined : (JSON.parse(kept) as unknown);
+    };
+    expect(restored(() => undefined)).toEqual({ app: 'openGym', experience: 'some' });
+    // The checklist
+    expect(restored((f) => (f.settings.strengthApp = null))).toBeUndefined();
+    expect(
+      restored((f) => {
+        f.version = 10;
+        delete f.settings.strengthApp;
+      }),
+    ).toEqual(here);
   });
 
   it('takes the language of the file, and keeps the one here when the file has none', () => {

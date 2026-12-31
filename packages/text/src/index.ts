@@ -43,3 +43,4 @@ export { stepGoal, stepPace, stepSections } from './steps.js';
 export type { Mode, PaceForms } from './steps.js';
 export { UNIT_PATTERN, unbroken } from './unbroken.js';
 export { weekSizes } from './weekSizes.js';
+export { workoutName } from './workoutNames.js';

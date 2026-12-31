@@ -4,6 +4,7 @@ import type { PlanText } from '../../en/app/plan.js';
 import type { Format } from '../../format.js';
 import { sessionLabels } from '../../sessionLabels.js';
 import { exercise } from '../exercises.js';
+import { openGymExercise } from '../openGymExercises.js';
 import { article, withEnding } from '../grammar.js';
 import { activityName, activityNoun, distanceNames, raceNameHasLength } from '../names.js';
 import { INTENSITIES_IN_SENTENCE, SKIP_REASONS_IN_SENTENCE } from './fragments.js';
@@ -192,7 +193,9 @@ export function sessionText(f: Format): PlanText['session'] {
     times: (n) => `${n} ismétlés`,
     strengthWarmUp: 'Bemelegítés: 5 perc könnyű kardió és láblendítés.',
     strengthItem: (item, { unbroken = false } = {}) => {
-      const work = `${exercise(item.exerciseId)} ${(unbroken ? f.unbroken : f).sets(item.sets, item)}`;
+      const name =
+        'openGymId' in item ? openGymExercise(item.openGymId) : exercise(item.exerciseId);
+      const work = `${name} ${(unbroken ? f.unbroken : f).sets(item.sets, item)}`;
       return item.perSide ? `${work} oldalanként` : work;
     },
   };

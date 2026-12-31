@@ -147,6 +147,12 @@ export function strengthWorkoutId(plan: Plan, sessionId: string): WorkoutId {
   throw new InvalidRequestError('sessionId', 'is not a strength session of the plan');
 }
 
+// In a light week the leg workouts have a light version. These don't, so the runner does less of them
+const WITHOUT_LIGHT: readonly WorkoutId[] = ['upper', 'upperB', 'core'];
+
+export const hasOneSetLess = (session: StrengthSession, id: WorkoutId): boolean =>
+  session.intensity === 'light' && WITHOUT_LIGHT.includes(id);
+
 // The workouts that the plan uses from a day on, in the order of their first use
 export function strengthWorkouts(
   plan: Plan,

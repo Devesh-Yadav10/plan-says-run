@@ -1,13 +1,18 @@
-import type { DistanceUnit, RunSession, Session, Step } from '@plansays/engine';
+import type { DistanceUnit, RunSession, Session, Step, WorkoutId } from '@plansays/engine';
 import { stepGoal, stepPace, stepSections } from './steps.js';
 import type { Text } from './text.js';
+import { workoutName } from './workoutNames.js';
 
-function titleOf(
-  session: Session,
-  done: { distanceM?: number } | undefined,
-  unit: DistanceUnit,
-  text: Text,
-): string {
+// done: with what was recorded; workout: the one a strength session is in openGym
+type Entry = {
+  readonly session: Session;
+  readonly done?: { readonly distanceM?: number };
+  readonly workout?: WorkoutId;
+};
+
+function titleOf({ session, done, workout }: Entry, unit: DistanceUnit, text: Text): string {
+  if (workout !== undefined)
+    return `${workoutName(workout)}, ${text.plan.session.size(session, unit)}`;
   const name = text.sessionName(session, unit);
   if (done) {
     const { distanceM } = done;
@@ -47,11 +52,12 @@ const stepLines = (run: RunSession, unit: DistanceUnit, text: Text): string[] =>
 
 // The words of a calendar entry, as plain text
 export function calendarWords(
-  { session, done }: { session: Session; done?: { distanceM?: number } },
+  entry: Entry,
   unit: DistanceUnit,
   text: Text,
 ): { title: string; description?: string } {
-  const title = titleOf(session, done, unit, text);
+  const { session, done } = entry;
+  const title = titleOf(entry, unit, text);
   if (done || session.kind !== 'run') return { title };
   return { title, description: stepLines(session, unit, text).join('\n') };
 }

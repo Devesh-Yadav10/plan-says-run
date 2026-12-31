@@ -27,6 +27,7 @@ import { saveChain } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { START_TIMES_KEY } from '../startTimeStore';
 import { THEME_KEY } from '../theme';
+import { STRENGTH_APP_KEY } from '../strengthAppStore';
 import { UNIT_KEY } from '../unit';
 import { readRestoreFile } from '../restore/read';
 import { chainOf, collectExport } from './collect';
@@ -142,8 +143,8 @@ describe('jsonChunks', () => {
     expect(doc.runs[0]).toMatchObject({ ascentM: 120, descentM: 118 });
   });
 
-  it('is version 10', () => {
-    expect(EXPORT_VERSION).toBe(10);
+  it('is version 11', () => {
+    expect(EXPORT_VERSION).toBe(11);
   });
 
   it('writes the start times after the fitness history, and leaves them out when there are none', async () => {
@@ -290,8 +291,9 @@ describe('jsonChunks', () => {
       ),
     );
     saveActivities(storage, example.activities);
-    const { unit, theme, heartRate } = example.settings;
+    const { unit, theme, heartRate, strengthApp } = example.settings;
     if (unit !== null) storage.setItem(UNIT_KEY, unit);
+    storage.setItem(STRENGTH_APP_KEY, JSON.stringify(strengthApp));
     storage.setItem(THEME_KEY, theme);
     storage.setItem(HR_KEY, JSON.stringify(heartRate satisfies HrSetting));
     storage.setItem(START_TIMES_KEY, JSON.stringify(example.startTimes));

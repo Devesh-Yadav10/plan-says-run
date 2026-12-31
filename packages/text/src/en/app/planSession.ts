@@ -2,6 +2,7 @@ import type {
   Effort,
   SessionLog,
   StrengthItem,
+  WorkoutExercise,
   StrengthSession,
   TuneUpSession,
 } from '@plansays/engine';
@@ -11,6 +12,7 @@ import type { Plural } from '../../plural.js';
 import { sessionLabels } from '../../sessionLabels.js';
 import type { Unbroken } from '../../sessionSize.js';
 import { exercise } from '../exercises.js';
+import { openGymExercise } from '../openGymExercises.js';
 import { activityName, activityNoun, distanceNames, raceNameHasLength } from '../names.js';
 import { INTENSITIES_IN_SENTENCE, SKIP_REASONS_IN_SENTENCE } from './fragments.js';
 
@@ -207,8 +209,13 @@ export function sessionText(f: Format, plural: Plural) {
     // How often a block of steps is run: twice or more
     times: (n: number) => plural(n, { one: `${n} time`, other: `${n} times` }),
     strengthWarmUp: 'Warm up: 5 min easy cardio and leg swings.',
-    strengthItem: (item: StrengthItem, { unbroken = false }: Unbroken = {}): string => {
-      const work = `${exercise(item.exerciseId)} ${(unbroken ? f.unbroken : f).sets(item.sets, item)}`;
+    strengthItem: (
+      item: StrengthItem | WorkoutExercise,
+      { unbroken = false }: Unbroken = {},
+    ): string => {
+      const name =
+        'openGymId' in item ? openGymExercise(item.openGymId) : exercise(item.exerciseId);
+      const work = `${name} ${(unbroken ? f.unbroken : f).sets(item.sets, item)}`;
       return item.perSide ? `${work} each side` : work;
     },
   };

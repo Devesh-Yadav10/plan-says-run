@@ -51,6 +51,11 @@ const timed = apply(planned, {
   args: { planId: 'p1', plannedId: plannedId(run), time: '18:00' },
 });
 
+const chosen = apply(timed, {
+  op: 'setStrengthApp',
+  args: { strengthApp: { app: 'openGym', experience: 'some' } },
+});
+
 let server: TestServer;
 let admin: Browser;
 let ada: number;
@@ -112,14 +117,33 @@ describe('the calendar address', () => {
     expect(lines).toContain('X-WR-CALNAME:Plan Says Run');
     expect(lines).toContain(`SUMMARY:${title.replaceAll(',', String.raw`\,`)}`);
     expect(lines).toContain(`DTSTART;TZID=Europe/Budapest:${run.date.replaceAll('-', '')}T180000`);
-    const entry = calendarEntries(timed).find((e) => e.session.id === run.id);
+    const entry = calendarEntries(timed, TODAY).find((e) => e.session.id === run.id);
     const { description = '' } = entry ? calendarWords(entry, 'mi', textFor('hu', 'HU')) : {};
     expect(description).not.toBe('');
     expect(lines).toContain(
       `DESCRIPTION:${description.replace(/[;,]/g, String.raw`\$&`).replaceAll('\n', String.raw`\n`)}`,
     );
     expect(lines).toContain('DTSTAMP:20261209T110000Z');
-    expect(lines.filter((l) => l === 'BEGIN:VEVENT')).toHaveLength(calendarEntries(timed).length);
+    expect(lines.filter((l) => l === 'BEGIN:VEVENT')).toHaveLength(
+      calendarEntries(timed, TODAY).length,
+    );
+  });
+
+  it('names strength from today on after its workout in openGym, and earlier days as before', async () => {
+    const today = sessions.find((s) => s.kind === 'strength' && s.date > TODAY)?.date ?? TODAY;
+    server.clock.set(new Date(`${today}T10:00:00.000Z`));
+    const titles = async () =>
+      (await linesOf(link(ada))).filter((l) => /^SUMMARY:(PSR|Strength)/.test(l));
+    updateDocument(server.db, ada, planned, 1, LATER);
+    const before = await titles();
+    expect(before.every((t) => t.startsWith('SUMMARY:Strength'))).toBe(true);
+    updateDocument(server.db, ada, chosen, 2, LATER);
+    const after = await titles();
+    expect(after).toHaveLength(before.length);
+    expect(after).toContain(String.raw`SUMMARY:PSR Legs\, 75 min`);
+    const past = sessions.filter((s) => s.kind === 'strength' && s.date < today).length;
+    expect(past).toBeGreaterThan(0);
+    expect(after.filter((t) => t.startsWith('SUMMARY:Strength'))).toHaveLength(past);
   });
 
   it('keeps planned times local until an app told its time zone', async () => {
@@ -131,7 +155,7 @@ describe('the calendar address', () => {
     createDocument(server.db, bo, planned, NOW);
     const address = link(ada);
     const uids = await uidsOf(address);
-    const entries = calendarEntries(planned);
+    const entries = calendarEntries(planned, TODAY);
     expect(uids).toEqual(
       entries.map(({ id }) => {
         const hash = createHash('sha256').update(`${ada}/${id}`).digest('hex');
@@ -228,6 +252,23 @@ describe('a calendar that did not change', () => {
     next.closeAllConnections();
     await new Promise((resolve) => next.close(resolve));
     expect(res.status).toBe(200);
+  });
+
+  it('is sent again on a new day of the runner, when strength is named after its workout', async () => {
+    updateDocument(server.db, ada, chosen, 1, LATER);
+    server.db.prepare(`UPDATE accounts SET time_zone = 'Asia/Tokyo' WHERE id = ?`).run(ada);
+    const today = sessions.find((s) => s.kind === 'strength' && s.date >= TODAY)?.date ?? TODAY;
+    const named = async () => (await linesOf(address)).filter((l) => l.startsWith('SUMMARY:PSR '));
+    const address = link(ada);
+    server.clock.set(new Date(`${today}T14:59:00.000Z`));
+    const before = await named();
+    const etag = (await fetch(address)).headers.get('etag') ?? '';
+    server.clock.set(new Date(`${today}T15:00:00.000Z`));
+    expect((await ask(address, etag)).status).toBe(200);
+    const after = await named();
+    expect(before.length - after.length).toBe(
+      sessions.filter((s) => s.kind === 'strength' && s.date === today).length,
+    );
   });
 
   it('is sent again after a change of the training', async () => {

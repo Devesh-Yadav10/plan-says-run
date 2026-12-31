@@ -5,6 +5,7 @@ import type { Format } from '../../format.js';
 import { pluralIn } from '../../plural.js';
 import { sessionLabels } from '../../sessionLabels.js';
 import { exercise } from '../exercises.js';
+import { openGymExercise } from '../openGymExercises.js';
 import { INTENSITIES, activityNounOf, inForm } from '../grammar.js';
 import { activityName, distanceNames, raceNameHasLength } from '../names.js';
 import { SKIP_REASONS_IN_SENTENCE } from './fragments.js';
@@ -190,7 +191,9 @@ export function sessionText(f: Format): PlanText['session'] {
     times: (n) => `${n}-mal`,
     strengthWarmUp: 'Aufwärmen: 5 min lockeres Cardio und Beinschwünge.',
     strengthItem: (item, { unbroken = false } = {}) => {
-      const work = `${exercise(item.exerciseId)} ${(unbroken ? f.unbroken : f).sets(item.sets, item)}`;
+      const name =
+        'openGymId' in item ? openGymExercise(item.openGymId) : exercise(item.exerciseId);
+      const work = `${name} ${(unbroken ? f.unbroken : f).sets(item.sets, item)}`;
       return item.perSide ? `${work} pro Seite` : work;
     },
   };

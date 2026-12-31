@@ -32,6 +32,7 @@ import {
 } from './archiveStore';
 import { loadFitnessLog, saveFitnessLog } from './fitnessLog';
 import { loadHrSetting, saveHrSetting } from './hrSetting';
+import { STRENGTH_APP_KEY, loadStrengthApp, saveStrengthApp } from './strengthAppStore';
 import {
   IMPORT_KEY,
   loadImportState,
@@ -120,12 +121,14 @@ type Dirty = {
   // Written, but a flush did not get them to the disk; they are written and flushed again before
   // the chain
   unflushed: Set<string>;
-  // A chain, unit or start times marked while undefined in the document are removed from disk
+  // A chain, unit, start times or app for strength marked while undefined in the document are removed
+  // from disk
   chain: boolean;
   startTimes: boolean;
   fitness: boolean;
   unit: boolean;
   hr: boolean;
+  strengthApp: boolean;
 };
 
 // Entries of `after` not in `before` by reference, and ids of `before` gone from `after`
@@ -204,6 +207,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     fitness: deps.fitnessWritable && !deps.fitnessStored && initial.fitness.length > 0,
     unit: false,
     hr: false,
+    strengthApp: false,
   };
   // Run saves one at a time; while one runs, the chain waits for it
   let runSaves = 0;
@@ -221,6 +225,8 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     const { doc: after, outcome } = applyOperation(doc, op);
     if (outcome.kind === 'import') dirty.importState = outcome.state;
     else if (op.op === 'unlinkRun') forgetTreadmill(op.args.runId);
+    // Also when it was none already: a stored one may have been unreadable
+    else if (op.op === 'setStrengthApp') dirty.strengthApp = true;
     show(after, tracksToWrite(after, op, outcome));
     return outcome;
   }
@@ -291,6 +297,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     if (before.fitness !== after.fitness && deps.fitnessWritable) dirty.fitness = true;
     if (before.unit !== after.unit) dirty.unit = true;
     if (before.hr !== after.hr) dirty.hr = true;
+    if (before.strengthApp !== after.strengthApp) dirty.strengthApp = true;
     doc = after;
     if (after !== before) notify();
   }
@@ -422,6 +429,11 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       doc.unit === undefined ? !dirty.chain && remove(UNIT_KEY) : saveUnit(storage, doc.unit);
     if (dirty.unit && saveUnitKey()) dirty.unit = false;
     if (dirty.hr && saveHrSetting(storage, doc.hr)) dirty.hr = false;
+    const saveApp = () =>
+      doc.strengthApp === undefined
+        ? remove(STRENGTH_APP_KEY)
+        : saveStrengthApp(storage, doc.strengthApp);
+    if (dirty.strengthApp && saveApp()) dirty.strengthApp = false;
   }
 
   // waiting: keys a run save in progress writes are not counted as unwritten
@@ -436,7 +448,8 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       dirty.activities.size > 0 ||
       dirty.removedActivities.size > 0 ||
       dirty.unit ||
-      dirty.hr;
+      dirty.hr ||
+      dirty.strengthApp;
     return !left && !deps.held();
   }
 
@@ -632,6 +645,7 @@ export function loadTrainingDocument(storage: PlanStorage, today: IsoDate): Load
   const archive = loadWholeArchive(storage);
   const activities = loadActivities(storage);
   const startTimes = loadStartTimes(storage);
+  const strengthApp = loadStrengthApp(storage);
   const doc: TrainingDocument = {
     ...(chain !== undefined && { chain }),
     pastPlans: archive.entries,
@@ -641,6 +655,7 @@ export function loadTrainingDocument(storage: PlanStorage, today: IsoDate): Load
     ...(unit !== undefined && { unit }),
     hr: loadHrSetting(storage, today),
     ...(startTimes !== undefined && startTimes !== 'unreadable' && { startTimes }),
+    ...(strengthApp !== undefined && strengthApp !== 'unreadable' && { strengthApp }),
   };
   return {
     doc,

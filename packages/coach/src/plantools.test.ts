@@ -429,6 +429,23 @@ describe('plan read tools', () => {
       expect(result.text).toContain('Checklist:');
     });
 
+    it('shows the workout of a strength session done in openGym instead', () => {
+      const strengthApp = { app: 'openGym', experience: 'regular' } as const;
+      const result = call(raceData({ strengthApp }), 'session_detail', {
+        sessionId: '2026-12-10-strength-1',
+      });
+      expect(result.text).toContain('PSR Legs in openGym:\n  Box jump 3 × 5\n  Back squat 4 × 5');
+      expect(result.text).not.toContain('Checklist:');
+      const [day] = (result.data as { sessions: object[] }).sessions;
+      expect(day).toMatchObject({
+        workout: 'PSR Legs',
+        exercises: expect.arrayContaining([
+          { openGymId: '0043', name: 'Back squat', sets: 4, reps: 5, restS: 180 },
+        ]),
+      });
+      expect(day).not.toHaveProperty('checklist');
+    });
+
     it('notes the sea-level steps of a run slowed for heat', () => {
       const data = raceData();
       const plan = planOf(data) as Plan;

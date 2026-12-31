@@ -475,6 +475,7 @@ const OPERATIONS: Record<SyncedOperation, null> = {
   advance: null,
   setUnit: null,
   setHr: null,
+  setStrengthApp: null,
   setStartTime: null,
   recordRuns: null,
   deleteRuns: null,
@@ -504,6 +505,7 @@ const LOST: Record<LostData, Some<number>> = {
   theme: [1],
   language: [1],
   heartRate: [1],
+  strengthApp: [1],
   runs: [1],
   activities: [1],
   pastPlans: [1],
@@ -972,6 +974,7 @@ export const EXAMPLES: Examples<Shown> = {
       strengthItem: [
         [{ exerciseId: 'back-squat', sets: 3, reps: 8 }],
         [{ exerciseId: 'side-plank', sets: 3, seconds: 40, perSide: true }],
+        [{ openGymId: '0043', sets: 4, reps: 5, restS: 180 }],
       ],
     },
     today: { outsidePlan: [['2026-11-23', '2027-01-24']] },

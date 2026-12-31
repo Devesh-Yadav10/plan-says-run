@@ -452,6 +452,15 @@ function unlinked(
   return { ...written(doc, after, op.today), runs };
 }
 
+function withStrengthApp(
+  doc: TrainingDocument,
+  { args: { strengthApp } }: Extract<Operation, { op: 'setStrengthApp' }>,
+): TrainingDocument {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { strengthApp: before, ...rest } = doc;
+  return { ...rest, ...(strengthApp !== undefined && { strengthApp }) };
+}
+
 type ChainOperation = Exclude<
   Operation,
   {
@@ -461,6 +470,7 @@ type ChainOperation = Exclude<
       | 'takeOver'
       | 'setUnit'
       | 'setHr'
+      | 'setStrengthApp'
       | 'setStartTime'
       | 'recordRuns'
       | 'deleteRuns'
@@ -566,6 +576,8 @@ function applied(
     }
     case 'setHr':
       return { doc: { ...doc, hr: op.args.setting }, outcome: NONE };
+    case 'setStrengthApp':
+      return { doc: withStrengthApp(doc, op), outcome: NONE };
     case 'setStartTime':
       return { doc: withStartTime(doc, op), outcome: NONE };
     case 'recordRuns':

@@ -137,6 +137,9 @@ CREATE TABLE calendar_links (
 `,
   // The app's client id from when it was called openRun
   "UPDATE devices SET client = 'plansays-app' WHERE client = 'openrun-app'",
+  // The schema stays; from this version on the training can have the app for strength, which an older
+  // server would drop
+  '',
 ];
 const FIRST_READABLE_VERSION = 3;
 

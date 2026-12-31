@@ -44,7 +44,7 @@ function apply(id: string, operation: Operation): Response {
 }
 
 function answer(method: string, url: URL, body: unknown): Response {
-  if (url.pathname === '/health') return json(200, { app: 'plansays', server: '0.11.0' });
+  if (url.pathname === '/health') return json(200, { app: 'plansays', server: '0.12.0' });
   requests.push(`${method} ${url.pathname}`);
   if (instead) return instead();
   switch (`${method} ${url.pathname}`) {

@@ -31,6 +31,7 @@ import type { PlanStorage } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
 import { START_TIMES_KEY, START_TIMES_REJECTED_KEY, saveStartTimes } from '../startTimeStore';
+import { STRENGTH_APP_KEY, saveStrengthApp } from '../strengthAppStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY, saveUnit } from '../unit';
 import { INDOOR_KEY } from '../watch/indoor';
@@ -353,12 +354,13 @@ function mergeActivities(
 // not be read for the export, a default may stand for a value that was not read
 function notInFile({ snapshot, lost }: RestoreFile): ReadonlySet<Missing['kind']> {
   if (!lost.has('storedFiles')) return lost;
-  const { unit, theme, language, heartRate } = snapshot.settings;
+  const { unit, theme, language, heartRate, strengthApp } = snapshot.settings;
   const absent = new Set(lost);
   if (unit === null) absent.add('unit');
   if (theme === 'system') absent.add('theme');
   if (language === null) absent.add('language');
   if (Object.keys(heartRate).length === 0) absent.add('heartRate');
+  if (strengthApp === null) absent.add('strengthApp');
   if (snapshot.fitness.length === 0) absent.add('fitness');
   if (snapshot.startTimes === undefined) absent.add('startTimes');
   return absent;
@@ -367,7 +369,7 @@ function notInFile({ snapshot, lost }: RestoreFile): ReadonlySet<Missing['kind']
 function replaceTraining(file: RestoreFile, chain: ChainState, changes: Changes) {
   const { snapshot } = file;
   const absent = notInFile(file);
-  const { unit, theme, language, heartRate } = snapshot.settings;
+  const { unit, theme, language, heartRate, strengthApp } = snapshot.settings;
   saveChain(changes, chain);
   if (absent.has('fitness')) changes.remove.push(FITNESS_KEY);
   else saveFitnessLog(changes, snapshot.fitness);
@@ -384,6 +386,10 @@ function replaceTraining(file: RestoreFile, chain: ChainState, changes: Changes)
     else changes.setItem(LANGUAGE_KEY, language);
   }
   if (!absent.has('heartRate')) saveHrSetting(changes, heartRate);
+  if (strengthApp !== undefined && !absent.has('strengthApp')) {
+    if (strengthApp === null) changes.remove.push(STRENGTH_APP_KEY);
+    else saveStrengthApp(changes, strengthApp);
+  }
   changes.remove.push(IMPORT_KEY, INDOOR_KEY, DRAFT_KEY);
 }
 

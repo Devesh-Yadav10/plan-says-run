@@ -137,6 +137,7 @@ export type SyncedOperation =
   | 'advance'
   | 'setUnit'
   | 'setHr'
+  | 'setStrengthApp'
   | 'setStartTime'
   | 'recordRuns'
   | 'deleteRuns'
@@ -178,6 +179,7 @@ export type LostData =
   | 'theme'
   | 'language'
   | 'heartRate'
+  | 'strengthApp'
   | 'runs'
   | 'activities'
   | 'pastPlans';

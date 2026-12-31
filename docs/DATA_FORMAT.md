@@ -19,7 +19,7 @@ span several lines; in a real file each run is on one line.
 
 ## Versions
 
-The JSON has `"format": "plansays-export"` and a `"version"`, now `10`. Plan Says Run reads version 5 and newer
+The JSON has `"format": "plansays-export"` and a `"version"`, now `11`. Plan Says Run reads version 5 and newer
 versions up to its own; versions 1 to 4 were test versions.
 
 The rules for versions:
@@ -41,6 +41,7 @@ The rules for versions:
 | `8`     | `avgHr` of a [run](#runs).                                        |
 | `9`     | A [plan taken over](#plans) from another app.                     |
 | `10`    | `distanceFrom` of a [run](#runs).                                 |
+| `11`    | `settings.strengthApp`, and the `missing` kind `strengthApp`.     |
 
 ## Conventions
 
@@ -51,8 +52,8 @@ The rules for versions:
 - Dates are ISO: `2026-12-15` for a day, `2026-12-15T07:00:00.000Z` for an instant (UTC).
   In a file to restore, an instant may also have an offset, such as `+01:00`, but not leave out the
   zone.
-- A field marked optional is left out when it has no value. It is never `null`, with the three
-  exceptions marked below (`settings.unit`, `settings.language` and `training`).
+- A field marked optional is left out when it has no value. It is never `null`, with the four
+  exceptions marked below (`settings.unit`, `settings.language`, `settings.strengthApp` and `training`).
 - The file is UTF-8 JSON. Each run and each activity is on one line of its own, so a large file can be
   read line by line.
 - What Plan Says Run names itself is stored as a code, not as a text: a planned run has a `nameId`, a change a
@@ -89,6 +90,7 @@ The fields come in this order.
 | `theme`     | `"system"`, `"light"` or `"dark"`.                                                                                                                                                               |
 | `language`  | Optional. The language the runner chose, as a language tag: `"en"`, `"hu"` or `"de"`; `null` when the app follows the device. Left out when it isn't known, as in earlier files. A restore then keeps the setting of the device, also for a tag it doesn't know. |
 | `heartRate` | Optional parts: `birthDate` (date), `maxHr` (bpm), `restHr` (resting bpm, 30-100; 60 is used when it is missing), `limits` (four numbers: the upper bpm of zones 1-4). `{}` when nothing is set. |
+| `strengthApp` | Optional. The app the runner does strength in: `{ app, experience }`. `app` is always `"openGym"`, and `experience` is how used the runner is to lifting: `"new"`, `"some"` or `"regular"`. `null` for the checklist in Plan Says Run. Left out when it isn't known, as in earlier files. A restore then keeps the setting of the device. |
 
 ### `training`
 
@@ -303,6 +305,7 @@ past plan, and none when they concern the current or next plan.
 | `theme`       |          |         | The theme setting could not be read. `settings.theme` is `"system"`.                                                                             |
 | `language`    |          |         | The language setting could not be read. `settings.language` is left out.                                                                         |
 | `heartRate`   |          |         | The heart-rate settings could not be read. `settings.heartRate` is `{}`.                                                                         |
+| `strengthApp` |          |         | The app for strength could not be read. `settings.strengthApp` is left out.                                                                      |
 | `runs`        |          |         | The list of runs could not be read. `runs` is empty.                                                                                             |
 | `run`         |          | yes     | That many runs could not be read and are left out.                                                                                               |
 | `activities`  |          |         | The list of activities could not be read. `activities` is empty.                                                                                 |
@@ -364,9 +367,9 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
   unless it is the same plan. `training.next` is built again from the plan before it, with its `log`
   kept. If the file's plan has ended since, Plan Says Run moves on to the plan that follows, and the ended
   one goes to past plans.
-- **Settings and fitness history:** replaced by the file's. `unit`, `theme`, `language` or
-  `heartRate` stays as it is on the device when the file's value couldn't be read. So does `language`
-  when the file has none. A fitness history that couldn't be read is built again from the
+- **Settings and fitness history:** replaced by the file's. `unit`, `theme`, `language`,
+  `heartRate` or `strengthApp` stays as it is on the device when the file's value couldn't be read. So
+  does `language` or `strengthApp` when the file has none. A fitness history that couldn't be read is built again from the
   plans.
 - **Start times:** the file's come only with its plan. From the first day of that plan
   (`plan.request.startDate`) they replace those on the device, also when the file has none. Before

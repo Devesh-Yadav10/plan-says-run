@@ -416,6 +416,13 @@ export const parseFixtures: readonly { op: Operation; doc: TrainingDocument }[] 
     }),
     doc,
   },
+  {
+    op: make({
+      op: 'setStrengthApp',
+      args: { strengthApp: { app: 'openGym', experience: 'some' } },
+    }),
+    doc,
+  },
   { op: make({ op: 'recordRuns', args: { records: [record] } }), doc },
   { op: make({ op: 'deleteRuns', args: { ids: ['r1'] } }), doc: withRuns },
   {

@@ -1,4 +1,4 @@
-import { chainEnd, plannedId } from '@plansays/engine';
+import { chainEnd, plannedId, strengthWorkoutId } from '@plansays/engine';
 import type {
   ActivityRecord,
   IsoDate,
@@ -56,9 +56,9 @@ const startPlan = (d: TrainingDocument, id: string, startDate: IsoDate, today: I
 const sessions = (p: Plan | undefined): Session[] => p?.weeks.flatMap((w) => w.sessions) ?? [];
 const currentOf = (d: TrainingDocument): Session[] => sessions(d.chain?.current.plan);
 const entryOf = (d: TrainingDocument, id: string): CalendarEntry | undefined =>
-  calendarEntries(d).find((e) => e.id === id);
+  calendarEntries(d, TODAY).find((e) => e.id === id);
 const entriesOf = (d: TrainingDocument, planId: string): CalendarEntry[] =>
-  calendarEntries(d).filter((e) => e.id.startsWith(`${planId}/`));
+  calendarEntries(d, TODAY).filter((e) => e.id.startsWith(`${planId}/`));
 const datesOf = (entries: readonly CalendarEntry[]) => entries.map((e) => e.session.date);
 
 const runs = sessions(plan).filter((s): s is RunSession => s.kind === 'run');
@@ -216,9 +216,9 @@ describe('a logged run in the calendar', () => {
   });
 
   it('is left out when it was skipped', () => {
-    const skipped = calendarEntries(logged(doc, upcoming, { status: 'skipped' }));
+    const skipped = calendarEntries(logged(doc, upcoming, { status: 'skipped' }), TODAY);
     expect(skipped.map((e) => e.id)).toEqual(
-      calendarEntries(doc)
+      calendarEntries(doc, TODAY)
         .map((e) => e.id)
         .filter((x) => x !== id),
     );
@@ -341,7 +341,7 @@ describe('a planned activity in the calendar', () => {
 
 describe('the plans in the calendar', () => {
   it('are the current and the next one, by date', () => {
-    const entries = calendarEntries(doc);
+    const entries = calendarEntries(doc, TODAY);
     expect(entries.map((e) => e.session)).toEqual([
       ...sessions(plan),
       ...sessions(doc.chain?.next?.plan),
@@ -361,7 +361,7 @@ describe('the plans in the calendar', () => {
     const dates = datesOf(entriesOf(lined, 'c1'));
     expect(dates.length).toBeGreaterThan(0);
     expect(dates.every((d) => d < START)).toBe(true);
-    expect(datesOf(calendarEntries(lined)).some((d) => d >= START)).toBe(true);
+    expect(datesOf(calendarEntries(lined, TODAY)).some((d) => d >= START)).toBe(true);
   });
 
   it('keep every entry, and its id, when the next plan becomes current', () => {
@@ -371,8 +371,8 @@ describe('the plans in the calendar', () => {
     ] as const) {
       const after = apply(before, { op: 'advance', args: {} }, today);
       expect(after.pastPlans).toHaveLength(1);
-      const ids = calendarEntries(after).map((e) => e.id);
-      expect(ids).toEqual(expect.arrayContaining(calendarEntries(before).map((e) => e.id)));
+      const ids = calendarEntries(after, TODAY).map((e) => e.id);
+      expect(ids).toEqual(expect.arrayContaining(calendarEntries(before, TODAY).map((e) => e.id)));
       expect(new Set(ids).size).toBe(ids.length);
       expect(entriesOf(after, 'c1').map((e) => e.id)).toEqual(
         entriesOf(before, 'c1').map((e) => e.id),
@@ -388,7 +388,7 @@ describe('the plans in the calendar', () => {
     const lineUp = (d: TrainingDocument) =>
       apply(d, { op: 'lineUp', args: { request } }, '2026-12-15');
     const at = (d: TrainingDocument, session: Session) =>
-      calendarEntries(d).filter((e) => plannedId(e.session) === session.id);
+      calendarEntries(d, TODAY).filter((e) => plannedId(e.session) === session.id);
     const local = (session: Session, time: string) =>
       expect.objectContaining({ kind: 'local', date: session.date, time });
 
@@ -429,7 +429,7 @@ describe('the plans in the calendar', () => {
   });
 
   it('are none in an empty document', () => {
-    expect(calendarEntries(emptyDocument)).toEqual([]);
+    expect(calendarEntries(emptyDocument, TODAY)).toEqual([]);
   });
 });
 
@@ -465,7 +465,7 @@ describe('an abandoned plan in the calendar', () => {
     const tried = startPlan(doc, 'p2', '2026-12-14', today);
     const settled = startPlan(tried, 'p3', today, today);
     expect(settled.pastPlans).toHaveLength(2);
-    expect(datesOf(calendarEntries(settled)).filter((d) => d === today)).toEqual(
+    expect(datesOf(calendarEntries(settled, TODAY)).filter((d) => d === today)).toEqual(
       datesOf(entriesOf(settled, 'p3')).filter((d) => d === today),
     );
     expect(entriesOf(settled, 'p2')).toEqual([]);
@@ -560,7 +560,7 @@ describe('a completed plan in the calendar', () => {
   it('gives no second entry when it is archived while still in the chain', () => {
     const ran = logged(doc, past[0], { status: 'done' });
     const { pastPlans } = apply(ran, { op: 'advance', args: {} }, '2027-01-25');
-    expect(calendarEntries({ ...doc, pastPlans })).toEqual(calendarEntries(doc));
+    expect(calendarEntries({ ...doc, pastPlans }, TODAY)).toEqual(calendarEntries(doc, TODAY));
   });
 });
 
@@ -585,7 +585,7 @@ describe('two versions of one plan in the calendar', () => {
     archivedAt,
   });
   const sessionIds = (d: TrainingDocument, planId?: string) =>
-    (planId === undefined ? calendarEntries(d) : entriesOf(d, planId)).map((e) =>
+    (planId === undefined ? calendarEntries(d, TODAY) : entriesOf(d, planId)).map((e) =>
       e.id.slice(e.id.indexOf('/') + 1),
     );
   const AT = `${TODAY}T12:00:00.000Z`;
@@ -627,7 +627,7 @@ describe('two versions of one plan in the calendar', () => {
   it('show the recorded run when the newer one has it logged by hand', () => {
     const newer = withRuns(logged(doc, first, { status: 'done' }), r1);
     const d = checkDocument({ ...newer, pastPlans: [copyOf(ran, 'abandoned', AT)] });
-    const shown = calendarEntries(d).filter((e) => plannedId(e.session) === first.id);
+    const shown = calendarEntries(d, TODAY).filter((e) => plannedId(e.session) === first.id);
     expect(shown.map((e) => [e.id, e.when])).toEqual([[`copy/${first.id}`, exact(r1)]]);
   });
 
@@ -661,7 +661,7 @@ describe('two versions of one plan in the calendar', () => {
     ];
     const older = copyOf(hiking, 'abandoned', '2026-12-13T12:00:00.000Z');
     const d = checkDocument({ ...hiking, activities, pastPlans: [older] });
-    expect(calendarEntries(d).filter((e) => e.done !== undefined)).toHaveLength(1);
+    expect(calendarEntries(d, TODAY).filter((e) => e.done !== undefined)).toHaveLength(1);
     expect(entriesOf(d, 'copy')).toEqual([]);
   });
 });
@@ -684,7 +684,7 @@ describe('plans archived at one instant in the calendar', () => {
         ).toEqual(sessions(p).map((s) => s.id));
       }
     }
-    expect(calendarEntries(swapped)).toEqual(calendarEntries(moved));
+    expect(calendarEntries(swapped, TODAY)).toEqual(calendarEntries(moved, TODAY));
   });
 
   it('show each session once beside a second version of one of them', () => {
@@ -696,7 +696,8 @@ describe('plans archived at one instant in the calendar', () => {
     ]) {
       const d = checkDocument({ ...moved, pastPlans });
       expect(entriesOf(d, recovery.id)).toHaveLength(sessions(recovery.plan).length);
-      const sessionIds = (x: TrainingDocument) => calendarEntries(x).map((e) => e.session.id);
+      const sessionIds = (x: TrainingDocument) =>
+        calendarEntries(x, TODAY).map((e) => e.session.id);
       expect(sessionIds(d)).toEqual(sessionIds(moved));
     }
   });
@@ -728,7 +729,7 @@ it('gives two activities of one type on one day the same record', () => {
     type: 'cycle',
     durationS: 1800,
   };
-  const rides = calendarEntries({ ...twice, activities: [ride] }).filter(
+  const rides = calendarEntries({ ...twice, activities: [ride] }, TODAY).filter(
     (e) => e.session.kind === 'activity',
   );
   expect(rides.map((e) => e.when)).toEqual([exact(ride), exact(ride)]);
@@ -794,7 +795,65 @@ it('reads each record a few times at most, however many sessions there are', () 
     ...plan,
     weeks: [{ ...week, sessions: Array.from({ length: 100 }, () => [activity, race]).flat() }],
   };
-  const entries = calendarEntries({ ...docOf(busy), runs: many(far), activities: many(walk) });
+  const entries = calendarEntries(
+    { ...docOf(busy), runs: many(far), activities: many(walk) },
+    TODAY,
+  );
   expect(entries).toHaveLength(200);
   expect(reads).toBeLessThanOrEqual(3 * 1000);
+});
+
+describe('strength in openGym in the calendar', () => {
+  const chosen: TrainingDocument = {
+    ...doc,
+    strengthApp: { app: 'openGym', experience: 'some' },
+  };
+  const strengthOf = (d: TrainingDocument, today = TODAY) =>
+    calendarEntries(d, today).filter((e) => e.session.kind === 'strength');
+
+  it('has the workout of each day from today on', () => {
+    const ofPlan = (today: IsoDate) =>
+      strengthOf(chosen, today).filter((e) => e.id.startsWith('c1/'));
+    const today = ofPlan(TODAY).find((e) => e.session.date >= TODAY)?.session.date ?? TODAY;
+    const seen = ofPlan(today);
+    expect(seen.some((e) => e.session.date < today)).toBe(true);
+    expect(seen.some((e) => e.session.date === today)).toBe(true);
+    for (const e of seen) {
+      expect(e.workout, e.id).toBe(
+        e.session.date < today ? undefined : strengthWorkoutId(plan, e.session.id),
+      );
+    }
+    expect(new Set(seen.map((e) => e.workout))).toEqual(
+      new Set([undefined, 'legs', 'upper', 'legsLight', 'raceWeek']),
+    );
+  });
+
+  it('has it for the next plan too, and leaves the other sessions and entries as they were', () => {
+    const lined = apply(chosen, {
+      op: 'lineUp',
+      args: { request: { ...fixturePlans.half205Hilly.request, startDate: '2027-02-15' } },
+    });
+    const next = lined.chain?.next;
+    const later = strengthOf(lined).filter((e) => e.id.startsWith(`${next?.id}/`));
+    expect(later.length).toBeGreaterThan(0);
+    for (const { workout, session } of later) {
+      expect(workout).toBe(strengthWorkoutId(next?.plan as Plan, session.id));
+    }
+    const all = calendarEntries(lined, TODAY);
+    expect(all.filter((e) => e.workout && e.session.kind !== 'strength')).toEqual([]);
+    const { strengthApp, ...checklist } = lined;
+    expect(strengthApp).toBeDefined();
+    const plain = calendarEntries(checklist, TODAY);
+    expect(plain.some((e) => 'workout' in e)).toBe(false);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    expect(all.map(({ workout, ...rest }) => rest)).toEqual(plain);
+  });
+
+  it('has none for a past plan', () => {
+    const replaced = startPlan(chosen, 'c2', TODAY, TODAY);
+    const old = strengthOf(replaced, '2026-11-01').filter((e) => e.id.startsWith('c1/'));
+    expect(old.length).toBeGreaterThan(0);
+    expect(old.some((e) => e.workout !== undefined)).toBe(false);
+    expect(strengthOf(replaced).some((e) => e.workout !== undefined)).toBe(true);
+  });
 });

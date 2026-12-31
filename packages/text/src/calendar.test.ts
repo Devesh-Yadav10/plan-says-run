@@ -117,6 +117,14 @@ describe('the title of a planned session', () => {
     expect(titlesOf(session)).toEqual(titles);
   });
 
+  it('is the workout for strength in openGym, by the same name in every language', () => {
+    const titles = languages.map(
+      (language) =>
+        calendarWords({ session: strength, workout: 'legs' }, 'km', textFor(language)).title,
+    );
+    expect(titles).toEqual(['PSR Legs, 45 min', 'PSR Legs, 45 perc', 'PSR Legs, 45 min']);
+  });
+
   it('is in the unit of the runner', () => {
     expect(wordsOf(easy, 'en', { unit: 'mi' }).title).toBe('Easy run, 5 mi');
   });
@@ -242,7 +250,7 @@ describe.each(languages)('the entries of whole plans: %s', (language) => {
   const text = textFor(language);
   const words = Object.values(RUNNERS).flatMap((request) => {
     const chain = rebuildNext(newChainState(generatePlan(request), 'p1'), 'km');
-    return calendarEntries({ ...emptyDocument, chain, unit: 'km' }).map((entry) => ({
+    return calendarEntries({ ...emptyDocument, chain, unit: 'km' }, '2026-12-09').map((entry) => ({
       kind: entry.session.kind,
       ...calendarWords(entry, 'km', text),
     }));

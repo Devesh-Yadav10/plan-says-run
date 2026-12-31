@@ -19,14 +19,14 @@ import type {
   RaceResult,
   RunRecord,
 } from '@plansays/engine';
-import { InvalidDocumentError, checkStartTimes } from '@plansays/training';
+import { InvalidDocumentError, checkStartTimes, checkStrengthApp } from '@plansays/training';
 import type { ArchivedPlan, ChainState, HistoryEntry, TrainingDocument } from '@plansays/training';
 import type { CoachData } from '../src/data.js';
 
 // The second is in files up to app version 1.0.1
 const FORMATS: readonly unknown[] = ['plansays-export', 'openrun-export'];
 const FIRST_VERSION = 5; // the ones before are from test versions
-const LATEST_VERSION = 10;
+const LATEST_VERSION = 11;
 const SOURCES = ['timeTrial', 'tuneUp', 'training'];
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -258,6 +258,10 @@ export function readExport(json: unknown, today: IsoDate): { data: CoachData; sk
     json.startTimes === undefined
       ? undefined
       : once('startTimes', () => checkStartTimes(json.startTimes));
+  // null: the checklist; left out in earlier files
+  const chosen = settings.strengthApp ?? undefined;
+  const strengthApp =
+    chosen === undefined ? undefined : once('strengthApp', () => checkStrengthApp(chosen));
   const doc: TrainingDocument = {
     ...(chain && { chain }),
     pastPlans: readPastPlans(json.pastPlans, skip),
@@ -267,6 +271,7 @@ export function readExport(json: unknown, today: IsoDate): { data: CoachData; sk
     unit,
     hr,
     ...(startTimes !== undefined && { startTimes }),
+    ...(strengthApp !== undefined && { strengthApp }),
   };
   const tracks = new Map(runs.map((r) => [r.id, r.track]));
   return { data: { doc, today, waiting: [], tracks }, skipped };

@@ -160,10 +160,19 @@ function queuedTracks(
 }
 
 // The fingerprint covers the plan only; the rest of what is shown is compared as JSON
+const shownBesidePlan = (doc: TrainingDocument): string =>
+  JSON.stringify([
+    doc.runs,
+    doc.activities,
+    doc.pastPlans,
+    doc.unit,
+    doc.hr,
+    doc.fitness,
+    doc.startTimes,
+    doc.strengthApp,
+  ]);
 const sameShown = (a: TrainingDocument, b: TrainingDocument): boolean =>
-  fingerprint(a) === fingerprint(b) &&
-  JSON.stringify([a.runs, a.activities, a.pastPlans, a.unit, a.hr, a.fitness, a.startTimes]) ===
-    JSON.stringify([b.runs, b.activities, b.pastPlans, b.unit, b.hr, b.fitness, b.startTimes]);
+  fingerprint(a) === fingerprint(b) && shownBesidePlan(a) === shownBesidePlan(b);
 
 export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   const { client, storage, store } = deps;

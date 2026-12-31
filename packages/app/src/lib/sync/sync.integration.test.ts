@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
+import type { IsoDate, LiftingExperience, RunRecord, TrackPoint } from '@plansays/engine';
 import {
   Browser,
   connectDevice,
@@ -22,6 +22,7 @@ import { readRestoreFile } from '../restore/read';
 import type { RestoreFile } from '../restore/read';
 import type { StorageHold } from '../storage';
 import { START_TIMES_KEY } from '../startTimeStore';
+import { STRENGTH_APP_KEY } from '../strengthAppStore';
 import { webTrackStore } from '../trackStore';
 import type { TrackStore } from '../trackStore';
 import { createTrainingStore, loadTrainingDocument } from '../trainingStore';
@@ -64,8 +65,13 @@ const example: TrainingDocument = {
   activities: snapshot.activities,
   unit: 'mi',
   hr: snapshot.settings.heartRate,
+  ...(snapshot.settings.strengthApp && { strengthApp: snapshot.settings.strengthApp }),
   ...(snapshot.startTimes !== undefined && { startTimes: snapshot.startTimes }),
 };
+
+// Without the app for strength, as before there was a choice
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const { strengthApp: _, ...plain } = example;
 
 const make = (body: OperationBody): Operation => makeOperation(body, { today, at }, []);
 const goalTime = (goalTimeS: number): Operation =>
@@ -427,6 +433,107 @@ describe('sync against the real server', () => {
     const other = await phoneWith(undefined);
     expect(other.store.doc().startTimes).toEqual(startTimes);
     expect(JSON.parse(other.entries.get(START_TIMES_KEY) ?? '')).toEqual(startTimes);
+  });
+
+  describe('the app for strength', () => {
+    const choose = (experience?: LiftingExperience) =>
+      make({
+        op: 'setStrengthApp',
+        args: experience === undefined ? {} : { strengthApp: { app: 'openGym', experience } },
+      });
+    const chosen = (experience: LiftingExperience) => ({ app: 'openGym', experience });
+    const onServer = async (phone: Phone) => (await serverDoc(phone.key)).doc.strengthApp;
+    const stored = (phone: Phone): unknown =>
+      JSON.parse(phone.entries.get(STRENGTH_APP_KEY) ?? 'null');
+    // As an app from before the choice names its version
+    const askAs = (version: string, phone: Phone, path: string) =>
+      fetch(`${server.url}${path}`, {
+        headers: { Authorization: `Bearer ${phone.key}`, 'PlanSays-Client-Version': version },
+      });
+
+    it('goes with an upload, a change, a download and a catch-up, and can be taken back', async () => {
+      const phone = await phoneWith(example, exampleTracks);
+      expect(example.strengthApp).toEqual(chosen('some'));
+      expect(await onServer(phone)).toEqual(chosen('some'));
+
+      const other = await phoneWith(undefined);
+      expect(stored(other)).toEqual(chosen('some'));
+
+      await change(phone, choose('regular'));
+      await phone.sync.syncNow();
+      expect(await onServer(phone)).toEqual(chosen('regular'));
+      await other.sync?.syncNow();
+      expect(other.store.doc().strengthApp).toEqual(chosen('regular'));
+      expect(stored(other)).toEqual(chosen('regular'));
+
+      await change(other, choose());
+      await other.sync?.syncNow();
+      expect(await onServer(phone)).toBeUndefined();
+      await phone.sync.syncNow();
+      expect(phone.store.doc().strengthApp).toBeUndefined();
+      expect(phone.entries.has(STRENGTH_APP_KEY)).toBe(false);
+      await expectSame(phone);
+      await expectSame(other);
+    });
+
+    it('waits on the phone, also over a restart, while the server is from before the choice', async () => {
+      const phone = await phoneWith(plain, exampleTracks);
+      phone.oldServer = '0.11.0';
+      phone.requests.length = 0;
+      await launch(phone);
+      await change(phone, choose('new'));
+      await phone.sync?.syncNow();
+      expect(phone.sync?.status()).toEqual({ kind: 'updateServer', count: 1 });
+      expect(phone.requests).toEqual([]);
+      expect(phone.store.doc().strengthApp).toEqual(chosen('new'));
+
+      await launch(phone);
+      await change(phone, goalTime(3000));
+      await phone.sync?.syncNow();
+      expect(phone.sync?.status()).toEqual({ kind: 'updateServer', count: 2 });
+      expect(phone.requests).toEqual([]);
+      expect(phone.store.doc().strengthApp).toEqual(chosen('new'));
+      expect(await onServer(phone)).toBeUndefined();
+
+      phone.oldServer = undefined;
+      await phone.sync?.syncNow();
+      expect(phone.sync?.status()).toMatchObject({ kind: 'upToDate' });
+      expect(await onServer(phone)).toEqual(chosen('new'));
+      await expectSame(phone);
+    });
+
+    it('stays when a change of a phone from before the choice arrives', async () => {
+      const phone = await phoneWith(plain, exampleTracks);
+      const { generation, version } = await serverDoc(phone.key);
+      await change(phone, choose('some'));
+      await phone.sync.syncNow();
+      const sent = await fetch(`${server.url}/api/operations`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${phone.key}`,
+          'Content-Type': 'application/json',
+          'PlanSays-Client-Version': '0.11.0',
+        },
+        body: JSON.stringify({ id: 'old-1', generation, base: version, operation: unit('km') }),
+      });
+      expect(sent.status).toBe(200);
+      await phone.sync.syncNow();
+      expect((await expectSame(phone)).unit).toBe('km');
+      expect(await onServer(phone)).toEqual(chosen('some'));
+      expect(phone.store.doc().strengthApp).toEqual(chosen('some'));
+    });
+
+    it('is not downloaded by an app that would drop it, which is asked to update', async () => {
+      const phone = await phoneWith(plain, exampleTracks);
+      expect((await askAs('0.11.0', phone, '/api/document')).status).toBe(200);
+      await change(phone, choose('some'));
+      await phone.sync.syncNow();
+      const refused = await askAs('0.11.0', phone, '/api/document');
+      expect(refused.status).toBe(426);
+      expect(await refused.json()).toEqual({ status: 'updateApp', minimum: '0.12.0' });
+      expect((await askAs('0.11.0', phone, '/api/status')).status).toBe(200);
+      expect((await askAs('0.12.0', phone, '/api/document')).status).toBe(200);
+    });
   });
 
   it("an empty account takes the phone's training", async () => {

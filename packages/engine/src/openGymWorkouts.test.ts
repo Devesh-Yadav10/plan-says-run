@@ -4,7 +4,12 @@ import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
-import { strengthWorkout, strengthWorkoutId, strengthWorkouts } from './openGymWorkouts.js';
+import {
+  hasOneSetLess,
+  strengthWorkout,
+  strengthWorkoutId,
+  strengthWorkouts,
+} from './openGymWorkouts.js';
 import type { LiftingExperience } from './openGymLibrary.js';
 import type { WorkoutId } from './openGymWorkouts.js';
 import { STRENGTH_MINUTES } from './tables.js';
@@ -354,6 +359,15 @@ describe('the workout of a session', () => {
     const run = plan.weeks[0]?.sessions.find((s) => s.kind === 'run');
     expect(() => strengthWorkoutId(plan, run?.id ?? '')).toThrow(InvalidRequestError);
   });
+});
+
+it('has one set less of each exercise in a light week only where the workout has no light version', () => {
+  const session = { ...(strengthDays(generatePlan(requestWith()))[0] as StrengthSession) };
+  const less = (intensity: StrengthSession['intensity']) =>
+    ALL.filter((id) => hasOneSetLess({ ...session, intensity }, id));
+  expect(less('light')).toEqual(['upper', 'upperB', 'core']);
+  expect(less('moderate')).toEqual([]);
+  expect(less('heavy')).toEqual([]);
 });
 
 describe('the workouts of a plan', () => {

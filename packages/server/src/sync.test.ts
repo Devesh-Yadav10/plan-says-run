@@ -1057,6 +1057,34 @@ describe('every sync route', () => {
     ).toBe(200);
   });
 
+  it('gives a document with the app for strength only to an app that keeps it', async () => {
+    const as = (version: string) => ({ 'PlanSays-Client-Version': version });
+    const get = (version: string) => call('GET', '/api/document', ada, undefined, as(version));
+    const upload = uploadDoc();
+    const { generation } = (await call('POST', '/api/document', ada, upload)).body as {
+      generation: string;
+    };
+    expect((await get('0.11.0')).status).toBe(200);
+
+    const strengthApp = { app: 'openGym', experience: 'some' } as const;
+    const send = (id: string, base: number, args: object) =>
+      call('POST', '/api/operations', ada, {
+        id,
+        generation,
+        base,
+        operation: make({ op: 'setStrengthApp', args }),
+      });
+    expect((await send('a', 0, { strengthApp })).status).toBe(200);
+    expect(await get('0.11.0')).toEqual({
+      status: 426,
+      body: { status: 'updateApp', minimum: '0.12.0' },
+    });
+    expect((await get('0.12.0')).body).toMatchObject({ document: { strengthApp } });
+
+    expect((await send('b', 1, {})).status).toBe(200);
+    expect((await get('0.11.0')).status).toBe(200);
+  });
+
   it('answers a body to another route over 8 MB with 413', async () => {
     const res = await call('DELETE', '/api/document', ada, 'x'.repeat(MAX_BODY_BYTES + 1));
     expect(res).toEqual({ status: 413, body: { status: 'tooLarge' } });

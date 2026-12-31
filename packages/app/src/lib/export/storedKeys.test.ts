@@ -7,6 +7,7 @@ import { LANGUAGE_KEY } from '../language';
 import { PLAN_KEY } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { START_TIMES_KEY } from '../startTimeStore';
+import { STRENGTH_APP_KEY } from '../strengthAppStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 
@@ -22,6 +23,7 @@ const EXPORTED = [
   LANGUAGE_KEY,
   HR_KEY,
   START_TIMES_KEY,
+  STRENGTH_APP_KEY,
 ];
 
 // Named under "Not in the file" in docs/DATA_FORMAT.md

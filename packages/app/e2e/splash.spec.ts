@@ -603,7 +603,7 @@ test('an error page ends the loading screen too', async ({ page }) => {
   await recordSplash(page, { inApp: true });
   await page.addInitScript(() => {
     // With the format stored, only the app itself reads the plan
-    localStorage.setItem('plansays.format', '10');
+    localStorage.setItem('plansays.format', '11');
     const getItem = Storage.prototype.getItem;
     Storage.prototype.getItem = function (key) {
       if (key === 'plansays.plan') throw new TypeError('broken');

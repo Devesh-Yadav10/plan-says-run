@@ -26,6 +26,8 @@ import {
 } from './read.js';
 import { PLANNED_ID, isStartTime } from './startTimes.js';
 import type { StartTimes } from './startTimes.js';
+import { readStrengthApp } from './strengthApp.js';
+import type { StrengthApp } from './strengthApp.js';
 
 // A document, or a part of one, that the app's readers would not take whole. The message names
 // where and why; one from an engine check can quote a key or value, so callers log path and name
@@ -223,6 +225,10 @@ export function checkStartTimes(v: unknown): StartTimes | undefined {
   return Object.keys(times).length > 0 ? times : undefined;
 }
 
+export function checkStrengthApp(v: unknown): StrengthApp {
+  return readStrengthApp(v) ?? fail('strengthApp', 'is not a known app and experience');
+}
+
 const UNITS: readonly unknown[] = ['km', 'mi'] satisfies DistanceUnit[];
 
 // Strict where the app's readers are forgiving: anything they would drop is an error. A stored
@@ -252,6 +258,7 @@ export function checkDocument(v: unknown): TrainingDocument {
   uniqueIds(activities, 'activities');
   const hr = engineChecked(() => checkHrShape(v.hr), 'hr', 'hr');
   const startTimes = v.startTimes === undefined ? undefined : checkStartTimes(v.startTimes);
+  const strengthApp = v.strengthApp === undefined ? undefined : checkStrengthApp(v.strengthApp);
   return {
     ...(chain !== undefined && { chain }),
     pastPlans,
@@ -261,6 +268,7 @@ export function checkDocument(v: unknown): TrainingDocument {
     ...(unit !== undefined && { unit: unit as DistanceUnit }),
     hr,
     ...(startTimes !== undefined && { startTimes }),
+    ...(strengthApp !== undefined && { strengthApp }),
   };
 }
 

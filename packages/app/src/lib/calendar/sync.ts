@@ -1,5 +1,5 @@
 import type { CalendarSyncPlugin, NativeCalendarEvent } from '@plansays/capacitor-watch';
-import type { DistanceUnit } from '@plansays/engine';
+import type { DistanceUnit, IsoDate } from '@plansays/engine';
 import { calendarWords } from '@plansays/text';
 import type { Text } from '@plansays/text';
 import { boundedTime, calendarEntries } from '@plansays/training';
@@ -52,8 +52,9 @@ export function calendarEvents(
   doc: TrainingDocument,
   unit: DistanceUnit,
   text: Text,
+  today: IsoDate,
 ): NativeCalendarEvent[] {
-  return calendarEntries(doc).map((entry) => {
+  return calendarEntries(doc, today).map((entry) => {
     const { title, description } = calendarWords(entry, unit, text);
     return {
       id: entry.id,

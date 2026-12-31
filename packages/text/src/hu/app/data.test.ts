@@ -23,6 +23,7 @@ it.each<[SyncedOperation, string]>([
   ['advance', 'Következő terv indulása'],
   ['setUnit', 'Mértékegység'],
   ['setHr', 'Pulzusbeállítás'],
+  ['setStrengthApp', 'App az erősítéshez'],
   ['setStartTime', 'Kezdési idő'],
   ['recordRuns', 'Futás rögzítése'],
   ['deleteRuns', 'Futások törlése'],

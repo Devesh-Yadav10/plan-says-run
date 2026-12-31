@@ -52,6 +52,7 @@ import type { TrainingDocument } from './document.js';
 import type { ChainState } from './plan.js';
 import type { ImportInput } from './runImport.js';
 import type { StartTime } from './startTimes.js';
+import type { StrengthApp } from './strengthApp.js';
 
 // What the runner asked for, before it gets its undo entry (the preview works on this)
 export type PlanChangeBody =
@@ -109,6 +110,8 @@ export type OperationBody =
   | { op: 'advance'; args: Record<string, never> }
   | { op: 'setUnit'; args: { unit: DistanceUnit } }
   | { op: 'setHr'; args: { setting: HrSetting } }
+  // No app goes back to the checklist. The plan stays as it is
+  | { op: 'setStrengthApp'; args: { strengthApp?: StrengthApp } }
   // For a session of the current plan, planId; no time removes it. By planned id, so it finds the
   // session when another device moved it first
   | { op: 'setStartTime'; args: { planId: string; plannedId: string; time?: StartTime } }

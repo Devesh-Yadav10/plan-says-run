@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { fixturePlans } from '../../test/plans';
 import { holdStorage } from '../storage';
+import { localToday } from '../dates';
 import { TextContext } from '../text';
 import { ON_KEY, REMOVE_KEY, calendarEvents } from './sync';
 import { useCalendarSync } from './useCalendarSync';
@@ -39,6 +40,7 @@ const doc: TrainingDocument = {
   chain: newChainState(fixturePlans.benchmark, 'c1'),
 };
 const english = textFor('en');
+const TODAY = localToday(new Date());
 const rejected = (code: string) => Object.assign(new Error('private details'), { code });
 // Holds the next call until the returned function answers it
 const holdNext = <T = void>(call: Mock) => {
@@ -131,7 +133,7 @@ describe('useCalendarSync', () => {
     allow({ authorization: 'authorized' });
     await act(() => turned);
     expect(plugin.replaceAll).toHaveBeenCalledExactlyOnceWith({
-      events: calendarEvents(doc, 'km', english),
+      events: calendarEvents(doc, 'km', english, TODAY),
     });
     expect(result.current.state).toBe('on');
     expect(localStorage.getItem(ON_KEY)).toBe('1');
@@ -143,7 +145,7 @@ describe('useCalendarSync', () => {
     await act(() => result.current.turnOn());
     expect(plugin.requestAuthorization).toHaveBeenCalledTimes(1);
     expect(plugin.replaceAll).toHaveBeenCalledExactlyOnceWith({
-      events: calendarEvents(doc, 'km', english),
+      events: calendarEvents(doc, 'km', english, TODAY),
     });
     expect(result.current.state).toBe('on');
     await act(async () => result.current.turnOff());
@@ -154,7 +156,9 @@ describe('useCalendarSync', () => {
   it('sends at launch, after a change to the training, unit or language, and on each return', async () => {
     const { result, change, speak } = await openOn();
     const sent = (d: TrainingDocument, unit: DistanceUnit, text: typeof english) =>
-      expect(plugin.replaceAll).toHaveBeenLastCalledWith({ events: calendarEvents(d, unit, text) });
+      expect(plugin.replaceAll).toHaveBeenLastCalledWith({
+        events: calendarEvents(d, unit, text, TODAY),
+      });
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
     sent(doc, 'km', english);
 

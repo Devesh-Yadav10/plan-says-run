@@ -99,6 +99,7 @@ describe('parseOperation', () => {
         'setHr',
         'setRaceResult',
         'setStartTime',
+        'setStrengthApp',
         'setUnit',
         'shortenForActivity',
         'shortenSession',

@@ -15,7 +15,13 @@ import type { Language } from '@plansays/text';
 import { loadActivities } from '../activityStore';
 import { archiveKey, loadWholeArchive } from '../archiveStore';
 import { MAX_HISTORY } from '@plansays/training';
-import type { ArchivedPlan, ChainState, HistoryEntry, StartTimes } from '@plansays/training';
+import type {
+  ArchivedPlan,
+  ChainState,
+  HistoryEntry,
+  StartTimes,
+  StrengthApp,
+} from '@plansays/training';
 import { loadFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
 import { LANGUAGE_KEY, loadLanguage } from '../language';
@@ -24,6 +30,7 @@ import { PLAN_KEY, loadPlan } from '../planStore';
 import type { PlanStorage } from '../planStore';
 import { loadRuns } from '../runStore';
 import { loadStartTimes } from '../startTimeStore';
+import { loadStrengthApp } from '../strengthAppStore';
 import { THEME_KEY, loadTheme } from '../theme';
 import { UNIT_KEY, loadUnit } from '../unit';
 
@@ -45,6 +52,7 @@ export type Missing = {
     | 'theme'
     | 'language'
     | 'heartRate'
+    | 'strengthApp'
     | 'runs'
     | 'run'
     | 'activities'
@@ -74,6 +82,7 @@ export type ExportSnapshot = {
     readonly theme: Theme;
     readonly language?: Language | null; // null: that of the device; left out: not known
     readonly heartRate: HrSetting;
+    readonly strengthApp?: StrengthApp | null; // null: the checklist; left out: not known
   };
   readonly training: ExportTraining | null;
   readonly pastPlans: readonly ArchivedPlan[];
@@ -230,6 +239,8 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   if (languageLost) missing.push({ kind: 'language' });
   const heartRate = readHeartRate(storage, today);
   if (heartRate === undefined) missing.push({ kind: 'heartRate' });
+  const strengthApp = loadStrengthApp(storage);
+  if (strengthApp === 'unreadable') missing.push({ kind: 'strengthApp' });
 
   const { runs, dropped, indexReadable } = loadRuns(safe);
   if (!indexReadable) missing.push({ kind: 'runs' });
@@ -245,6 +256,7 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
       theme,
       ...(!languageLost && { language: language === 'device' ? null : language }),
       heartRate: heartRate ?? {},
+      ...(strengthApp !== 'unreadable' && { strengthApp: strengthApp ?? null }),
     },
     training,
     pastPlans: archive.entries,
@@ -268,6 +280,14 @@ export function hasOtherData(snapshot: ExportSnapshot): boolean {
 
 // For data that doesn't say which language was chosen
 export function withoutLanguage(snapshot: ExportSnapshot): ExportSnapshot {
-  const { unit, theme, heartRate } = snapshot.settings;
-  return { ...snapshot, settings: { unit, theme, heartRate } };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { language, ...settings } = snapshot.settings;
+  return { ...snapshot, settings };
+}
+
+// For data from before the app for strength could be chosen
+export function withoutStrengthApp(snapshot: ExportSnapshot): ExportSnapshot {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { strengthApp, ...settings } = snapshot.settings;
+  return { ...snapshot, settings };
 }

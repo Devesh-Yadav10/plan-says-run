@@ -23,6 +23,7 @@ it.each<[SyncedOperation, string]>([
   ['advance', 'Nächster Plan gestartet'],
   ['setUnit', 'Maßeinheit'],
   ['setHr', 'Herzfrequenz-Einstellung'],
+  ['setStrengthApp', 'App fürs Krafttraining'],
   ['setStartTime', 'Startzeit'],
   ['recordRuns', 'Lauf eingetragen'],
   ['deleteRuns', 'Läufe gelöscht'],

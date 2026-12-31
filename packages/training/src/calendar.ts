@@ -1,4 +1,11 @@
-import { chainPart, cutPlanAt, isOpenEndedBase, plannedId, withCopies } from '@plansays/engine';
+import {
+  chainPart,
+  cutPlanAt,
+  isOpenEndedBase,
+  plannedId,
+  strengthWorkoutId,
+  withCopies,
+} from '@plansays/engine';
 import type {
   ActivityRecord,
   IsoDate,
@@ -6,6 +13,7 @@ import type {
   RunSummary,
   Session,
   SessionLog,
+  WorkoutId,
 } from '@plansays/engine';
 import type { ArchivedPlan } from './archive.js';
 import { linkedRunIds } from './document.js';
@@ -29,6 +37,9 @@ export type CalendarEntry = {
   readonly id: string; // `${plan id}/${planned id}`; the same when the next plan becomes current
   readonly session: Session;
   readonly plan: Plan;
+  // A strength session of the current or the next plan, from today on, when the runner does them in
+  // openGym. The choice can be newer than a past day, so that day has none
+  readonly workout?: WorkoutId;
 } & (
   | { readonly when: PlannedTime; readonly done?: never }
   | { readonly when: ExactTime; readonly done: { readonly distanceM?: number } }
@@ -140,7 +151,7 @@ const newestFirst = (a: ArchivedPlan, b: ArchivedPlan): number =>
   Date.parse(b.archivedAt) - Date.parse(a.archivedAt) ||
   Date.parse(b.plan.request.startDate) - Date.parse(a.plan.request.startDate);
 
-export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[] {
+export function calendarEntries(doc: TrainingDocument, today: IsoDate): readonly CalendarEntry[] {
   const { chain, pastPlans } = doc;
   const records = recordsOf(doc);
   const logs = new Map<Plan, ReadonlyMap<string, SessionLog>>();
@@ -208,11 +219,22 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
     });
   };
 
+  // plan: the whole one, as a cut one can lack the race that makes a week the race week
+  const inOpenGym = (plan: Plan, found: readonly Found[]): readonly Found[] =>
+    doc.strengthApp === undefined
+      ? found
+      : found.map((f) => {
+          const { session } = f.entry;
+          if (session.kind !== 'strength' || session.date < today) return f;
+          return { ...f, entry: { ...f.entry, workout: strengthWorkoutId(plan, session.id) } };
+        });
+
   if (chain) {
     const { current, currentId, next } = chain;
     // Its sessions can have the ids of current ones, and get no times before it is current
-    if (next) add(next.plan, foundIn(next.id, next.plan, {}), () => true);
-    add(current.plan, foundIn(currentId, chainPart(current.plan, next?.plan)), () => true);
+    if (next) add(next.plan, inOpenGym(next.plan, foundIn(next.id, next.plan, {})), () => true);
+    const part = foundIn(currentId, chainPart(current.plan, next?.plan));
+    add(current.plan, inOpenGym(current.plan, part), () => true);
   }
   // A plan can be archived already while the stored chain still holds it
   const live = [chain?.currentId, chain?.next?.id];

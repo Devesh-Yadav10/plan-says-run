@@ -51,6 +51,7 @@ const LOST: Record<LostData, (n: number) => string> = {
   theme: () => 'a téma',
   language: () => 'a nyelv',
   heartRate: () => 'a pulzusbeállítások',
+  strengthApp: () => 'az erősítéshez választott app',
   runs: () => 'a futások',
   activities: () => 'a tevékenységek',
   pastPlans: () => 'a korábbi tervek',

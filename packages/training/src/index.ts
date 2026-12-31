@@ -36,5 +36,6 @@ export {
   startTimesBefore,
 } from './startTimes.js';
 export type { Renames, StartTime, StartTimes } from './startTimes.js';
+export type { StrengthApp } from './strengthApp.js';
 export * from './takeover.js';
 export * from './version.js';

@@ -30,6 +30,7 @@ const doc: TrainingDocument = {
   activities: snapshot.activities,
   unit: 'mi',
   hr: snapshot.settings.heartRate,
+  ...(snapshot.settings.strengthApp && { strengthApp: snapshot.settings.strengthApp }),
 };
 const runId = doc.runs[0]?.id ?? '';
 const track = [{ t: 0, lat: 52.5, lon: 13.4 }] as unknown as TrackPoint[];

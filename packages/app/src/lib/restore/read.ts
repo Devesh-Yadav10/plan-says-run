@@ -10,7 +10,7 @@ import type { ActivityRecord, IsoDate, RunSummary, TrackPoint } from '@plansays/
 import type { RestoreProblem } from '@plansays/text';
 import { ACTIVITIES_KEY } from '../activityStore';
 import { ARCHIVE_KEY, archiveKey } from '../archiveStore';
-import { chainOf, collectExport, withoutLanguage } from '../export/collect';
+import { chainOf, collectExport, withoutLanguage, withoutStrengthApp } from '../export/collect';
 import type { ExportSnapshot, ExportTraining, Missing } from '../export/collect';
 import { EXPORT_FORMAT, EXPORT_VERSION, OLD_EXPORT_FORMAT } from '../export/json';
 import { FITNESS_KEY } from '../fitnessLog';
@@ -21,6 +21,7 @@ import { saveChain } from '../planStore';
 import { MAX_HISTORY } from '@plansays/training';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { START_TIMES_KEY } from '../startTimeStore';
+import { STRENGTH_APP_KEY } from '../strengthAppStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 
@@ -61,6 +62,7 @@ const MISSING_KINDS: Record<Missing['kind'], true> = {
   theme: true,
   language: true,
   heartRate: true,
+  strengthApp: true,
   runs: true,
   run: true,
   activities: true,
@@ -138,8 +140,9 @@ function writePastPlans(raw: unknown, { data, gaps }: Parts): Map<string, Record
 
 function writeSettings(raw: unknown, { data, gaps }: Parts): void {
   const settings = isRecord(raw) ? raw : {};
-  const { unit, theme, language, heartRate } = settings;
-  // null is a unit never chosen, or the language of the device; the loaders check the rest
+  const { unit, theme, language, heartRate, strengthApp } = settings;
+  // null is a unit never chosen, the language of the device, or the checklist for strength; the loaders
+  // check the rest
   if (typeof unit === 'string') data.set(UNIT_KEY, unit);
   else if (unit !== null) gaps.push({ kind: 'unit' });
   if (typeof theme === 'string') data.set(THEME_KEY, theme);
@@ -148,6 +151,9 @@ function writeSettings(raw: unknown, { data, gaps }: Parts): void {
   else if (language !== undefined && language !== null) gaps.push({ kind: 'language' });
   if (heartRate === undefined) gaps.push({ kind: 'heartRate' });
   else data.set(HR_KEY, JSON.stringify(heartRate));
+  if (strengthApp !== undefined && strengthApp !== null) {
+    data.set(STRENGTH_APP_KEY, JSON.stringify(strengthApp));
+  }
 }
 
 type ReadRun = { readonly summary: RunSummary; readonly track: readonly TrackPoint[] };
@@ -262,8 +268,10 @@ export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Ref
     today,
   );
   // Files from before there was a choice don't have it
-  const hasLanguage = isRecord(file.settings) && file.settings.language !== undefined;
-  const snapshot = hasLanguage ? collected : withoutLanguage(collected);
+  const settings = isRecord(file.settings) ? file.settings : {};
+  const withLanguage = settings.language !== undefined ? collected : withoutLanguage(collected);
+  const snapshot =
+    settings.strengthApp !== undefined ? withLanguage : withoutStrengthApp(withLanguage);
   const unreadable = [
     ...parts.gaps,
     ...snapshot.missing,

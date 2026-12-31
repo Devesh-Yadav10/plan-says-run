@@ -1,3 +1,4 @@
+import type { IsoDate } from '@plansays/engine';
 import { calendarWords } from '@plansays/text';
 import { boundedTime, calendarEntries } from '@plansays/training';
 import type { AppDeps } from './app.js';
@@ -7,6 +8,7 @@ import { json, type Reply, type Request, type Router } from './http.js';
 import { calendarText, type IcalEvent } from './ical.js';
 import { accountText } from './language.js';
 import { hashSecret, newSecret, sha256 } from './secrets.js';
+import { accountToday } from './today.js';
 
 const NAME = 'Plan Says Run';
 const FILE = /^([A-Za-z0-9_-]{43})\.ics$/;
@@ -59,12 +61,12 @@ function findLink(db: Database, file: string): LinkRow | undefined {
     .get(hashSecret(secret)) as LinkRow | undefined;
 }
 
-function accountEvents(db: Database, accountId: number): IcalEvent[] {
+function accountEvents(db: Database, accountId: number, today: IsoDate): IcalEvent[] {
   const stored = loadDocument(db, accountId);
   if (!stored) return [];
   const { document } = stored;
   const text = accountText(db, accountId);
-  return calendarEntries(document).map((entry) => ({
+  return calendarEntries(document, today).map((entry) => ({
     // Hashed, so a shared calendar doesn't show the ids of the plan
     uid: `${sha256(`${accountId}/${entry.id}`)}@plansays.run`,
     ...calendarWords(entry, document.unit ?? 'km', text),
@@ -85,9 +87,13 @@ export function registerCalendarLink(router: Router, deps: AppDeps): void {
   const run = newSecret();
 
   // From all the calendar is made of, so an unchanged one is answered without making it
-  function etagOf({ account_id: accountId, created_at: madeAt, time_zone, locale }: LinkRow) {
-    const { generation, version } = readPosition(db, accountId) ?? {};
-    return `"${sha256(JSON.stringify([run, generation, version, madeAt, time_zone, locale]))}"`;
+  function etagOf(
+    { account_id: accountId, created_at: madeAt, time_zone, locale }: LinkRow,
+    today: IsoDate, // a day that is over loses the name of its workout
+  ) {
+    const position = readPosition(db, accountId);
+    const training = position && [position.generation, position.version, today];
+    return `"${sha256(JSON.stringify([run, training, madeAt, time_zone, locale]))}"`;
   }
 
   router.get('/calendar/:file', (req): Reply => {
@@ -95,13 +101,14 @@ export function registerCalendarLink(router: Router, deps: AppDeps): void {
     if (!link) return json(404, { status: 'notFound' });
     const accountId = link.account_id;
     req.account = accountId;
-    const etag = etagOf(link);
+    const today = accountToday(db, accountId, deps.clock());
+    const etag = etagOf(link, today);
     const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' };
     const contentType = 'text/calendar; charset=utf-8';
     if (hasVersion(req, etag)) return { status: 304, contentType, body: '', headers };
     const body = calendarText({
       name: NAME,
-      events: accountEvents(db, accountId),
+      events: accountEvents(db, accountId, today),
       // Not the clock, or the calendar would change at every request
       stamp: new Date(readUpdatedAt(db, accountId) ?? link.created_at),
       timeZone: link.time_zone ?? undefined,

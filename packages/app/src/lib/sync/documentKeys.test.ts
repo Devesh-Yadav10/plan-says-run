@@ -22,6 +22,7 @@ function exampleDocument(): TrainingDocument {
     unit: 'mi',
     hr: snapshot.settings.heartRate,
     ...(snapshot.startTimes !== undefined && { startTimes: snapshot.startTimes }),
+    ...(snapshot.settings.strengthApp && { strengthApp: snapshot.settings.strengthApp }),
   };
 }
 
@@ -46,18 +47,20 @@ describe('documentKeys', () => {
     expect(doc.pastPlans.length).toBeGreaterThan(1);
     expect(doc.runs.length).toBeGreaterThan(0);
     expect(doc.startTimes).toEqual(exampleJson.startTimes);
+    expect(doc.strengthApp).toEqual(exampleJson.settings.strengthApp);
 
     expect(load(documentKeys(doc))).toEqual(doc);
   });
 
-  it('writes no plan, unit or start times for a document without them', () => {
+  it('writes no plan, unit, start times or app for strength for a document without them', () => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { chain, unit, startTimes, ...noPlan } = exampleDocument();
+    const { chain, unit, startTimes, strengthApp, ...noPlan } = exampleDocument();
     const keys = documentKeys(noPlan);
 
     expect(keys.has('plansays.plan')).toBe(false);
     expect(keys.has('plansays.unit')).toBe(false);
     expect(keys.has('plansays.startTimes')).toBe(false);
+    expect(keys.has('plansays.strengthApp')).toBe(false);
   });
 });
 
@@ -96,6 +99,7 @@ describe('trainingKeys', () => {
         'plansays.hr',
         'plansays.startTimes',
         'plansays.startTimes.rejected',
+        'plansays.strengthApp',
       ].sort(),
     );
   });

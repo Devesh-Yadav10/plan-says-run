@@ -1,0 +1,49 @@
+[
+  {
+    "op": "setStrengthApp",
+    "args": {
+      "strengthApp": {
+        "app": "openGym",
+        "experience": "new"
+      }
+    },
+    "today": "2026-12-31",
+    "at": "2026-12-31T10:00:00.000Z",
+    "waiting": [],
+    "engineVersion": "0.8.15"
+  },
+  {
+    "op": "setStrengthApp",
+    "args": {},
+    "today": "2026-12-31",
+    "at": "2026-12-31T10:01:00.000Z",
+    "waiting": [],
+    "engineVersion": "0.8.15"
+  },
+  {
+    "op": "setStrengthApp",
+    "args": {
+      "strengthApp": {
+        "app": "openGym",
+        "experience": "some"
+      }
+    },
+    "today": "2026-12-31",
+    "at": "2026-12-31T10:02:00.000Z",
+    "waiting": [],
+    "engineVersion": "0.8.15"
+  },
+  {
+    "op": "setStrengthApp",
+    "args": {
+      "strengthApp": {
+        "app": "openGym",
+        "experience": "regular"
+      }
+    },
+    "today": "2026-12-31",
+    "at": "2026-12-31T10:03:00.000Z",
+    "waiting": [],
+    "engineVersion": "0.8.15"
+  }
+]

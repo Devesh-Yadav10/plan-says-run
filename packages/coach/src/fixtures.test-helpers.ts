@@ -13,7 +13,7 @@ import type {
 } from '@plansays/engine';
 import { textFor } from '@plansays/text';
 import { emptyDocument, newChainState, rebuildNext } from '@plansays/training';
-import type { ArchivedPlan, HistoryEntry } from '@plansays/training';
+import type { ArchivedPlan, HistoryEntry, StrengthApp } from '@plansays/training';
 import type { CoachData } from './data.js';
 
 const request = JSON.parse(
@@ -75,6 +75,7 @@ export type Fixture = {
   activities?: readonly ActivityRecord[];
   fitness?: readonly FitnessEntry[];
   hr?: HrSetting;
+  strengthApp?: StrengthApp;
   healthBirthDate?: IsoDate;
 };
 
@@ -99,6 +100,7 @@ export function coachData(f: Fixture): CoachData {
       activities: f.activities ?? [],
       unit,
       hr: f.hr ?? {},
+      ...(f.strengthApp && { strengthApp: f.strengthApp }),
     },
     today: f.today ?? TODAY,
     waiting: f.waiting ?? [],

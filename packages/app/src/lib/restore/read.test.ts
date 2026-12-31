@@ -105,6 +105,40 @@ describe('readRestoreFile', () => {
     expectRestOf(result, ['settings']);
   });
 
+  it('reads the app for strength, which is null for the checklist', () => {
+    const file = clone();
+    expect(readFile(file).snapshot.settings.strengthApp).toEqual(file.settings.strengthApp);
+    file.settings.strengthApp = null;
+    const result = readFile(file);
+    expect(result.snapshot.settings.strengthApp).toBeNull();
+    expect(result.unreadable).toEqual([]);
+    expectRestOf(result, ['settings']);
+  });
+
+  it('has no app for strength when the file has none, as before there was a choice', () => {
+    const file = clone();
+    file.version = 10;
+    delete file.settings.strengthApp;
+    const result = readFile(file);
+    expect(result.snapshot.settings).not.toHaveProperty('strengthApp');
+    expect(result.lost.size).toBe(0);
+    expect(result.unreadable).toEqual([]);
+    expectRestOf(result, ['settings']);
+  });
+
+  it.each(['openGym', { app: 'other', experience: 'some' }, { app: 'openGym' }])(
+    'loses an app for strength it cannot read: %j',
+    (strengthApp) => {
+      const file = clone();
+      file.settings.strengthApp = strengthApp;
+      const result = readFile(file);
+      expect([...result.lost]).toEqual(['strengthApp']);
+      expect(result.unreadable).toEqual([{ kind: 'strengthApp' }]);
+      expect(result.snapshot.settings).not.toHaveProperty('strengthApp');
+      expectRestOf(result, ['settings']);
+    },
+  );
+
   it('reads the start times', () => {
     const result = readFile(clone());
     expect(result.snapshot.startTimes).toEqual(example.startTimes);

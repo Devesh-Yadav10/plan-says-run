@@ -8,6 +8,7 @@ import { fixturePlans } from '../../test/plans';
 import { holdStorage, readWriteStorage } from '../storage';
 import { ON_KEY, REMOVE_KEY, calendarEvents, createCalendarSync } from './sync';
 
+const TODAY = '2026-12-09';
 const text = textFor('en');
 const plan = fixturePlans.benchmark;
 const doc: TrainingDocument = {
@@ -21,8 +22,8 @@ const rejected = (code: string) => Object.assign(new Error('private details'), {
 
 describe('calendarEvents', () => {
   it('has every entry of the training with its words', () => {
-    const events = calendarEvents(doc, 'km', text);
-    const entries = calendarEntries(doc);
+    const events = calendarEvents(doc, 'km', text, TODAY);
+    const entries = calendarEntries(doc, TODAY);
     expect(entries.length).toBeGreaterThan(20);
     expect(events).toHaveLength(entries.length);
     entries.forEach((entry, i) => {
@@ -34,6 +35,18 @@ describe('calendarEvents', () => {
         when: entry.when,
       });
     });
+  });
+
+  it('names strength from today on after its workout in openGym', () => {
+    const chosen: TrainingDocument = {
+      ...doc,
+      strengthApp: { app: 'openGym', experience: 'some' },
+    };
+    const titles = calendarEvents(chosen, 'km', text, TODAY).map((e) => e.title);
+    expect(titles).toContain('PSR Legs, 75 min');
+    expect(titles).toContain('PSR Race Week, 20 min');
+    // The days before today
+    expect(titles).toContain('Strength, 75 min');
   });
 
   it('gives the times of a finished run in the one form the phone reads', () => {
@@ -53,6 +66,7 @@ describe('calendarEvents', () => {
       { ...doc, chain: newChainState(logged, 'c1'), runs: [summary] },
       'km',
       text,
+      TODAY,
     );
     const next = new Date(Date.parse(run.date) + 86_400_000).toISOString();
     expect(events.filter((e) => e.when.kind === 'exact').map((e) => e.when)).toEqual([
@@ -81,7 +95,7 @@ describe('createCalendarSync', () => {
   });
 
   // events: what the training gives at the time it is asked
-  const open = (events = vi.fn(() => calendarEvents(doc, 'km', text))) => ({
+  const open = (events = vi.fn(() => calendarEvents(doc, 'km', text, TODAY))) => ({
     events,
     sync: createCalendarSync({ plugin, storage: readWriteStorage, events }),
   });

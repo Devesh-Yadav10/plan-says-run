@@ -73,7 +73,7 @@ it('says at launch that nothing is saved without the format, and saves once it c
   await comeBack();
   await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
   expect(screen.queryAllByRole('status')).toHaveLength(0);
-  expect({ ...localStorage }).toMatchObject({ 'plansays.format': '10', 'plansays.unit': 'mi' });
+  expect({ ...localStorage }).toMatchObject({ 'plansays.format': '11', 'plansays.unit': 'mi' });
 });
 
 it('saves a language chosen meanwhile too, and leaves no notice', async () => {
@@ -107,7 +107,7 @@ it("keeps another tab's training and says how to see it", async () => {
   const full = await openBlocked();
   full.mockRestore();
   const saved = {
-    'plansays.format': '10',
+    'plansays.format': '11',
     'plansays.unit': 'km',
     'plansays.plan': 'of the other tab',
   };

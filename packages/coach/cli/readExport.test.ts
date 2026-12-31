@@ -77,9 +77,9 @@ describe('readExport', () => {
     }
   });
 
-  it('refuses a version newer than 10', () => {
-    expect(() => readExport({ ...example(), version: 11 }, TODAY)).toThrow(
-      'Export version 11 is newer than this connector reads (10).',
+  it('refuses a version newer than 11', () => {
+    expect(() => readExport({ ...example(), version: 12 }, TODAY)).toThrow(
+      'Export version 12 is newer than this connector reads (11).',
     );
   });
 
@@ -154,6 +154,25 @@ describe('readExport', () => {
       ['w2', 'speed'],
       ['w1', 'speed'],
     ]);
+  });
+
+  it('reads the app for strength of the export of format 11, and none for the checklist', () => {
+    const url = new URL('../../training/src/fixtures/format11/export.json', import.meta.url);
+    const file = JSON.parse(readFileSync(url, 'utf8'));
+    const { data, skipped } = readExport(file, '2026-12-31');
+    expect(skipped).toEqual([]);
+    expect(data.doc.strengthApp).toEqual({ app: 'openGym', experience: 'regular' });
+    for (const strengthApp of [null, undefined]) {
+      file.settings.strengthApp = strengthApp;
+      const checklist = readExport(file, '2026-12-31');
+      expect(checklist.skipped).toEqual([]);
+      expect('strengthApp' in checklist.data.doc).toBe(false);
+    }
+    file.settings.strengthApp = { app: 'SECRET', experience: 'some' };
+    const bad = readExport(file, '2026-12-31');
+    expect(bad.data.doc.strengthApp).toBeUndefined();
+    expect(bad.skipped).toEqual([expect.stringMatching(/^strengthApp: /)]);
+    expect(bad.skipped[0]).not.toContain('SECRET');
   });
 
   it('reads the average heart rate of a run without a track', () => {

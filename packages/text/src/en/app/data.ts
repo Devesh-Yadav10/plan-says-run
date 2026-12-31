@@ -26,6 +26,7 @@ const OPERATIONS: Record<SyncedOperation, string> = {
   advance: 'Next plan started',
   setUnit: 'Distance unit',
   setHr: 'Heart rate setting',
+  setStrengthApp: 'App for strength',
   setStartTime: 'Start time',
   recordRuns: 'Logged run',
   deleteRuns: 'Deleted runs',

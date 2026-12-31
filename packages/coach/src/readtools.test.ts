@@ -8,6 +8,8 @@ import {
   raceEstimates,
   resolveZones,
   strengthChecklist,
+  strengthWorkout,
+  strengthWorkoutId,
   unitSplits,
 } from '@plansays/engine';
 import type {
@@ -19,6 +21,7 @@ import type {
   StrengthSession,
   Week,
 } from '@plansays/engine';
+import { workoutName } from '@plansays/text';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, loadHr, planOf } from './data.js';
 import type { CoachData, Grants } from './data.js';
@@ -424,6 +427,43 @@ describe('fitness, profile and strength tools', () => {
     expect(mine?.items).toEqual(
       strengthChecklist(plan, s.id).map((i) => ({ ...i, name: text.exercise(i.exerciseId) })),
     );
+  });
+
+  describe('with openGym for strength', () => {
+    const strengthApp = { app: 'openGym', experience: 'some' } as const;
+    const data = raceData({ strengthApp });
+    const plan = planOf(data) as Plan;
+    type Data = { sessions: { id: string; workout: string; items: { name: string }[] }[] };
+
+    it('names the workout of each strength day, with its exercises and not the checklist', () => {
+      const r = call(data, 'strength_week', { week: 3 });
+      expect(r.text.split('\n').slice(0, 4)).toEqual([
+        'Week 3',
+        'Wed 9 Dec: Strength · 75 min · upper body, moderate',
+        'PSR Upper in openGym:',
+        '- Dumbbell bench press 3 × 8',
+      ]);
+      for (const { id, workout, items } of (r.data as Data).sessions) {
+        const { exercises } = strengthWorkout(plan.request, 'some', strengthWorkoutId(plan, id));
+        expect(workout).toBe(workoutName(strengthWorkoutId(plan, id)));
+        expect(items).toEqual(
+          exercises.map((e) => ({ ...e, name: text.openGymExercise(e.openGymId) })),
+        );
+      }
+      expect(r.text).not.toContain('One set less');
+    });
+
+    it('says one set less in a light week, where the workout has no light version', () => {
+      const light = plan.weeks.find((w) =>
+        w.sessions.some(
+          (s) => s.kind === 'strength' && s.type === 'upper' && s.intensity === 'light',
+        ),
+      ) as Week;
+      const lines = call(data, 'strength_week', { week: light.index }).text.split('\n');
+      const after = (name: string) => lines[lines.indexOf(`${name} in openGym:`) + 1];
+      expect(after('PSR Upper')).toBe('One set less of each exercise this week.');
+      expect(lines.filter((l) => l.startsWith('One set less'))).toHaveLength(1);
+    });
   });
 
   it('hides tools whose category is not granted', () => {
