@@ -9,7 +9,6 @@ import {
   cameFromHash,
   closeSetup,
   goBack,
-  leaveSetup,
   onFirstClick,
   pushHash,
   replaceHash,
@@ -48,11 +47,13 @@ import { ReviewStep } from './ReviewStep';
 import type { Progress } from './progress';
 import { useIsOpen } from './useIsOpen';
 
-// Stores what the file brought, with the plan when there is one to go on with
+// Stores what the file brought, with the plan when there is one to go on with. strength: the answer
+// about it, which the plan itself does not hold
 export type SaveTakeover = (
   takeover: Takeover,
   plan: PlanToSave | undefined,
   onProgress: (done: number, of: number) => void,
+  strength: SetupDraft['strength'],
 ) => Promise<TakeoverSaved>;
 
 export type TakeoverContext = {
@@ -62,6 +63,8 @@ export type TakeoverContext = {
   // What is stored here also goes to the runner's own server
   readonly hasServer: boolean;
   readonly onTakeOver: SaveTakeover;
+  // Leaves setup once it is stored. strength: as above, none without a plan
+  readonly onDone: (strength: SetupDraft['strength']) => void;
 };
 
 const BODIES = {
@@ -93,7 +96,7 @@ export const isTakeoverPage = (step: string, draft: SetupDraft): step is Takeove
 const AnswerPage: FC<
   StepProps & { step: ReviewAnswer | 'distance'; takeover: Takeover } & Omit<
       TakeoverContext,
-      'hasServer' | 'onTakeOver'
+      'hasServer' | 'onTakeOver' | 'onDone'
     > & { today: IsoDate; onBack: () => void; onClose: () => void }
 > = ({ step, draft, update, takeover, doc, waiting, today, onBack, onClose }) => {
   const text = useText();
@@ -137,7 +140,7 @@ const AnswerPage: FC<
       {step === 'fitness' && (
         <ResultStep draft={draft} update={update} results={takeover.plan?.results ?? []} />
       )}
-      {Body && <Body draft={draft} update={update} />}
+      {Body && <Body draft={draft} update={update} strengthApp={doc.strengthApp} />}
     </SetupFrame>
   );
 };
@@ -169,6 +172,7 @@ export const TakeoverFlow: FC<
   waiting,
   hasServer,
   onTakeOver,
+  onDone,
 }) => {
   const text = useText();
   const { eyebrow } = text.takeover;
@@ -183,7 +187,7 @@ export const TakeoverFlow: FC<
   const shownDoc = docBefore ?? doc;
   const isOpen = useIsOpen();
 
-  const { chain } = shownDoc;
+  const { chain, strengthApp } = shownDoc;
   const mode = chain === undefined ? 'first' : 'new';
   const here: PlanRequest | undefined = chain?.current.plan.request;
   const plan = takeover?.plan;
@@ -228,7 +232,7 @@ export const TakeoverFlow: FC<
     onRead(next);
     setHasTried(false);
     if (next.plan?.status === 'running') {
-      const fresh = takeoverDraft(next.plan, mode, here, isHere(next.plan.sourceId));
+      const fresh = takeoverDraft(next.plan, mode, here, isHere(next.plan.sourceId), strengthApp);
       replace(withAnswers(fresh, draft));
     }
     pushHash(REVIEW);
@@ -251,9 +255,14 @@ export const TakeoverFlow: FC<
     const { problem: words } = text.takeover.import;
     let result: TakeoverSaved;
     try {
-      result = await onTakeOver(takeover, toSave, (done, of) => {
-        if (isOpen.current) setSaving({ done, of });
-      });
+      result = await onTakeOver(
+        takeover,
+        toSave,
+        (done, of) => {
+          if (isOpen.current) setSaving({ done, of });
+        },
+        draft.strength,
+      );
     } catch (e) {
       const fault = faultOf(e);
       console.error(
@@ -272,10 +281,10 @@ export const TakeoverFlow: FC<
     // Also when setup was left meanwhile, as the answers are used up
     if (then === 'today' || !isOpen.current) {
       clear();
-      if (isOpen.current) leaveSetup('#/today');
+      if (isOpen.current) onDone(toSave && draft.strength);
       return;
     }
-    const next = prefilledDraft(plan, doneFor(doc, takeover).done, mode, today);
+    const next = prefilledDraft(plan, doneFor(doc, takeover).done, mode, today, strengthApp);
     replace(next);
     replaceHash(setupHash(next.kind === undefined ? 'kind' : firstIncomplete(next)));
   };

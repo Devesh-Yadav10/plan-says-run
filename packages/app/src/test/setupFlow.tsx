@@ -7,6 +7,7 @@ import type { Loaded } from '../lib/planSource';
 import { emptyDraft } from '../lib/setup/draft';
 import type { SetupDraft } from '../lib/setup/draft';
 import type { SetupStep } from '@plansays/text';
+import type { StrengthApp } from '@plansays/training';
 import { TextContext } from '../lib/text';
 import { UnitContext } from '../lib/unit';
 import { SetupFlow } from '../screens/setup/SetupFlow';
@@ -21,12 +22,14 @@ export function renderStep(
     confirmReplace = false,
     fixedStart,
     follows,
+    strengthApp,
     unit = 'km',
     region,
   }: {
     confirmReplace?: boolean;
     fixedStart?: IsoDate;
     follows?: Plan;
+    strengthApp?: StrengthApp;
     unit?: DistanceUnit;
     region?: string;
   } = {},
@@ -47,6 +50,7 @@ export function renderStep(
         confirmReplace={confirmReplace}
         fixedStart={fixedStart}
         follows={follows}
+        strengthApp={strengthApp}
         onCreate={onCreate}
       />
     );

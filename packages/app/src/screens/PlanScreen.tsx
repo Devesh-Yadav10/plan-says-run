@@ -28,15 +28,20 @@ import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Row } from '../components/ui/Row';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
-import type { ArchivedPlan, HistoryEntry, StartTimes } from '@plansays/training';
+import type { ArchivedPlan, HistoryEntry, StartTimes, StrengthApp } from '@plansays/training';
 import type { ArchiveList } from '../lib/archiveStore';
 import { defaultWeek, localToday, planPart, raceSession, weekOn } from '../lib/dates';
 import { keepWeek, keptWeek } from '../lib/navigation';
+import { loadSent, markOf } from '../lib/openGym/sent';
+import { workoutsLeft } from '../lib/openGym/workouts';
+import { phone } from '../lib/phone';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { planDates } from '../lib/session';
+import { readStorage } from '../lib/storage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
+import { START_EXPERIENCE } from './setup/ExperienceChoice';
 
 // Such as "Spring 10K, 14 March"
 function headerLine(plan: Plan, today: IsoDate, unit: DistanceUnit, text: Text): string {
@@ -60,6 +65,7 @@ type Editable = {
   pendingIds: readonly string[];
   goalResult?: RaceResult | undefined;
   startTimes?: StartTimes | undefined;
+  strengthApp?: StrengthApp | undefined;
   propose: Propose;
   chain: Chain;
   archive: ArchiveList;
@@ -170,6 +176,34 @@ const ReadOnlyPlan: FC<Common & ReadOnly> = ({ plan, date, today, activities, re
   );
 };
 
+// Leads to the workouts for openGym, or on a plan with the checklist to the offer to use it
+function StrengthRow({
+  plan,
+  next,
+  date,
+  today,
+  strengthApp,
+}: {
+  plan: Plan;
+  next: Plan | undefined;
+  date: IsoDate;
+  today: IsoDate;
+  strengthApp: StrengthApp | undefined;
+}) {
+  const { openGym: words } = useText();
+  const [sent] = useState(() => loadSent(readStorage));
+  const workouts = workoutsLeft(plan, next, strengthApp?.experience ?? START_EXPERIENCE, today);
+  if (workouts.length === 0) return null;
+  const toAdd = phone().openGym ? workouts.filter((w) => markOf(w, sent) !== 'sent').length : 0;
+  return (
+    <Row
+      title={words.title}
+      sub={strengthApp ? words.row.workouts(workouts.length, toAdd) : words.row.checklist}
+      href={toHash({ name: 'openGym' }, date)}
+    />
+  );
+}
+
 const CurrentPlan: FC<Common & Editable> = ({
   planId,
   plan,
@@ -181,6 +215,7 @@ const CurrentPlan: FC<Common & Editable> = ({
   pendingIds,
   goalResult,
   startTimes,
+  strengthApp,
   propose,
   chain,
   archive,
@@ -250,6 +285,13 @@ const CurrentPlan: FC<Common & Editable> = ({
           allWeeks={toHash({ name: 'weeks' }, date)}
         />
         <Group>
+          <StrengthRow
+            plan={plan}
+            next={chain.next?.plan}
+            date={date}
+            today={today}
+            strengthApp={strengthApp}
+          />
           <Row
             title={place.yourPlans}
             ownWords

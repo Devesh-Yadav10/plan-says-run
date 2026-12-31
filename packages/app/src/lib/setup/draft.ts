@@ -3,6 +3,7 @@ import type {
   Fitness,
   IsoDate,
   Level,
+  LiftingExperience,
   PlanKind,
   PlanRequest,
   RaceResult,
@@ -11,6 +12,7 @@ import type {
   Weekday,
 } from '@plansays/engine';
 import type { SetupStep } from '@plansays/text';
+import type { StrengthApp } from '@plansays/training';
 
 export const SETUP_STEPS = [
   'kind',
@@ -68,7 +70,11 @@ export interface SetupDraft {
   };
   readonly runWalk?: { readonly minutes?: number };
   readonly startDate?: IsoDate;
-  readonly strength?: Partial<StrengthPrefs> & { readonly mode?: 'off' | 'checklist' };
+  readonly strength?: Partial<StrengthPrefs> & {
+    readonly mode?: 'off' | 'checklist' | 'openGym';
+    // For openGym; kept when the runner goes back to the checklist
+    readonly experience?: LiftingExperience;
+  };
   readonly style?: Style;
   // The answers go on from a plan made in another app. Its file is not kept, so it is chosen again
   // after a restart. source: the id of that plan; fromKm: the weekly distance the runner said to go
@@ -192,6 +198,7 @@ const STRENGTH_OFF: StrengthPrefs = {
 
 function strengthFrom(s: SetupDraft['strength']): StrengthPrefs {
   if (need(s?.mode, 'strength') === 'off') return STRENGTH_OFF;
+  if (s?.mode === 'openGym') need(s.experience, 'strength');
   const sessionsPerWeek = need(s?.sessionsPerWeek, 'strength');
   const availableDays = need(s?.availableDays, 'strength');
   if (availableDays.length < sessionsPerWeek) throw new IncompleteDraftError('strength');
@@ -248,7 +255,15 @@ function dropDate(r: RaceResult): DraftResult {
   return { distanceM: r.distanceM, timeS: r.timeS };
 }
 
-export function requestToDraft(r: PlanRequest): SetupDraft {
+// Where the runner does strength, as the answer in setup
+export const strengthMode = (
+  strengthApp: StrengthApp | undefined,
+): Pick<NonNullable<SetupDraft['strength']>, 'mode' | 'experience'> =>
+  strengthApp === undefined
+    ? { mode: 'checklist' }
+    : { mode: strengthApp.app, experience: strengthApp.experience };
+
+export function requestToDraft(r: PlanRequest, strengthApp?: StrengthApp): SetupDraft {
   const { runner, fitness, strength } = r;
   const [main, longer] = fitness.results;
   const kindAnswers = (): Partial<SetupDraft> => {
@@ -295,7 +310,7 @@ export function requestToDraft(r: PlanRequest): SetupDraft {
     ...(runner.canRunContinuouslyMinutes !== undefined && {
       runWalk: { minutes: runner.canRunContinuouslyMinutes },
     }),
-    strength: strength.enabled ? { mode: 'checklist', ...strength } : { mode: 'off' },
+    strength: strength.enabled ? { ...strengthMode(strengthApp), ...strength } : { mode: 'off' },
     style: r.style,
   };
 }

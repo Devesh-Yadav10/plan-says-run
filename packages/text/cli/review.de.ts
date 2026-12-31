@@ -72,6 +72,7 @@ export const GERMAN: ReviewWords = {
     garmin: 'Garmin, COROS und Suunto',
     android: 'Android-App',
     healthConnect: 'Health Connect',
+    openGym: 'Krafttraining in openGym',
   },
   unsure: [
     // Paces, sessions and races

@@ -51,6 +51,18 @@ describe('demoView', () => {
     expect(tab.demoView(tab.load(day).doc)).toBe('own');
   });
 
+  it('is still the example with openGym for strength', async () => {
+    const tab = await launchDemo(TODAY);
+    const before = tab.exampleFingerprint(tab.load(TODAY).doc);
+    tab.change(TODAY, {
+      op: 'setStrengthApp',
+      args: { strengthApp: { app: 'openGym', experience: 'some' } },
+    });
+    const { doc } = tab.load(TODAY);
+    expect(tab.demoView(doc)).toBe('example');
+    expect(tab.exampleFingerprint(doc)).not.toBe(before);
+  });
+
   it('is not the example without one', async () => {
     const tab = await openTab();
     expect(tab.demoView(emptyDocument)).toBe('own');

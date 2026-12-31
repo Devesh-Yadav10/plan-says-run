@@ -8,6 +8,7 @@ import { setupHash } from '../../lib/route';
 import type { SetupPage } from '../../lib/route';
 import { localToday } from '../../lib/dates';
 import { resumeDraft } from '../../lib/setup/draft';
+import type { SetupDraft } from '../../lib/setup/draft';
 import { loadDraft } from '../../lib/setup/storage';
 import { canOpen, firstIncomplete } from '../../lib/setup/steps';
 import { readStorage } from '../../lib/storage';
@@ -15,6 +16,9 @@ import { SetupFlow } from './SetupFlow';
 import { TakeoverFlow, isTakeoverPage } from './takeover/TakeoverFlow';
 import type { TakeoverContext } from './takeover/TakeoverFlow';
 import { useSetupDraft } from './useSetupDraft';
+
+// strength: the answer about it, which the plan itself does not hold
+export type CreatePlan<Result> = (loaded: Loaded, strength: SetupDraft['strength']) => Result;
 
 // A next-plan draft is lined up after the current plan; any other draft with a plan stored
 // replaces it, after asking when confirmReplace
@@ -24,9 +28,9 @@ export const SetupRoute: FC<{
   confirmReplace?: boolean;
   fixedStart?: IsoDate | undefined;
   currentPlan?: Plan | undefined;
-  onCreate: (loaded: Loaded) => void;
+  onCreate: CreatePlan<void>;
   // false when the plan was not lined up, which keeps the draft
-  onLineUp?: (loaded: Loaded) => boolean;
+  onLineUp?: CreatePlan<boolean>;
   takeover: TakeoverContext;
 }> = ({
   step,
@@ -77,8 +81,8 @@ export const SetupRoute: FC<{
   const next = draft.mode === 'next';
   const create = next
     ? onLineUp
-    : (loaded: Loaded) => {
-        onCreate(loaded);
+    : (...created: Parameters<CreatePlan<void>>) => {
+        onCreate(...created);
         return true;
       };
   if (create === undefined) throw new Error('A next plan needs a plan to follow');
@@ -91,7 +95,8 @@ export const SetupRoute: FC<{
       confirmReplace={draft.mode === 'new' && confirmReplace}
       fixedStart={next ? fixedStart : undefined}
       follows={next ? currentPlan : undefined}
-      onCreate={create}
+      strengthApp={takeover.doc.strengthApp}
+      onCreate={(loaded) => create(loaded, draft.strength)}
     />
   );
 };

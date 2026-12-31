@@ -200,6 +200,18 @@ describe('draftToRequest', () => {
     });
   });
 
+  it('makes the same request with openGym as with the checklist', () => {
+    const strength = { ...benchmarkDraft.strength, mode: 'openGym', experience: 'new' } as const;
+    expect(draftToRequest({ ...benchmarkDraft, strength })).toEqual(draftToRequest(benchmarkDraft));
+  });
+
+  it('reports the strength step when openGym lacks the experience', () => {
+    const strength = { ...benchmarkDraft.strength, mode: 'openGym' } as const;
+    expect(() => draftToRequest({ ...benchmarkDraft, strength })).toThrow(
+      expect.objectContaining({ step: 'strength' }),
+    );
+  });
+
   it('reports the strength step when a checklist has no equipment', () => {
     const strength = {
       mode: 'checklist',
@@ -347,6 +359,15 @@ describe('requestToDraft', () => {
       minutes: 60,
       equipment: 'dumbbells',
     });
+  });
+
+  it('takes the way the runner does strength now, unless it is off', () => {
+    const base = fixture('benchmark');
+    const app = { app: 'openGym', experience: 'regular' } as const;
+    const { strength } = requestToDraft(base, app);
+    expect(strength).toEqual({ ...base.strength, mode: 'openGym', experience: 'regular' });
+    const off = { ...base, strength: { ...base.strength, enabled: false } };
+    expect(requestToDraft(off, app).strength).toEqual({ mode: 'off' });
   });
 
   it('keeps a second result as the longer one', () => {

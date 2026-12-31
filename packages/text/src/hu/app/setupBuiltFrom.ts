@@ -2,6 +2,7 @@ import type {
   Distance,
   DistanceUnit,
   IsoDate,
+  LiftingExperience,
   PlanRequest,
   StrengthPrefs,
   Style,
@@ -31,6 +32,12 @@ const EQUIPMENT: Record<StrengthPrefs['equipment'], string> = {
   gym: 'konditerem',
   dumbbells: 'kézisúlyzó otthon',
   none: 'eszköz nélkül',
+};
+
+const EXPERIENCE: Record<LiftingExperience, string> = {
+  new: 'most kezded az erősítést',
+  some: 'erősítettél már valamennyit',
+  regular: 'rendszeresen erősítesz',
 };
 
 const LEG_DAY: Record<StrengthPrefs['legDay'], string> = {
@@ -120,12 +127,13 @@ export function builtFromText(f: Format, list: List): Text['setup']['builtFrom']
           : `${withEnding(f.minutes(minutes), '-t')} tudsz megállás nélkül futni`,
       ]),
     start: (date) => factLine([`kezdés ${on(date)}`]),
-    strength: (s) => {
+    strength: (s, openGym) => {
       if (!s.enabled) return 'Erősítés nélkül.';
       const sessions = `heti ${s.sessionsPerWeek} erősítés`;
       const choice = s.availableDays.length > s.sessionsPerWeek;
       return factLine([
         choice ? sessions : `${sessions} ${onDays(s.availableDays)}`,
+        ...(openGym === undefined ? [] : ['openGymmel', EXPERIENCE[openGym]]),
         f.minutes(s.minutes),
         FOCUS[s.focus],
         EQUIPMENT[s.equipment],

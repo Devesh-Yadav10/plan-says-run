@@ -319,8 +319,8 @@ These belong to one device or are working state, so they are left out: the unfin
 connection is on, whether the calendar on the phone is on or still has to be removed, whether intervals.icu is
 connected or the runs there still have to be removed, which finished runs from there were handled
 (`plansays.intervals.runs`), how far adding the past runs from there came, with the ids of those added and of
-runs that have no details there (`plansays.intervals.past`), the list of the entries in that calendar (iPhone), the progress of importing and backfilling runs from Health, and which planned
-runs are set to the treadmill. Whether the welcome pages were seen is also left out, and so is the version of the format the data on the device is
+runs that have no details there (`plansays.intervals.past`), the list of the entries in that calendar (iPhone), the progress of importing and backfilling runs from Health, which planned
+runs are set to the treadmill, and which strength workouts were sent to openGym (`plansays.openGymSent`). Whether the welcome pages were seen is also left out, and so is the version of the format the data on the device is
 stored in (`plansays.format`). The state of syncing with a Plan Says Run server (its connection, the last
 confirmed copy and the changes waiting to be sent) is also left out: the server holds the data.
 

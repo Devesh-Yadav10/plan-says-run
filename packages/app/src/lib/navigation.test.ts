@@ -12,6 +12,7 @@ import {
   keepWeek,
   keptHere,
   keptWeek,
+  leavePage,
   leaveSetup,
   navKind,
   openPlace,
@@ -530,6 +531,27 @@ describe('leaving setup', () => {
     openOn('#/past/a');
     leaveSetup('#/today');
     expect(history.state).toEqual({ index: 1, from: '#/past/a' });
+  });
+
+  it('through a page shown after it, leaves neither behind', async () => {
+    openOn('#/settings', '#/plan', '#/setup/kind', '#/setup/race');
+    leaveSetup('#/opengym');
+    await settled(2);
+    expect(history.state).toEqual({ index: 2, from: '#/plan' });
+    leavePage('#/today');
+    expect(place).toMatchObject({ hash: '#/today', animated: false });
+    await settled(1);
+    expect(window.location.hash).toBe('#/today');
+    expect(history.state).toEqual({ index: 1, from: '#/settings' });
+  });
+
+  it('through a page shown after it, with nothing before them, leaves the last as the first', async () => {
+    openOn('#/setup/kind', '#/setup/race');
+    leaveSetup('#/opengym');
+    await settled(0);
+    leavePage('#/today');
+    expect(window.location.hash).toBe('#/today');
+    expect(history.state).toEqual({ index: 0 });
   });
 
   describe('until the browser has gone back past the steps', () => {

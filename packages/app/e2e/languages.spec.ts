@@ -9,6 +9,7 @@ import {
   DATA,
   DRAFT,
   LONG_NAMES,
+  OPEN_GYM_DATA,
   RACE,
   SETUP_STEPS,
   START_TIMES,
@@ -16,11 +17,13 @@ import {
   expectFits,
   expectLabelsFit,
   hard,
+  oneSetLess,
   open,
   race,
   seed,
   setTextSize,
   strength,
+  strengthWithRun,
   workout,
 } from './textFit';
 
@@ -38,6 +41,7 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
     'terms of runners': ['taper', 'fartlek'],
     months: ['jan', 'nov', 'dec', 'december'],
     activities: ['HIIT', 'Pilates', 'snowboard', 'sport'],
+    exercises: ['face pull', 'plank'],
     'spelled the same': ['add', 'app', 'Auto', 'be', 'is', 'max', 'most'],
   },
   de: {
@@ -48,7 +52,7 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
     distances: ['Marathon'],
     months: ['Jan', 'Nov'],
     activities: ['HIIT', 'Pilates', 'Yoga', 'Cardio', 'Kettlebells'],
-    exercises: ['Suitcase Hold', 'Rollout'],
+    exercises: ['Suitcase Hold', 'Rollout', 'Face Pull'],
     'spelled the same': [
       'an',
       'App',
@@ -75,6 +79,8 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
 const TYPED = [RACE, DRAFT.you.injuryNotes];
 // The app's name is English in every language, also where Today speaks with it
 const APP_NAME = /Plan[ -]Says[ -]Run|^Plan says:/g;
+// The workouts for openGym have the same names in every language
+const WORKOUT_NAME = /\bPSR(?: \p{Lu}\p{L}*)+/gu;
 // The commit behind the version, whose letters can look like a word
 const COMMIT = /\+[0-9a-f]{8}\b/g;
 
@@ -94,7 +100,11 @@ async function shownWords(page: Page) {
     return found;
   });
   const plain = texts.map((text) =>
-    text.replaceAll('\u00a0', ' ').replace(APP_NAME, ' ').replace(COMMIT, ' '),
+    text
+      .replaceAll('\u00a0', ' ')
+      .replace(APP_NAME, ' ')
+      .replace(WORKOUT_NAME, ' ')
+      .replace(COMMIT, ' '),
   );
   return wordsOf(plain.map((text) => TYPED.reduce((t, typed) => t.replaceAll(typed, ' '), text)));
 }
@@ -142,6 +152,12 @@ const timed = (hash: string): Screen => ({
   name: `start time: ${hash}`,
   hash,
   data: { ...DATA, 'plansays.startTimes': START_TIMES },
+});
+// With openGym for strength
+const inOpenGym = (screen: Screen): Screen => ({
+  ...screen,
+  name: `openGym: ${screen.name}`,
+  data: OPEN_GYM_DATA,
 });
 const empty = (hash: string): Screen => ({ name: `no plan: ${hash}`, hash, data: {} });
 
@@ -201,6 +217,20 @@ const SCREENS: Record<string, readonly Screen[]> = {
     ],
     ...[hard, strength, race].map(workout),
   ].map(timed),
+  // In the browser, without the buttons; openGym.spec.ts has them as on a phone
+  'strength in openGym': [
+    { ...page('/opengym'), data: DATA },
+    ...[
+      page('/opengym'),
+      sheet('Experience', '/opengym', (page, { openGym }) => tap(page, openGym.experience.title)),
+      sheet('Checklist', '/opengym', (page, { openGym }) => tap(page, openGym.toChecklist.row)),
+      ...[
+        '/plan',
+        ...[strength, strengthWithRun, oneSetLess].map((s) => `/today?date=${s.date}`),
+        ...[strength, oneSetLess].map(workout),
+      ].map(page),
+    ].map(inOpenGym),
+  ],
   // The server and which training to keep are only in the phone app: KeepWhichSheet.test.tsx
   sheets: [
     sheet('Adjust', '/plan', adjust()),

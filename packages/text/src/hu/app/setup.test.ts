@@ -64,7 +64,7 @@ describe('the pages of setup', () => {
       strength: {
         eyebrow: 'Erősítés',
         title: 'Erősítesz is a futás mellett?',
-        why: 'Az erősítőnapokra egy egyszerű listát kapsz. A lábnap oda kerül, ahová a futásaid mellett befér.',
+        why: 'Az erősítőnapok is a terved részei. A lábnap oda kerül, ahová a futásaid mellett befér.',
       },
       style: {
         eyebrow: 'Edzésstílus',
@@ -231,9 +231,27 @@ describe('the pages of setup', () => {
           label: 'Igen, listával',
           detail: 'Rövid lista az erősítőnapokra. Kipipálod, és kész.',
         },
-        openGym: { label: 'Igen, openGymmel', detail: 'Sorozatok és súlyok a saját openGymedből.' },
+        openGym: {
+          label: 'Igen, openGymmel',
+          detail: 'Az edzéseket a Plan Says Run tervezi, az openGym app pedig végigvezet rajtuk.',
+        },
       },
-      later: 'Később',
+      experience: 'Mennyi tapasztalatod van az erősítésben?',
+      experienceOption: {
+        new: {
+          label: 'Most kezdem',
+          detail: 'Egyszerű gyakorlatok, kevesebb sorozat, ugrások nélkül.',
+        },
+        some: {
+          label: 'Erősítettem már valamennyit',
+          detail: 'A szokásos gyakorlatok, közepes számú sorozattal.',
+        },
+        regular: {
+          label: 'Rendszeresen erősítek',
+          detail: 'Keményebb sorozatok, konditeremben nehéz súlyokkal is.',
+        },
+      },
+      appliesNow: 'Ez a mostani tervedre is érvényes lesz, amint létrehozod a következőt.',
       focus: 'Cél',
       focusOption: {
         running: {
@@ -489,6 +507,16 @@ describe('what a plan is built from', () => {
     ],
   ])('the strength days: %#', (answers, said) => {
     expect(builtFrom.strength({ ...strength, ...answers })).toBe(said);
+  });
+
+  it.each([
+    ['new', 'most kezded az erősítést'],
+    ['some', 'erősítettél már valamennyit'],
+    ['regular', 'rendszeresen erősítesz'],
+  ] as const)('the strength days with openGym: %s', (experience, said) => {
+    expect(builtFrom.strength(strength, experience)).toBe(
+      `Heti 2 erősítés szerdán és csütörtökön, openGymmel, ${said}, 30 perc, erősítés futáshoz, konditerem, lábnap a kemény futások napján.`,
+    );
   });
 
   it.each([

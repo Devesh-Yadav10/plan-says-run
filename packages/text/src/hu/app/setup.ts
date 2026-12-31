@@ -1,4 +1,11 @@
-import type { DistanceUnit, Level, PlanKind, PlanRequest, StrengthPrefs } from '@plansays/engine';
+import type {
+  DistanceUnit,
+  Level,
+  LiftingExperience,
+  PlanKind,
+  PlanRequest,
+  StrengthPrefs,
+} from '@plansays/engine';
 import type { SetupStep, StartChoice } from '../../codes.js';
 import type { Shared } from '../../en/app/shared.js';
 import type { Format } from '../../format.js';
@@ -60,7 +67,7 @@ const STEPS: Text['setup']['step'] = {
   strength: {
     eyebrow: 'Erősítés',
     title: 'Erősítesz is a futás mellett?',
-    why: 'Az erősítőnapokra egy egyszerű listát kapsz. A lábnap oda kerül, ahová a futásaid mellett befér.',
+    why: 'Az erősítőnapok is a terved részei. A lábnap oda kerül, ahová a futásaid mellett befér.',
   },
   style: {
     eyebrow: 'Edzésstílus',
@@ -133,7 +140,25 @@ const STRENGTH_MODES: Record<'off' | 'checklist' | 'openGym', Choice> = {
     label: 'Igen, listával',
     detail: 'Rövid lista az erősítőnapokra. Kipipálod, és kész.',
   },
-  openGym: { label: 'Igen, openGymmel', detail: 'Sorozatok és súlyok a saját openGymedből.' },
+  openGym: {
+    label: 'Igen, openGymmel',
+    detail: 'Az edzéseket a Plan Says Run tervezi, az openGym app pedig végigvezet rajtuk.',
+  },
+};
+
+const EXPERIENCES: Record<LiftingExperience, Choice> = {
+  new: {
+    label: 'Most kezdem',
+    detail: 'Egyszerű gyakorlatok, kevesebb sorozat, ugrások nélkül.',
+  },
+  some: {
+    label: 'Erősítettem már valamennyit',
+    detail: 'A szokásos gyakorlatok, közepes számú sorozattal.',
+  },
+  regular: {
+    label: 'Rendszeresen erősítek',
+    detail: 'Keményebb sorozatok, konditeremben nehéz súlyokkal is.',
+  },
 };
 
 const FOCUSES: Record<StrengthPrefs['focus'], Choice> = {
@@ -278,7 +303,9 @@ export function setupText(f: Format, list: List, { nearDayTitle }: Shared): Text
     strength: {
       mode: 'Erősítés',
       modeOption: STRENGTH_MODES,
-      later: 'Később',
+      experience: 'Mennyi tapasztalatod van az erősítésben?',
+      experienceOption: EXPERIENCES,
+      appliesNow: 'Ez a mostani tervedre is érvényes lesz, amint létrehozod a következőt.',
       focus: 'Cél',
       focusOption: FOCUSES,
       equipment: 'Eszközök',

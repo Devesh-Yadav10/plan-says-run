@@ -73,6 +73,11 @@ function timedSession(tab: Tab): string {
 const logDone = (sessionId: string, date: IsoDate) =>
   ({ op: 'logSession', args: { entry: { sessionId, date, status: 'done' } } }) as const;
 
+const useOpenGym = {
+  op: 'setStrengthApp',
+  args: { strengthApp: { app: 'openGym', experience: 'some' } },
+} as const;
+
 // As the choice on the run page is stored, outside the training
 const setTreadmill = (tab: Tab, ids: string[]) =>
   tab.writeStorage.setItem('plansays.watch.indoor', JSON.stringify(ids));
@@ -215,6 +220,14 @@ describe('a return to an untouched example', () => {
     expectExampleOf(await launchDemo(TOMORROW), TOMORROW);
   });
 
+  it('makes it again when openGym was tried and the checklist is back', async () => {
+    const first = await launchDemo(TODAY);
+    first.change(TODAY, useOpenGym, { op: 'setStrengthApp', args: {} });
+    const next = await launchDemo(TOMORROW);
+    expectExampleOf(next, TOMORROW);
+    expect(next.load(TOMORROW).doc).not.toHaveProperty('strengthApp');
+  });
+
   it('keeps an unfinished setup draft', async () => {
     await launchDemo(TODAY);
     localStorage.setItem(DRAFT, DRAFT_VALUE);
@@ -263,6 +276,7 @@ describe('an example the visitor changed', () => {
       'changed zones',
       (tab) => tab.change(TODAY, { op: 'setHr', args: { setting: { maxHr: 180 } } }),
     ],
+    ['openGym for strength', (tab) => tab.change(TODAY, useOpenGym)],
     ['a run set to the treadmill', (tab) => setTreadmill(tab, [runToday(tab)])],
     ['a start time', (tab) => tab.change(TODAY, setTime(runToday(tab), '18:00'))],
     ['another start time', (tab) => tab.change(TODAY, setTime(timedSession(tab), '12:15'))],

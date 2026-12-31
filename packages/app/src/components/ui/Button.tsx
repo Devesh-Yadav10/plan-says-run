@@ -8,6 +8,7 @@ export function Button({
   kind = 'primary',
   onClick,
   href,
+  external = false,
   disabled = false,
   label,
   children,
@@ -15,6 +16,7 @@ export function Button({
   kind?: 'primary' | 'quiet';
   onClick?: OnClick;
   href?: string;
+  external?: boolean; // href is another site, which opens beside the app
   disabled?: boolean;
   label?: string; // for a screen reader, where the words need more beside them
   children: ReactNode;
@@ -22,7 +24,13 @@ export function Button({
   const className = `button button-${kind}`;
   // A link cannot be disabled, so a disabled one is a button
   return href !== undefined && !disabled ? (
-    <a className={className} href={href} onClick={onClick} aria-label={label}>
+    <a
+      className={className}
+      href={href}
+      onClick={onClick}
+      aria-label={label}
+      {...(external && { target: '_blank', rel: 'noreferrer' })}
+    >
       {children}
     </a>
   ) : (

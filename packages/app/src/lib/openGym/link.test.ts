@@ -112,3 +112,15 @@ it('stays under the length that openGym reads, also uncompressed', async () => {
     }
   }
 });
+
+it('writes a link that openGym also reads in a web view older than Chrome 130', async () => {
+  vi.stubGlobal(
+    'URL',
+    class {
+      hostname = '';
+    },
+  );
+  const link = await openGymLink(MIXED, WORDS);
+  expect(link).toMatch(/^opengym:\/\/r#\/r\/1\.d\./);
+  expect(await read(link.replace('#/r/', '#'))).toEqual(MIXED_PLAN);
+});

@@ -1,9 +1,15 @@
+import type { Plan } from '@plansays/engine';
+import type { StrengthApp } from '@plansays/training';
 import type { SetupDraft } from '../../lib/setup/draft';
 import type { DraftPatch } from './useSetupDraft';
 
 export type StepProps = {
   draft: SetupDraft;
   update: (patch: DraftPatch) => void;
+  // Where the runner does strength now, other than with the checklist
+  strengthApp?: StrengthApp | undefined;
+  // The plan a next plan is lined up behind
+  follows?: Plan | undefined;
 };
 
 // Sets one answer, or removes it when the value is undefined, so an unset answer has no key

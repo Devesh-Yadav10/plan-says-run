@@ -2,6 +2,7 @@ import type {
   DistanceUnit,
   IsoDate,
   Level,
+  LiftingExperience,
   PlanKind,
   PlanRequest,
   Problem,
@@ -74,7 +75,7 @@ const STEPS: Record<Exclude<SetupStep, 'preview'>, StepHead & { readonly why: st
   strength: {
     eyebrow: 'Strength',
     title: 'Lift alongside running?',
-    why: 'Strength days are a simple checklist. Leg work goes where your running allows.',
+    why: 'Strength days are part of your plan. Leg work goes where your running allows.',
   },
   style: {
     eyebrow: 'Training style',
@@ -134,7 +135,19 @@ const LEVELS: Record<Level, { label: string; detail: InUnit }> = {
 const STRENGTH_MODES: Record<'off' | 'checklist' | 'openGym', Choice> = {
   off: { label: 'Off', detail: 'Running only.' },
   checklist: { label: 'Checklist', detail: 'A short list on strength days. Tick it off and go.' },
-  openGym: { label: 'openGym', detail: 'Sets and weights from your openGym.' },
+  openGym: {
+    label: 'openGym',
+    detail: 'Plan Says Run plans the workouts, the openGym app guides you through them.',
+  },
+};
+
+const EXPERIENCES: Record<LiftingExperience, Choice> = {
+  new: { label: 'New to it', detail: 'Simple exercises, fewer sets, no jumps.' },
+  some: { label: "I've done some", detail: 'The usual exercises with moderate sets.' },
+  regular: {
+    label: 'I lift regularly',
+    detail: 'Harder sets, with heavy lifts if you train in a gym.',
+  },
 };
 
 const FOCUSES: Record<StrengthPrefs['focus'], Choice> = {
@@ -280,7 +293,11 @@ export function setupText(f: Format, plural: Plural, list: List, { nearDayTitle 
     strength: {
       mode: 'Strength',
       modeOption: STRENGTH_MODES,
-      later: 'Later',
+      experience: 'How used are you to strength training?',
+      experienceOption: EXPERIENCES,
+      // For a next plan, when the choice differs from the one in use
+      appliesNow:
+        'This also applies to the plan you follow now, as soon as you create the next one.',
       focus: 'Focus',
       focusOption: FOCUSES,
       equipment: 'Equipment',

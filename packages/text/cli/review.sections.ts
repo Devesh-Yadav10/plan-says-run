@@ -102,6 +102,7 @@ export const SECTIONS = {
   garmin: ['garmin'],
   android: ['shell.oldWebView'],
   healthConnect: ['healthConnect'],
+  openGym: ['openGym'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type SectionId = keyof typeof SECTIONS;

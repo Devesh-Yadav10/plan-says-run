@@ -1,4 +1,11 @@
-import type { DistanceUnit, Level, PlanKind, PlanRequest, StrengthPrefs } from '@plansays/engine';
+import type {
+  DistanceUnit,
+  Level,
+  LiftingExperience,
+  PlanKind,
+  PlanRequest,
+  StrengthPrefs,
+} from '@plansays/engine';
 import type { SetupStep, StartChoice } from '../../codes.js';
 import type { Shared } from '../../en/app/shared.js';
 import type { Format } from '../../format.js';
@@ -60,7 +67,7 @@ const STEPS: Text['setup']['step'] = {
   strength: {
     eyebrow: 'Krafttraining',
     title: 'Krafttraining neben dem Laufen?',
-    why: 'Für Krafttage bekommst du eine einfache Checkliste. Das Beintraining liegt dort, wo es zu deinen Läufen passt.',
+    why: 'Krafttage gehören zu deinem Plan. Das Beintraining liegt dort, wo es zu deinen Läufen passt.',
   },
   style: {
     eyebrow: 'Trainingsstil',
@@ -136,7 +143,25 @@ const STRENGTH_MODES: Record<'off' | 'checklist' | 'openGym', Choice> = {
     label: 'Mit Checkliste',
     detail: 'Eine kurze Liste für Krafttage. Abhaken und fertig.',
   },
-  openGym: { label: 'Mit openGym', detail: 'Sätze und Gewichte aus deinem openGym.' },
+  openGym: {
+    label: 'Mit openGym',
+    detail: 'Plan Says Run plant die Einheiten, die App openGym führt dich hindurch.',
+  },
+};
+
+const EXPERIENCES: Record<LiftingExperience, Choice> = {
+  new: {
+    label: 'Ich fange gerade erst an',
+    detail: 'Einfache Übungen, weniger Sätze, keine Sprünge.',
+  },
+  some: {
+    label: 'Ich habe schon etwas Erfahrung',
+    detail: 'Die üblichen Übungen mit einer mittleren Anzahl an Sätzen.',
+  },
+  regular: {
+    label: 'Ich mache regelmäßig Krafttraining',
+    detail: 'Anstrengendere Sätze, im Fitnessstudio auch mit schweren Gewichten.',
+  },
 };
 
 const FOCUSES: Record<StrengthPrefs['focus'], Choice> = {
@@ -289,7 +314,9 @@ export function setupText(f: Format, { nearDayTitle }: Shared): Text['setup'] {
     strength: {
       mode: 'Krafttraining',
       modeOption: STRENGTH_MODES,
-      later: 'Später',
+      experience: 'Wie viel Erfahrung hast du mit Krafttraining?',
+      experienceOption: EXPERIENCES,
+      appliesNow: 'Das gilt auch für deinen aktuellen Plan, sobald du den nächsten erstellst.',
       focus: 'Schwerpunkt',
       focusOption: FOCUSES,
       equipment: 'Ausstattung',

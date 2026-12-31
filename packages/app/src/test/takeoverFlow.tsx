@@ -5,7 +5,7 @@ import { textFor } from '@plansays/text';
 import type { Language } from '@plansays/text';
 import type { TrainingDocument } from '@plansays/training';
 import { vi } from 'vitest';
-import { followPlace, openPlace, pushHash } from '../lib/navigation';
+import { followPlace, leaveSetup, openPlace, pushHash } from '../lib/navigation';
 import { parseHash } from '../lib/route';
 import type { TakeoverSaved } from '../lib/takeover/save';
 import { TextContext } from '../lib/text';
@@ -51,7 +51,7 @@ export function renderTakeover({
         currentPlan={chain?.current.plan}
         onCreate={() => undefined}
         onLineUp={() => true}
-        takeover={{ doc, waiting: [], hasServer, onTakeOver }}
+        takeover={{ doc, waiting: [], hasServer, onTakeOver, onDone: () => leaveSetup('#/today') }}
       />
     );
   };

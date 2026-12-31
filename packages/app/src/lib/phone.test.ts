@@ -12,6 +12,7 @@ const NOTHING: Phone = {
   health: undefined,
   calendar: false,
   watchServices: false,
+  openGym: false,
   runChecks: false,
   swipeBack: false,
   welcome: false,
@@ -25,13 +26,14 @@ it('can do everything on the iPhone', () => {
     health: 'apple',
     calendar: true,
     watchServices: true,
+    openGym: true,
     runChecks: false,
     swipeBack: true,
     welcome: true,
   });
 });
 
-it('has the native functions, intervals.icu, Health Connect, its background check, the calendar and the welcome on Android, and no Apple Watch', () => {
+it('has the native functions, intervals.icu, openGym, Health Connect, its background check, the calendar and the welcome on Android, and no Apple Watch', () => {
   platform.name = 'android';
   expect(phone()).toEqual({
     ...NOTHING,
@@ -39,6 +41,7 @@ it('has the native functions, intervals.icu, Health Connect, its background chec
     health: 'connect',
     calendar: true,
     watchServices: true,
+    openGym: true,
     runChecks: true,
     welcome: true,
   });

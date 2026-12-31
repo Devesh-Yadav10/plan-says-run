@@ -31,6 +31,7 @@ const LISTED: readonly [why: string, ...string[]][] = [
   ],
   ['the demo, which is in a browser', 'demo.group.needsPhone'],
   ['a treadmill run on the Apple Watch', 'live.lost', 'live.finish'],
+  ['where an iPhone gets openGym', 'openGym.install.iPhone'],
 ];
 
 const isListed = (entry: string, listed: string) =>

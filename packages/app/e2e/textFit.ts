@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { checkRunRecord, generatePlan, logSession, summarize } from '@plansays/engine';
+import {
+  checkRunRecord,
+  generatePlan,
+  hasOneSetLess,
+  logSession,
+  strengthWorkoutId,
+  summarize,
+} from '@plansays/engine';
 import type { Session } from '@plansays/engine';
 import { UNIT_PATTERN } from '@plansays/text';
 import type { Page } from '@playwright/test';
@@ -48,6 +55,16 @@ export const hard = sessionThat(
 export const done = sessionThat((s) => s.kind === 'run' && s.date === run.date);
 export const strength = sessionThat((s) => s.kind === 'strength' && s.date > TODAY);
 export const race = sessionThat((s) => s.kind === 'race');
+// Beside a run, and in a light week with a workout that has no light version
+export const strengthWithRun = sessionThat(
+  (s) =>
+    s.kind === 'strength' &&
+    s.date > TODAY &&
+    plan.weeks.some((w) => w.sessions.some((o) => o.kind === 'run' && o.date === s.date)),
+);
+export const oneSetLess = sessionThat(
+  (s) => s.kind === 'strength' && s.date > TODAY && hasOneSetLess(s, strengthWorkoutId(plan, s.id)),
+);
 
 // Every session of the plan at the widest time of day
 export const START_TIMES = Object.fromEntries(
@@ -67,6 +84,12 @@ export const DATA = {
   'plansays.runSummaries': [{ ...summary, ...summarize(checkRunRecord(run)) }],
   [`plansays.track.${run.id}`]: track,
   'plansays.hr': { maxHr: 198 },
+};
+
+// The same with openGym chosen for strength
+export const OPEN_GYM_DATA = {
+  ...DATA,
+  'plansays.strengthApp': { app: 'openGym', experience: 'some' },
 };
 
 // A plan in miles with the sessions of the longest names
@@ -95,7 +118,8 @@ export const DRAFT = {
   runWalk: { minutes: 5 },
   startDate: '2026-12-21',
   strength: {
-    mode: 'checklist',
+    mode: 'openGym',
+    experience: 'regular',
     enabled: true,
     sessionsPerWeek: 2,
     availableDays: ['tue', 'thu'],

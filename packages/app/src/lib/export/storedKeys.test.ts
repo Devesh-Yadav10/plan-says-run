@@ -54,6 +54,7 @@ const LEFT_OUT = [
   'plansays.restore.',
   'plansays.room',
   'plansays.welcomed',
+  'plansays.openGymSent',
 ];
 
 const sources = import.meta.glob<string>(

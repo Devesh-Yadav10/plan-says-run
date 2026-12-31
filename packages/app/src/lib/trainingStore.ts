@@ -20,6 +20,7 @@ import type {
   ImportState,
   Operation,
   Outcome,
+  StrengthApp,
   TrainingDocument,
 } from '@plansays/training';
 import { deleteActivities, loadActivities, saveActivities } from './activityStore';
@@ -589,6 +590,7 @@ const sameLog = (a: readonly FitnessEntry[], b: readonly FitnessEntry[]) =>
 
 function loadChain(
   storage: PlanStorage,
+  strengthApp: StrengthApp | undefined,
 ): Pick<LoadedTraining, 'invalid' | 'linedDropped'> & Pick<TrainingDocument, 'chain' | 'unit'> {
   const stored = loadUnit(storage);
   const loaded = loadPlan(storage);
@@ -605,7 +607,7 @@ function loadChain(
     };
   }
   if (loaded.status === 'invalid' && loaded.request && loadDraft(storage) === undefined) {
-    saveDraft(storage, requestToDraft(loaded.request));
+    saveDraft(storage, requestToDraft(loaded.request, strengthApp));
   }
   return { invalid: loaded.status === 'invalid', ...(stored !== undefined && { unit: stored }) };
 }
@@ -639,13 +641,14 @@ function loadFitness(
 // The launch reads, with their repairs: unreadable values copied aside, the follower rebuilt in
 // memory and the fitness log seeded
 export function loadTrainingDocument(storage: PlanStorage, today: IsoDate): LoadedTraining {
-  const { chain, unit, ...plan } = loadChain(storage);
+  const read = loadStrengthApp(storage);
+  const strengthApp = read === 'unreadable' ? undefined : read;
+  const { chain, unit, ...plan } = loadChain(storage, strengthApp);
   const fitness = loadFitness(storage, chain, today);
   const runs = loadRuns(storage);
   const archive = loadWholeArchive(storage);
   const activities = loadActivities(storage);
   const startTimes = loadStartTimes(storage);
-  const strengthApp = loadStrengthApp(storage);
   const doc: TrainingDocument = {
     ...(chain !== undefined && { chain }),
     pastPlans: archive.entries,
@@ -655,7 +658,7 @@ export function loadTrainingDocument(storage: PlanStorage, today: IsoDate): Load
     ...(unit !== undefined && { unit }),
     hr: loadHrSetting(storage, today),
     ...(startTimes !== undefined && startTimes !== 'unreadable' && { startTimes }),
-    ...(strengthApp !== undefined && strengthApp !== 'unreadable' && { strengthApp }),
+    ...(strengthApp !== undefined && { strengthApp }),
   };
   return {
     doc,

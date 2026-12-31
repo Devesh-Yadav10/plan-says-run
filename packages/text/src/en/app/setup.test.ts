@@ -51,6 +51,31 @@ describe('the pages of setup', () => {
     );
   });
 
+  it('offers openGym and asks how used to strength training the runner is', () => {
+    expect(setup.step.strength.why).toBe(
+      'Strength days are part of your plan. Leg work goes where your running allows.',
+    );
+    expect(setup.strength.modeOption.openGym).toEqual({
+      label: 'openGym',
+      detail: 'Plan Says Run plans the workouts, the openGym app guides you through them.',
+    });
+    expect(setup.strength.experience).toBe('How used are you to strength training?');
+    expect(setup.strength.experienceOption).toEqual({
+      new: {
+        label: 'New to it',
+        detail: 'Simple exercises, fewer sets, no jumps.',
+      },
+      some: { label: "I've done some", detail: 'The usual exercises with moderate sets.' },
+      regular: {
+        label: 'I lift regularly',
+        detail: 'Harder sets, with heavy lifts if you train in a gym.',
+      },
+    });
+    expect(setup.strength.appliesNow).toBe(
+      'This also applies to the plan you follow now, as soon as you create the next one.',
+    );
+  });
+
   it('names the days a plan can start on', () => {
     expect(setup.start.choice).toEqual({
       today: 'Today',
@@ -207,6 +232,19 @@ describe('what a plan is built from', () => {
     ],
   ])('the strength days: %#', (answers, said) => {
     expect(builtFrom.strength({ ...strength, ...answers })).toBe(said);
+  });
+
+  it.each([
+    ['new', "you're new to strength training"],
+    ['some', "you've done some strength training"],
+    ['regular', 'you lift regularly'],
+  ] as const)('the strength days with openGym: %s', (experience, said) => {
+    expect(builtFrom.strength(strength, experience)).toBe(
+      `2 strength sessions a week on Wed and Thu, with openGym, ${said}, 30 min, strength for running, gym, legs with hard runs.`,
+    );
+    expect(builtFrom.strength({ ...strength, enabled: false }, experience)).toBe(
+      'No strength training.',
+    );
   });
 
   it.each([

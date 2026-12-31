@@ -555,6 +555,18 @@ export const EXAMPLES: Examples<Shown> = {
   activityName: byCode(ACTIVITY_TYPES, (type) => [[type]]),
   activityNoun: byCode(ACTIVITY_TYPES, (type) => [[type]]),
   exercise: byCode(keysOf(EXERCISE_NAMES), (id) => [[id]]),
+  openGym: {
+    exercises: [[1], [6]],
+    again: { title: [['PSR Legs']] },
+    changed: { title: [['PSR Legs']] },
+    row: {
+      workouts: [
+        [4, 0],
+        [4, 2],
+        [1, 1],
+      ],
+    },
+  },
   openGymExercise: byCode(keysOf(OPEN_GYM_NAMES), (id) => [[id]]),
   runName: byCode(RUN_NAME_IDS, (id) => [[id]]),
   sessionName: SESSION_NAMES,
@@ -847,6 +859,9 @@ export const EXAMPLES: Examples<Shown> = {
       start: [['2026-11-23'], ['2026-12-01']],
       strength: [
         [STRENGTH],
+        [STRENGTH, 'new'],
+        [STRENGTH, 'some'],
+        [STRENGTH, 'regular'],
         [
           {
             ...STRENGTH,

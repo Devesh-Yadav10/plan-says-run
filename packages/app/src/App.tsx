@@ -87,7 +87,8 @@ import { useHealthHistory } from './lib/import/useHealthHistory';
 import type { HistoryAccess } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
 import { useLiveRun } from './lib/live/useLiveRun';
-import { goBack, leaveSetup, replaceHash } from './lib/navigation';
+import { goBack, leavePage, leaveSetup, replaceHash } from './lib/navigation';
+import { workoutsLeft } from './lib/openGym/workouts';
 import { device, phone } from './lib/phone';
 import type { Loaded } from './lib/planSource';
 import { newId } from './lib/planStore';
@@ -97,6 +98,8 @@ import type { Route } from './lib/route';
 import { applyTheme, loadTheme } from './lib/theme';
 import { useSplashOver } from './lib/splash';
 import { requestToDraft } from './lib/setup/draft';
+import type { SetupDraft } from './lib/setup/draft';
+import { strengthChange } from './lib/setup/strengthChange';
 import { saveDraft } from './lib/setup/storage';
 import {
   flushStorage,
@@ -132,6 +135,7 @@ import { AllWeeks } from './screens/AllWeeks';
 import { Changes } from './screens/Changes';
 import { Fitness } from './screens/Fitness';
 import { LiveRun } from './screens/LiveRun';
+import { OpenGym } from './screens/OpenGym';
 import { Records } from './screens/Records';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
@@ -188,6 +192,7 @@ const needsPlan = (route: Route): boolean =>
   route.name === 'plans' ||
   route.name === 'paces' ||
   route.name === 'changes' ||
+  route.name === 'openGym' ||
   (route.name === 'pastWorkout' && route.plan === NEXT);
 
 const notice = (code: AppNotice['code'], text: string): AppNotice => ({ code, text });
@@ -281,6 +286,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const firstTry = useRef<{ takeover: Takeover; doc: TrainingDocument }>(undefined);
   // Changed to start setup again from the stored draft
   const [setupKey, setSetupKey] = useState(0);
+  // The page that setup leads to once the runner has seen the workouts for openGym, which open first
+  const [afterSetup, setAfterSetup] = useState<string>();
   // Without a plan the watch is asked about only once the runner turns it on in Settings
   const [watchTurnedOn, setWatchTurnedOn] = useState(false);
   // A past plan is not on disk, so neither are the plans after it
@@ -761,7 +768,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     lastPage.current = page;
     setPending(undefined);
     setGoalTimeOpen(false);
-  }, [page]);
+    if (route.name !== 'openGym') setAfterSetup(undefined);
+  }, [page, route.name]);
 
   // Before the launch advance, so the server's changes come in before it is sent. Again when the
   // language changes, which the server hears with a sync. An error is reported through the
@@ -806,16 +814,41 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [importing, today, health, isImporting]);
 
+  // Once the plan of the setup is taken: the choice also applies to the plan that runs now
+  const saveStrengthChoice = (strength: SetupDraft['strength']) => {
+    const change = strengthChange(strength, store.doc().strengthApp);
+    if (change !== undefined) dispatch(change);
+  };
+
+  // Goes from setup to hash. With openGym chosen the workouts to add to it come first, once
+  const finishSetup = (hash: string, strength: SetupDraft['strength']) => {
+    const { chain, strengthApp } = store.doc();
+    const hasWorkouts =
+      strength?.mode === 'openGym' &&
+      strengthApp !== undefined &&
+      chain !== undefined &&
+      workoutsLeft(
+        chain.current.plan,
+        chain.next?.plan,
+        strengthApp.experience,
+        localToday(new Date()),
+      ).length > 0;
+    setAfterSetup(hasWorkouts ? hash : undefined);
+    leaveSetup(hasWorkouts ? toHash({ name: 'openGym' }, date) : hash);
+  };
+
+  // strength: the answer in setup; none for a plan that didn't come from there.
   // The current plan, if any, is archived as abandoned; the archive notice says when it could not
   // be written
-  const selectRequest = (next: Loaded) => {
+  const selectRequest = (next: Loaded, strength?: SetupDraft['strength']) => {
     const now = new Date();
     dispatch({ op: 'startPlan', args: { request: next.request, id: newId(now), unit } }, now);
-    leaveSetup(toHash({ name: 'today' }, defaultDate(next.plan, localToday(now))));
+    saveStrengthChoice(strength);
+    finishSetup(toHash({ name: 'today' }, defaultDate(next.plan, localToday(now))), strength);
   };
 
   // Stored in portions, each sent to a server as it is stored; the plan comes last
-  const takeOver: SaveTakeover = async (takeover, taken, onProgress) => {
+  const takeOver: SaveTakeover = async (takeover, taken, onProgress, strength) => {
     if (firstTry.current?.takeover !== takeover) firstTry.current = { takeover, doc: store.doc() };
     const result = await saveTakeover(
       takeover,
@@ -832,7 +865,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       new Date(),
       onProgress,
     );
-    if (result.kind === 'saved') setBrought(result);
+    if (result.kind === 'saved') {
+      setBrought(result);
+      if (taken) saveStrengthChoice(strength);
+    }
     return result;
   };
 
@@ -877,7 +913,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // Setup starts from the current plan's answers when there is one, otherwise it resumes the stored
   // draft
   const startPlan = () => {
-    if (request) saveDraft(writeStorage, requestToDraft(request));
+    if (request) saveDraft(writeStorage, requestToDraft(request, doc.strengthApp));
     go({ name: 'setup', step: 'kind' }, date);
   };
   // Without a plan, or with the fallback base, nothing is abandoned, so it is not asked
@@ -892,7 +928,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const setUpNext = () => {
     const chain = currentChain();
     saveDraft(writeStorage, {
-      ...requestToDraft(chain.lined ?? chain.current.plan.request),
+      ...requestToDraft(chain.lined ?? chain.current.plan.request, doc.strengthApp),
       mode: 'next',
       ...(fixedStart !== undefined && { startDate: fixedStart }),
     });
@@ -900,7 +936,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   };
   // A plan lined up on an open-ended base takes over on its start day, at the next advance. The
   // base sessions it takes over share their ids with its own, so their treadmill choices go
-  const lineUpNext = (next: Loaded): boolean => {
+  const lineUpNext = (next: Loaded, strength: SetupDraft['strength']): boolean => {
     try {
       dispatch({ op: 'lineUp', args: { request: next.request } });
     } catch (e) {
@@ -911,6 +947,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       go({ name: 'setup', step: 'start' }, date, { replace: true });
       return false;
     }
+    const usedOpenGym = store.doc().strengthApp !== undefined;
+    saveStrengthChoice(strength);
     setLinedDropped(undefined);
     const chain = currentChain();
     const kept = pruneTakenOver(indoor, chain.current.plan, chain.next?.plan);
@@ -918,7 +956,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       if (!saveIndoor(writeStorage, kept)) setUnsaved(true);
       setIndoor(kept);
     }
-    leaveSetup(toHash({ name: 'plan' }, date));
+    finishSetup(toHash({ name: 'plan' }, date), usedOpenGym ? undefined : strength);
     return true;
   };
   // During the recovery the race plan is archived already, so the result also goes onto its entry
@@ -1204,6 +1242,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             runs={runs}
             activities={activities}
             startTimes={doc.startTimes}
+            strengthApp={doc.strengthApp}
             hr={loadHr}
             pendingIds={pendingIds}
             pendingTreadmill={pendingTreadmill}
@@ -1261,6 +1300,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             pendingIds={pendingIds}
             goalResult={goalResult}
             startTimes={doc.startTimes}
+            strengthApp={doc.strengthApp}
             propose={propose}
             chain={loadedPlan}
             archive={archive}
@@ -1292,6 +1332,26 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           />
         )}
         {route.name === 'paces' && plan && <Paces plan={plan} date={date} today={today} />}
+        {route.name === 'openGym' && plan && (
+          <OpenGym
+            plan={plan}
+            next={nextPlan}
+            date={date}
+            today={today}
+            strengthApp={doc.strengthApp}
+            onUse={(experience) =>
+              dispatch({
+                op: 'setStrengthApp',
+                args: { strengthApp: { app: 'openGym', experience } },
+              })
+            }
+            onChecklist={() => {
+              leavePage(toHash({ name: 'plan' }, date));
+              dispatch({ op: 'setStrengthApp', args: {} });
+            }}
+            onLater={afterSetup === undefined ? undefined : () => leavePage(afterSetup)}
+          />
+        )}
         {route.name === 'changes' && loadedPlan && (
           <Changes history={loadedPlan.current.history} date={date} today={today} onUndo={undo} />
         )}
@@ -1335,6 +1395,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             notices={warnings}
             watch={watch}
             onTurnOn={refuse}
+            // A past plan keeps the checklist
+            strengthApp={route.plan === NEXT ? doc.strengthApp : undefined}
             readOnly={{
               back: toHash(
                 route.plan === NEXT ? { name: 'next' } : { name: 'past', id: route.plan },
@@ -1525,6 +1587,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             until={chainEnd(loadedPlan.current.plan, nextPlan)}
             propose={propose}
             startTimes={doc.startTimes}
+            strengthApp={doc.strengthApp}
             onStartTime={setStartTime}
             go={go}
             onLog={log}
@@ -1558,6 +1621,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               waiting: pendingIds,
               hasServer: __SERVED__ || server.sync?.connection() !== undefined,
               onTakeOver: takeOver,
+              onDone: (strength) => finishSetup('#/today', strength),
             }}
           />
         )}

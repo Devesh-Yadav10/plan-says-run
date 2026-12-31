@@ -8,7 +8,9 @@ import type {
   RunSummary,
   Session,
   SessionLog,
+  StrengthSession,
 } from '@plansays/engine';
+import { workoutName } from '@plansays/text';
 import type { Text } from '@plansays/text';
 import { hasAllSpeeds } from '@plansays/training';
 import { sessionsOn } from '../lib/dates';
@@ -16,6 +18,7 @@ import { mainSession, sessionState, startTimeText } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { factLine } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
+import { sessionWorkout } from '../lib/openGym/workouts';
 import { toHash } from '../lib/route';
 import { typedName } from '../lib/ownWords';
 import { useText } from '../lib/text';
@@ -26,6 +29,7 @@ import { GarminStopped } from './GarminStopped';
 import { LinkSheet, runDetails, runLinkRows } from './LinkSheet';
 import type { OnLink } from './LinkSheet';
 import { LogSheet, logStart } from './LogSheet';
+import { OpenGymActions } from './OpenGymActions';
 import { ServerStopped } from './ServerStopped';
 import { WatchStatus } from './WatchStatus';
 import type { IconName } from './ui/Icon';
@@ -74,6 +78,37 @@ function SessionRow({
       {...(sub !== undefined && { sub })}
       href={toHash({ name: 'workout', id: session.id }, date)}
     />
+  );
+}
+
+// Strength beside the day's run, as a workout in openGym
+function OpenGymBlock({
+  ctx,
+  session,
+  date,
+  unit,
+}: {
+  ctx: DayContext;
+  session: StrengthSession;
+  date: IsoDate;
+  unit: DistanceUnit;
+}) {
+  const text = useText();
+  const workout = sessionWorkout(ctx.plan, session, ctx.strengthApp, ctx.today);
+  if (!workout) return null;
+  return (
+    <Panel>
+      <Row
+        icon="strength"
+        title={workoutName(workout.id)}
+        sub={factLine(
+          text.plan.session.nameAndSize(session, unit),
+          startTimeText(session, ctx, text),
+        )}
+        href={toHash({ name: 'workout', id: session.id }, date)}
+      />
+      <OpenGymActions workout={workout} date={date} kind="quiet" oneSetLess={workout.oneSetLess} />
+    </Panel>
   );
 }
 
@@ -173,6 +208,12 @@ export function DayRows({
       ? linkableRuns(plan, run, counted, takenRunIds).filter((r) => r.date === date)
       : [];
   const [first] = linkable;
+  // A planned activity is listed with the day's activities
+  const others = sessions.filter((s) => s !== main && s.kind !== 'activity');
+  const usesOpenGym = ctx.strengthApp !== undefined && date >= ctx.today;
+  const inOpenGym = usesOpenGym
+    ? others.filter((s): s is StrengthSession => s.kind === 'strength')
+    : [];
   return (
     <>
       <Panel>
@@ -190,9 +231,8 @@ export function DayRows({
             onClick={() => setOpen('link')}
           />
         )}
-        {/* A planned activity is listed with the day's activities */}
-        {sessions
-          .filter((s) => s !== main && s.kind !== 'activity')
+        {others
+          .filter((s) => !usesOpenGym || s.kind !== 'strength')
           .map((s) => (
             <SessionRow key={s.id} ctx={ctx} session={s} date={date} unit={unit} />
           ))}
@@ -203,6 +243,9 @@ export function DayRows({
         {garminStopped && <GarminStopped date={date} />}
         {serverStopped && <ServerStopped date={date} />}
       </Panel>
+      {inOpenGym.map((s) => (
+        <OpenGymBlock key={s.id} ctx={ctx} session={s} date={date} unit={unit} />
+      ))}
       {run && open === 'log' && (
         <LogSheet
           plan={plan}

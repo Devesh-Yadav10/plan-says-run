@@ -135,7 +135,7 @@ let here: Place = { hash: '', index: 0, nav: 'replace', animated: false };
 let onChange: ((place: Place) => void) | undefined;
 // True from goBack or closeSetup until the app has gone back
 let goingBack = false;
-// From leaveSetup until the browser has gone back past the steps: the entry it goes back to, and
+// From leaveFrom until the browser has gone back past the steps: the entry it goes back to, and
 // the timer that gives up on it
 let unwinding: { to: number; timer: number } | undefined;
 const UNWIND_LIMIT_MS = 1000;
@@ -295,16 +295,21 @@ function stopUnwinding() {
   unwinding = undefined;
 }
 
-// Goes to hash. From setup, the page behind hash is the one that was behind setup's first step: the
-// page shows at once, and the browser drops the steps a moment later. With setup's first step as
-// the first entry, the page takes that step's place, and nothing goes back when that step is on
-// screen
+// Goes to hash. From setup, the page behind hash is the one that was behind setup's first step
 export function leaveSetup(hash: string) {
-  if (parseHash(here.hash).route.name !== 'setup') {
-    goToHash(hash);
-    return;
-  }
-  const start = here.setupStart ?? here.index;
+  if (parseHash(here.hash).route.name === 'setup') leaveFrom(here.setupStart ?? here.index, hash);
+  else goToHash(hash);
+}
+
+// Goes to hash and leaves this page out of the history, as setup's steps are
+export function leavePage(hash: string) {
+  if (!goingBack && !unwinding) leaveFrom(here.index, hash);
+}
+
+// start: the entry of the first page to leave out. The page of hash shows at once, and the browser
+// drops the others a moment later. With start as the first entry, the page takes its place, and
+// nothing goes back when that one is on screen
+function leaveFrom(start: number, hash: string) {
   // Never further back than the history goes
   const behind = Math.max(start - 1, 0, here.index - (window.history.length - 1));
   window.history.replaceState(ownEntry(), '', hash);

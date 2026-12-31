@@ -497,7 +497,8 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - **Skipped:** a neutral panel with the reason.
   - **Race and tune-up:** name and distance, with a flag. A race shows goal, fitness today and
     estimated finish; a tune-up its target.
-  - **Strength only:** a neutral panel with type, minutes and intensity.
+  - **Strength only:** a neutral panel with type, minutes and intensity. With openGym the title is the
+    workout's name, "PSR Legs".
   - **With a start time:** the time stands after the words above the title, "Plan says threshold ·
     18:00", until the session is done, recorded or skipped; a missed one keeps it. The day's other session, a
     planned activity and the next run under a rest day show theirs in their quiet line. The week
@@ -510,7 +511,15 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - "Log run" today and on a missed run, "How did it feel?" on a done run without an effort.
   - "Link a run", with a plus icon, when a run made on that day isn't linked yet: its distance, time and
     app, or how many there are. Its sheet is the one of the workout page, with the runs of that day only.
-  - The day's other session, such as strength after the run.
+  - The day's other session, such as strength after the run. With openGym it is a panel of its own under
+    the others, with the workout's name.
+  - **openGym,** when it is chosen, on a strength day from today on: **Open openGym**, and under it the
+    link "Haven't imported it yet?", which opens Strength in openGym. The button is primary right under
+    the panel of a day with strength only, and quiet under the strength row on a day with a run. Above it,
+    in a light week, "Light week: one set less of each exercise." for a workout without a light version.
+    A browser has only the link. When the workout is another now than the one sent, a line says so and the
+    link is "Add the new one". When openGym isn't on the phone, a notice under them says so, with where to
+    get it.
   - Apple Watch, until the run is logged or recorded: "Sent to your Apple Watch" with a check, when it will
     be sent, what went wrong, or "Turn on". Races are not sent. No row when no Apple Watch is paired.
   - Calendar, on a phone only and on every day, while its switch is on but access, an account (iPhone) or
@@ -528,7 +537,6 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
 - **Not built yet:**
   - A readiness note, only when relevant: "HRV is below your usual. Want an easier version?" It opens
     a change preview.
-  - **Open in openGym** with sync status, for strength.
   - A quick session ("Not on the plan? Give me a session").
 
 ### Plan
@@ -571,6 +579,9 @@ Plan shows one week. The other weeks, the plans, the paces and the changes have 
     another day on the workout does the same without dragging.
   - **All weeks,** a quiet button under Sunday, opens every week.
 - **Rows,** in one panel, each with what is behind it:
+  - **Strength in openGym,** while strength days are left: "4 workouts, 2 to add" on a phone, "4 workouts"
+    once all are sent and in a browser. With the checklist: "Get guided workouts instead of the
+    checklist".
   - **Your plans:** why the next plan couldn't be built or this one extended, else that past plans
     couldn't be read, else "Next: Recovery, 1 week", else "Past and next plans".
   - **Paces and zones:** "Fitness today: 10 km in 51:53" for a race, else "What your sessions are based
@@ -612,6 +623,20 @@ Plan shows one week. The other weeks, the plans, the paces and the changes have 
 - **A past plan and the next plan** open one page with a back button: the chart, every week, the zones
   and the notes, without actions. Nothing is folded and no row is today's. A week tapped in the chart
   scrolls to its panel.
+- **Strength in openGym,** a page that opens from its row, from Today and the workout page, and once
+  after setup:
+  - **The workouts** as large buttons, one under the other, with what to do in openGym above them. A
+    button has the name and "6 exercises". Once sent it is quiet, with a check and "Sent". "Changed"
+    stands on one whose exercises are others now, with a note to delete the old one in openGym first.
+  - Tapping a sent or changed one asks first in a sheet, as openGym keeps both copies.
+  - **openGym isn't installed:** found out on the tap. A notice says so, with a button to the App Store,
+    or to opengym.ch on Android.
+  - **Rows:** Lifting experience, which opens a sheet, and Go back to the checklist, which asks first. No
+    session changes with either.
+  - **After setup** it has no way back but "Later", which becomes a primary "Done" when all are sent.
+  - **With the checklist** it offers the switch: what openGym is, the question about lifting experience
+    and **Use openGym**.
+  - **In a browser** the workouts are a plain list, with a line to open the page in the app on the phone.
 - **Pace check,** a page that opens from Fitness today on Paces and zones, and from "Why" in a pace
   suggestion:
   - **The status** as a figure: "On target", "Running fast" or "Struggling", with "Since 2 Dec" under
@@ -626,7 +651,6 @@ Plan shows one week. The other weeks, the plans, the paces and the changes have 
   - A plan that sets paces by effort has no pace check, and the page says so.
 - **Not built yet:**
   - A List / Month toggle: the month view shows micro shapes in a grid.
-  - Strength setup.
   - On Paces and zones: your setup answers and export (an ICS feed URL). Export as JSON is in Settings.
 
 ### Workout detail
@@ -667,7 +691,10 @@ Plan shows one week. The other weeks, the plans, the paces and the changes have 
   - An open session moves to the day of the run when that day can take it, and the page follows it. A
     session logged by hand keeps its day and its log.
 - **Race and tune-up:** where today's fitness comes from (race only), why, and the result. No steps.
-- **Strength:** the checklist, then why.
+- **Strength:** the checklist, then why. With openGym: the workout's name in the hero, its exercises in
+  place of the checklist, then the button and the link of Today from today on. In a light week the line
+  about one set less stands above the exercises. The next plan has them without the button and the link.
+  A past day and a past plan keep the checklist, as the choice can be newer.
 - **Past and next plans:** the same page without actions.
 - **Not built yet:** open warm-up, track mode, pace targets on/off (changes update the shape and
   resend to the watch), the AI's briefing (no persona, no avatar), notes, "Send again" and "Open in
@@ -843,6 +870,11 @@ week, fitness, start date, strength, style, then the preview.
 - **Bottom:** Continue stays in view, and the page fades out above it. It is off until the step is
   answered. A double tap counts as one, so no step is skipped.
 - **First step:** the plan kinds. Units, restore, export and delete are in Settings.
+- **Strength:** Off, Checklist or openGym, then the same questions for both. openGym asks first how used
+  you are to strength training, with "I've done some" chosen. While another plan is running, a line says
+  that a new choice applies to that one too, as soon as the next one is created. After Create, openGym
+  leads to Strength in openGym first (see Plan) when there are workouts to add. A plan lined up after the
+  running one skips it when openGym was in use before.
 - **Preview:** the plan's name with its dates, length and distance, the weekly chart, the plan's
   warnings (grouped as in Paces and zones), and "Built from": a row per answer that opens its step.
   Create plan asks first when it replaces a plan.
@@ -910,7 +942,7 @@ light for the top level, T3 to T5 for the pages).
   - How far ahead to schedule workouts.
   - Workout defaults: pace targets on easy runs, open warm-up, track mode.
   - Reminders and their time, and a switch for haptics.
-  - Connections: openGym, AI.
+  - Connections: AI.
 
 **Calendar page,** on a phone only: the round back button and the title, then a panel with the switch
 "Sessions in a calendar", off by default. Back goes to Settings, or to Today when opened from its notice.

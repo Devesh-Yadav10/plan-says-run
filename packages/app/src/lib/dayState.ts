@@ -10,13 +10,13 @@ import type {
 import { addDays, nearDay, planRange, sessionsOn } from './dates';
 import type { SessionState, Text } from '@plansays/text';
 import { startTimeOf } from '@plansays/training';
-import type { StartTimes } from '@plansays/training';
+import type { StartTimes, StrengthApp } from '@plansays/training';
 import { sized, startTime } from './format';
 import { dayEffort } from './session';
 
 // end: the plan's last day, when the plan that follows takes over within its last week;
 // activities: the stored ones, which make a planned activity done; startTimes: of the
-// current plan only
+// current plan only; strengthApp: what the strength sessions are done in, left out with the checklist
 export interface DayContext {
   plan: Plan;
   end?: IsoDate | undefined;
@@ -25,6 +25,7 @@ export interface DayContext {
   goalResult?: RaceResult | undefined;
   activities?: readonly ActivityRecord[] | undefined;
   startTimes?: StartTimes | undefined;
+  strengthApp?: StrengthApp | undefined;
 }
 
 const MIN_SCALE_S = 3600;

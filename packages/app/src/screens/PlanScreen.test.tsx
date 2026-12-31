@@ -1,14 +1,17 @@
-import { textFor } from '@plansays/text';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, moveSession } from '@plansays/engine';
-import type { IsoDate, Plan } from '@plansays/engine';
+import { Capacitor } from '@capacitor/core';
+import { textFor, workoutName } from '@plansays/text';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { easeOff, generatePlan, moveSession, strengthWorkouts } from '@plansays/engine';
+import type { IsoDate, Plan, PlanRequest } from '@plansays/engine';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { findSession, raceSession } from '../lib/dates';
+import { addDays, findSession, raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
 import type { ArchivedPlan, HistoryEntry } from '@plansays/training';
 import { openPlace, pushHash } from '../lib/navigation';
+import { saveSent } from '../lib/openGym/sent';
 import { toHash } from '../lib/route';
+import { readWriteStorage } from '../lib/storage';
 import { yogaOn } from '../test/activity';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { layOutRows } from '../test/layOutRows';
@@ -820,5 +823,83 @@ describe('PlanEmpty', () => {
   it('shows no past plans heading without any', () => {
     empty();
     expect(screen.queryByRole('region', { name: 'Past plans' })).toBeNull();
+  });
+});
+
+describe('the row for strength in openGym', () => {
+  const TODAY = '2026-12-11';
+  const strengthApp = { app: 'openGym', experience: 'some' } as const;
+  const showStrength = (plan: Plan, more: Partial<Editable> = {}, today = TODAY) =>
+    showChain(plan, { date: today, today, ...more });
+  const row = () => screen.queryByRole('link', { name: /^Strength in openGym/ });
+  const sub = () => row()?.querySelector('.row-sub')?.textContent;
+  const addAll = (plan: Plan) => {
+    for (const workout of strengthWorkouts(plan, 'some', TODAY))
+      saveSent(readWriteStorage, workout, workoutName(workout.id), TODAY);
+  };
+
+  beforeEach(() => void vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios'));
+  afterEach(() => localStorage.clear());
+
+  it('counts the workouts, and those not added yet', () => {
+    showStrength(benchmark, { strengthApp });
+    expect(row()?.getAttribute('href')).toBe(toHash({ name: 'openGym' }, TODAY));
+    expect(sub()).toBe('4 workouts, 4 to add');
+    cleanup();
+    addAll(benchmark);
+    showStrength(benchmark, { strengthApp });
+    expect(sub()).toBe('4 workouts');
+  });
+
+  it('counts a workout that has changed since', () => {
+    addAll(benchmark);
+    showStrength(benchmark, { strengthApp: { ...strengthApp, experience: 'regular' } });
+    expect(sub()).toMatch(/^4 workouts, [1-4] to add$/);
+  });
+
+  it('counts a workout that the plan needs only after a week was eased', () => {
+    addAll(benchmark);
+    const { proposed } = easeOff(benchmark, { start: '2026-12-14', days: 7 }, TODAY);
+    showStrength(proposed, { strengthApp });
+    expect(sub()).toBe('5 workouts, 1 to add');
+  });
+
+  it('does not say what is left to add in a browser, which can add none', () => {
+    vi.mocked(Capacitor.getPlatform).mockReturnValue('web');
+    showStrength(benchmark, { strengthApp });
+    expect(sub()).toBe('4 workouts');
+  });
+
+  it('offers openGym on a plan with the checklist', () => {
+    showStrength(benchmark);
+    expect(row()?.getAttribute('href')).toBe(toHash({ name: 'openGym' }, TODAY));
+    expect(sub()).toBe('Get guided workouts instead of the checklist');
+  });
+
+  it('counts only what comes before the next plan starts', () => {
+    const { request } = baseOpenEnded;
+    const base = generatePlan({
+      ...request,
+      strength: { ...benchmark.request.strength, availableDays: ['tue', 'thu'] },
+    } as PlanRequest);
+    const startDate = base.weeks.find((w) => w.isCutback)?.startDate ?? '';
+    const plan = generatePlan({ ...request, startDate });
+    const chain = { next: { plan, lined: true, id: 'n1' } };
+    showStrength(base, { strengthApp }, request.startDate);
+    expect(sub()).toBe('3 workouts, 3 to add');
+    cleanup();
+    showStrength(base, { strengthApp, chain }, request.startDate);
+    expect(sub()).toBe('2 workouts, 2 to add');
+    cleanup();
+    showStrength(base, { strengthApp, chain }, addDays(startDate, -1));
+    expect(row()).toBeNull();
+  });
+
+  it('is left out once the plan has no strength from today on', () => {
+    showStrength(baseOpenEnded, { strengthApp });
+    expect(row()).toBeNull();
+    cleanup();
+    showStrength(benchmark, { strengthApp }, '2027-01-22');
+    expect(row()).toBeNull();
   });
 });

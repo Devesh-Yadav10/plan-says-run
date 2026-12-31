@@ -41,7 +41,7 @@ export function strengthDay(
     workout,
     heading: [
       `${workout} in openGym:`,
-      ...(hasOneSetLess(session, id) ? ['One set less of each exercise this week.'] : []),
+      ...(hasOneSetLess(session, id) ? ['Light week: one set less of each exercise.'] : []),
     ],
     lines: exercises.map((e) => strengthItem(e)),
     items: exercises.map((e) => ({ ...e, name: text.openGymExercise(e.openGymId) })),

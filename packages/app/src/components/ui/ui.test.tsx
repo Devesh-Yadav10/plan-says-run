@@ -351,6 +351,21 @@ describe('IconButton', () => {
 });
 
 describe('Button', () => {
+  it('opens a new tab only for a link to another site', () => {
+    const { rerender } = render(
+      <Button href="https://example.com" external>
+        Get it
+      </Button>,
+    );
+    const link = screen.getByRole('link', { name: 'Get it' });
+    expect([link.getAttribute('target'), link.getAttribute('rel')]).toEqual([
+      '_blank',
+      'noreferrer',
+    ]);
+    rerender(<Button href="#/plan">Plan</Button>);
+    expect(screen.getByRole('link', { name: 'Plan' }).getAttribute('target')).toBeNull();
+  });
+
   it('is a button for an action and a link for a target', () => {
     const onClick = vi.fn();
     render(

@@ -3,6 +3,7 @@ import type {
   DistanceUnit,
   Fitness,
   IsoDate,
+  LiftingExperience,
   PlanRequest,
   RaceResult,
   Runner,
@@ -36,6 +37,12 @@ const EQUIPMENT: Record<StrengthPrefs['equipment'], string> = {
   gym: 'gym',
   dumbbells: 'dumbbells at home',
   none: 'no equipment',
+};
+
+const EXPERIENCE: Record<LiftingExperience, string> = {
+  new: "you're new to strength training",
+  some: "you've done some strength training",
+  regular: 'you lift regularly',
 };
 
 const LEG_DAY: Record<StrengthPrefs['legDay'], string> = {
@@ -111,7 +118,8 @@ export function builtFromText(f: Format, plural: Plural, list: List) {
           : `you can run ${f.minutes(minutes)} without stopping`,
       ]),
     start: (date: IsoDate): string => factLine([`starts ${day(date)}`]),
-    strength: (s: StrengthPrefs): string => {
+    // openGym: the experience, when strength is done there
+    strength: (s: StrengthPrefs, openGym?: LiftingExperience): string => {
       if (!s.enabled) return 'No strength training.';
       const n = s.sessionsPerWeek;
       return factLine([
@@ -119,6 +127,7 @@ export function builtFromText(f: Format, plural: Plural, list: List) {
           one: `${n} strength session a week on ${days(s.availableDays)}`,
           other: `${n} strength sessions a week on ${days(s.availableDays)}`,
         }),
+        ...(openGym === undefined ? [] : ['with openGym', EXPERIENCE[openGym]]),
         f.minutes(s.minutes),
         FOCUS[s.focus],
         EQUIPMENT[s.equipment],

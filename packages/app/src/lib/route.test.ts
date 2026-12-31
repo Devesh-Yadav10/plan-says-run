@@ -9,6 +9,10 @@ describe('parseHash', () => {
     expect(parseHash('#/insights').route).toEqual({ name: 'insights' });
     expect(parseHash('#/live').route).toEqual({ name: 'live' });
   });
+  it('parses and builds the page of openGym', () => {
+    expect(parseHash('#/opengym?date=2026-12-13').route).toEqual({ name: 'openGym' });
+    expect(toHash({ name: 'openGym' }, '2026-12-13')).toBe('#/opengym?date=2026-12-13');
+  });
   it('reads a valid date', () => {
     expect(parseHash('#/plan?date=2027-02-27')).toEqual({
       route: { name: 'plan' },

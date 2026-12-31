@@ -1,61 +1,78 @@
 import type { FC } from 'react';
 import { STRENGTH_MINUTES } from '@plansays/engine';
-import type { StrengthPrefs, Weekday } from '@plansays/engine';
+import type { IsoDate, Plan, StrengthPrefs, Weekday } from '@plansays/engine';
 import { Hint } from '../../../components/ui/Hint';
+import { localToday } from '../../../lib/dates';
+import type { SetupDraft } from '../../../lib/setup/draft';
+import { strengthChange } from '../../../lib/setup/strengthChange';
 import { useText } from '../../../lib/text';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
+import { ExperienceChoice, START_EXPERIENCE } from '../ExperienceChoice';
 import { DayPicker, toggleDay } from '../DayPicker';
 import { Stepper } from '../Stepper';
 import type { StepProps } from '../StepProps';
 
-const START_SESSIONS = 2;
-const START_FOCUS = 'running';
-const START_MINUTES = 30;
+const START = {
+  sessionsPerWeek: 2,
+  availableDays: [],
+  legDay: 'withHardRuns',
+  focus: 'running',
+  minutes: 30,
+} as const;
 
-export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
+const hasStrengthFrom = (plan: Plan, date: IsoDate): boolean =>
+  plan.weeks.some((w) => w.sessions.some((s) => s.kind === 'strength' && s.date >= date));
+
+export const StrengthStep: FC<StepProps> = ({ draft, update, strengthApp, follows }) => {
   const { format, setup } = useText();
   const words = setup.strength;
   const strength = draft.strength;
-  const checklist = strength?.mode === 'checklist';
+  const mode = strength?.mode;
+  const isPlanned = mode === 'checklist' || mode === 'openGym';
   const days = strength?.availableDays ?? [];
-  const legDay = strength?.legDay ?? 'withHardRuns';
-  const sessions = strength?.sessionsPerWeek ?? START_SESSIONS;
-  const set = (patch: Partial<StrengthPrefs>) =>
-    update({ strength: { ...strength, mode: 'checklist', ...patch } });
+  const legDay = strength?.legDay ?? START.legDay;
+  const sessions = strength?.sessionsPerWeek ?? START.sessionsPerWeek;
+  const set = (patch: NonNullable<SetupDraft['strength']>) =>
+    update({ strength: { ...strength, ...patch } });
+  const appliesNow =
+    follows !== undefined &&
+    strengthChange(strength, strengthApp) !== undefined &&
+    hasStrengthFrom(follows, localToday(new Date()));
 
   return (
     <div className="setup-fields">
       <ChoiceGroup label={words.mode} hideLabel>
         <ChoiceRow
           {...words.modeOption.off}
-          selected={strength?.mode === 'off'}
+          selected={mode === 'off'}
           onSelect={() => update({ strength: { mode: 'off' } })}
         />
         <ChoiceRow
           {...words.modeOption.checklist}
-          selected={checklist}
-          onSelect={() =>
-            update({
-              strength: {
-                mode: 'checklist',
-                sessionsPerWeek: START_SESSIONS,
-                availableDays: [],
-                legDay: 'withHardRuns',
-                focus: START_FOCUS,
-                minutes: START_MINUTES,
-              },
-            })
-          }
+          selected={mode === 'checklist'}
+          onSelect={() => set({ ...START, ...strength, mode: 'checklist' })}
         />
         <ChoiceRow
           {...words.modeOption.openGym}
-          tag={words.later}
-          selected={false}
-          disabled
-          onSelect={() => undefined}
+          selected={mode === 'openGym'}
+          onSelect={() =>
+            set({
+              ...START,
+              experience: strengthApp?.experience ?? START_EXPERIENCE,
+              ...strength,
+              mode: 'openGym',
+            })
+          }
         />
       </ChoiceGroup>
-      {checklist && (
+      <Hint>{appliesNow && words.appliesNow}</Hint>
+      {mode === 'openGym' && (
+        <ExperienceChoice
+          value={strength?.experience}
+          onChange={(experience) => set({ experience })}
+        />
+      )}
+      {isPlanned && (
         <>
           <ChoiceGroup label={words.focus}>
             <ChoiceRow

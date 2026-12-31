@@ -28,7 +28,7 @@ import {
   strengthChecklist,
 } from '@plansays/engine';
 import { canSetStartTime, startTimeOf } from '@plansays/training';
-import type { StartTime, StartTimes } from '@plansays/training';
+import type { StartTime, StartTimes, StrengthApp } from '@plansays/training';
 import { BackLink } from '../components/BackLink';
 import { waitingRow } from '../components/DayRows';
 import { HeatSheet } from '../components/HeatSheet';
@@ -36,6 +36,7 @@ import { LinkSheet, runLinkRows } from '../components/LinkSheet';
 import type { RunLinkRequest } from '../components/LinkSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
 import { MoveSheet } from '../components/MoveSheet';
+import { OpenGymActions } from '../components/OpenGymActions';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { HeroBody, useSessionHero } from '../components/SessionHero';
@@ -59,6 +60,7 @@ import { startTimeText } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { factLine } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
+import { sessionWorkout } from '../lib/openGym/workouts';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';
@@ -527,13 +529,24 @@ function RacePage({
   );
 }
 
-function StrengthPage({ session, ...page }: PageProps & { session: StrengthSession }) {
-  const { plan, today } = page;
-  const ctx = { plan, today, pendingIds: [] };
+// strengthApp: left out with the checklist, and for a past plan
+type InApp = { strengthApp?: StrengthApp | undefined };
+
+function StrengthPage({
+  session,
+  strengthApp,
+  ...page
+}: PageProps & InApp & { session: StrengthSession }) {
+  const { plan, date, today, readOnly } = page;
+  const { openGym } = useText();
+  const ctx = { plan, today, pendingIds: [], strengthApp };
   const hero = useSessionHero(session, ctx, undefined);
+  const workout = sessionWorkout(plan, session, strengthApp, today);
   return (
     <Page {...page} session={session} ctx={ctx} hero={hero}>
-      <StrengthBlock items={strengthChecklist(plan, session.id)} />
+      {workout?.oneSetLess && <p className="body">{openGym.oneSetLess}</p>}
+      <StrengthBlock items={workout?.exercises ?? strengthChecklist(plan, session.id)} />
+      {workout && !readOnly && <OpenGymActions workout={workout} date={date} />}
       <Why session={session} hero={hero} />
     </Page>
   );
@@ -578,7 +591,13 @@ function ActivityPage({
 }
 
 export const Workout: FC<
-  PageProps & Indoor & Link & Activities & Watch & OnRaceResult & { id: string; onLog: OnLog }
+  PageProps &
+    Indoor &
+    Link &
+    Activities &
+    Watch &
+    OnRaceResult &
+    InApp & { id: string; onLog: OnLog }
 > = ({
   id,
   onRaceResult,
@@ -594,6 +613,7 @@ export const Workout: FC<
   activities,
   watch,
   onTurnOn,
+  strengthApp,
   ...page
 }) => {
   const { plan: words, shared } = useText();
@@ -629,7 +649,7 @@ export const Workout: FC<
         />
       );
     case 'strength':
-      return <StrengthPage {...page} session={session} />;
+      return <StrengthPage {...page} session={session} strengthApp={strengthApp} />;
     case 'activity':
       return <ActivityPage {...page} session={session} activities={activities} />;
     case undefined:

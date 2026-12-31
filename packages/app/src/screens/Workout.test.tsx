@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { unbroken } from '@plansays/text';
 import {
@@ -8,6 +9,7 @@ import {
   logFor,
   logSession,
   strengthChecklist,
+  strengthWorkout,
   summarize,
 } from '@plansays/engine';
 import { textFor } from '@plansays/text';
@@ -1718,5 +1720,68 @@ describe('a workout of the plan before', () => {
     page({ ...plan, log: [] });
     expect(screen.queryByText(/[Ww]atch/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Log run' }));
+  });
+});
+
+describe('a strength session in openGym', () => {
+  const UPPER = '2026-12-16-strength-1';
+  const LEGS = '2026-12-24-strength-1';
+  const strengthApp = { app: 'openGym', experience: 'some' } as const;
+  const showStrength = (id: string, more: Partial<ComponentProps<typeof Workout>> = {}) =>
+    render(
+      <Workout
+        plan={benchmark}
+        date={id.slice(0, 10)}
+        id={id}
+        {...props}
+        strengthApp={strengthApp}
+        {...more}
+      />,
+    );
+  const items = () =>
+    [...(screen.getByText(/^Warm up: 5 min/).closest('ul')?.children ?? [])].map(
+      (li) => li.textContent,
+    );
+  const openButton = () => screen.queryByRole('button', { name: 'Open openGym' });
+  const importLink = () => screen.queryByRole('link', { name: "Haven't imported it yet?" });
+
+  beforeEach(() => void vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios'));
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('has the name and the exercises of the workout, then the actions', () => {
+    showStrength(LEGS);
+    expect(title()).toBe('PSR Legs');
+    expect(kicker()).toBe('Strength');
+    const { exercises } = strengthWorkout(benchmark.request, 'some', 'legs');
+    expect(items().slice(1)).toEqual(
+      exercises.map((e) => text.plan.session.strengthItem(e, { unbroken: true })),
+    );
+    expect(openButton()).toBeTruthy();
+    expect(importLink()).toBeTruthy();
+    expect(screen.queryByText(/one set less/)).toBeNull();
+  });
+
+  it('says that a light week has one set less', () => {
+    showStrength(UPPER);
+    expect(title()).toBe('PSR Upper');
+    expect(screen.getAllByText('Light week: one set less of each exercise.')).toHaveLength(1);
+  });
+
+  it('keeps the checklist on a past day, as the choice can be newer', () => {
+    showStrength(LEGS, { today: '2026-12-25' });
+    expect(title()).toBe('Lower body');
+    expect(items().slice(1)).toEqual(
+      strengthChecklist(benchmark, LEGS).map((e) =>
+        text.plan.session.strengthItem(e, { unbroken: true }),
+      ),
+    );
+    expect([openButton(), importLink()]).toEqual([null, null]);
+  });
+
+  it('has no actions on a read-only page', () => {
+    showStrength(LEGS, { readOnly: { back: '#/next' } });
+    expect(title()).toBe('PSR Legs');
+    expect(items().length).toBeGreaterThan(1);
+    expect([openButton(), importLink()]).toEqual([null, null]);
   });
 });

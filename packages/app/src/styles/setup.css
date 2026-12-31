@@ -86,7 +86,7 @@
 }
 
 /* Only on the page: a sheet has fields and choices too, and can be open over setup */
-.setup-body > .setup-fields {
+:is(.setup-body, .plan) > .setup-fields {
   &,
   & .setup-fields {
     gap: 18px;

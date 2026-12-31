@@ -61,7 +61,7 @@ describe('the pages of setup', () => {
       strength: {
         eyebrow: 'Krafttraining',
         title: 'Krafttraining neben dem Laufen?',
-        why: 'Für Krafttage bekommst du eine einfache Checkliste. Das Beintraining liegt dort, wo es zu deinen Läufen passt.',
+        why: 'Krafttage gehören zu deinem Plan. Das Beintraining liegt dort, wo es zu deinen Läufen passt.',
       },
       style: {
         eyebrow: 'Trainingsstil',
@@ -231,9 +231,27 @@ describe('the pages of setup', () => {
           label: 'Mit Checkliste',
           detail: 'Eine kurze Liste für Krafttage. Abhaken und fertig.',
         },
-        openGym: { label: 'Mit openGym', detail: 'Sätze und Gewichte aus deinem openGym.' },
+        openGym: {
+          label: 'Mit openGym',
+          detail: 'Plan Says Run plant die Einheiten, die App openGym führt dich hindurch.',
+        },
       },
-      later: 'Später',
+      experience: 'Wie viel Erfahrung hast du mit Krafttraining?',
+      experienceOption: {
+        new: {
+          label: 'Ich fange gerade erst an',
+          detail: 'Einfache Übungen, weniger Sätze, keine Sprünge.',
+        },
+        some: {
+          label: 'Ich habe schon etwas Erfahrung',
+          detail: 'Die üblichen Übungen mit einer mittleren Anzahl an Sätzen.',
+        },
+        regular: {
+          label: 'Ich mache regelmäßig Krafttraining',
+          detail: 'Anstrengendere Sätze, im Fitnessstudio auch mit schweren Gewichten.',
+        },
+      },
+      appliesNow: 'Das gilt auch für deinen aktuellen Plan, sobald du den nächsten erstellst.',
       focus: 'Schwerpunkt',
       focusOption: {
         running: {
@@ -509,6 +527,16 @@ describe('what a plan is built from', () => {
     ],
   ])('the strength days: %#', (answers, said) => {
     expect(builtFrom.strength({ ...strength, ...answers })).toBe(said);
+  });
+
+  it.each([
+    ['new', 'du fängst gerade erst mit Krafttraining an'],
+    ['some', 'du hast schon etwas Erfahrung mit Krafttraining'],
+    ['regular', 'du machst regelmäßig Krafttraining'],
+  ] as const)('the strength days with openGym: %s', (experience, said) => {
+    expect(builtFrom.strength(strength, experience)).toBe(
+      `2 Krafteinheiten pro Woche am Mi und Do, mit openGym, ${said}, 30 min, Kraft fürs Laufen, Fitnessstudio, Beine an Tagen mit harten Läufen.`,
+    );
   });
 
   it.each([

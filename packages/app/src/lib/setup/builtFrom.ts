@@ -5,7 +5,13 @@ import type { SetupDraft } from './draft';
 import { stepsFor } from './steps';
 import type { AnswerStep } from './steps';
 
-function describe(r: PlanRequest, step: AnswerStep, unit: DistanceUnit, text: Text): string {
+function describe(
+  r: PlanRequest,
+  { strength }: SetupDraft,
+  step: AnswerStep,
+  unit: DistanceUnit,
+  text: Text,
+): string {
   const { builtFrom } = text.setup;
   switch (step) {
     case 'race':
@@ -28,7 +34,10 @@ function describe(r: PlanRequest, step: AnswerStep, unit: DistanceUnit, text: Te
     case 'start':
       return builtFrom.start(r.startDate);
     case 'strength':
-      return builtFrom.strength(r.strength);
+      return builtFrom.strength(
+        r.strength,
+        strength?.mode === 'openGym' ? strength.experience : undefined,
+      );
     case 'style':
       return builtFrom.style(r.style);
   }
@@ -43,5 +52,5 @@ export function builtFrom(
   const request = draftToRequest(d);
   return stepsFor(request.kind)
     .filter((step): step is AnswerStep => step !== 'kind' && step !== 'preview')
-    .map((step) => ({ step, text: describe(request, step, unit, text) }));
+    .map((step) => ({ step, text: describe(request, d, step, unit, text) }));
 }

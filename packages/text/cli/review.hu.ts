@@ -72,6 +72,7 @@ export const HUNGARIAN: ReviewWords = {
     garmin: 'Garmin, COROS és Suunto',
     android: 'Androidos app',
     healthConnect: 'Health Connect',
+    openGym: 'Erősítés az openGymben',
   },
   unsure: [
     // The words the user was asked about

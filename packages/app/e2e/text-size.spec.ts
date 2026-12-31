@@ -5,15 +5,18 @@ import { expect, test } from './test';
 import {
   DATA,
   DRAFT,
+  OPEN_GYM_DATA,
   SETUP_STEPS,
   done,
   expectFits,
   hard,
+  oneSetLess,
   open,
   race,
   seed,
   setTextSize,
   strength,
+  strengthWithRun,
   workout,
 } from './textFit';
 
@@ -47,6 +50,20 @@ for (const unit of ['km', 'mi'] as const)
         workout(done),
         workout(strength),
         workout(race),
+      ])
+        await test.step(hash, async () => {
+          await open(page, hash);
+          await expectFits(page);
+        });
+    });
+
+    test('the pages fit with openGym for strength', async ({ page }) => {
+      await seed(page, OPEN_GYM_DATA, unit);
+      for (const hash of [
+        '/opengym',
+        '/plan',
+        ...[strength, strengthWithRun, oneSetLess].map((s) => `/today?date=${s.date}`),
+        ...[strength, oneSetLess].map(workout),
       ])
         await test.step(hash, async () => {
           await open(page, hash);

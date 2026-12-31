@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 
 // The app as on a phone that holds these files and this key. health: what Health Connect says, which a test
-// changes in window.healthConnect. Without it, it doesn't answer
+// changes in window.healthConnect. Without it, it doesn't answer. The links it opens are in
+// window.openedLinks, and openGym is installed unless a test sets window.hasOpenGym to false
 export const asPhone = (
   page: Page,
   platform: 'ios' | 'android',
@@ -15,7 +16,15 @@ export const asPhone = (
     ({ platform, spoken, stored, key, health }) => {
       const files = new Map(stored);
       const keychain = { key };
-      type Options = { path?: string; data?: string; from?: string; to?: string; key?: string };
+      const links = { openedLinks: [] as string[], hasOpenGym: true };
+      type Options = {
+        path?: string;
+        data?: string;
+        from?: string;
+        to?: string;
+        key?: string;
+        url?: string;
+      };
       const missing = () => Object.assign(new Error('missing'), { code: 'OS-PLUG-FILE-0008' });
       const read = (path = '') => {
         const data = files.get(path);
@@ -45,6 +54,11 @@ export const asPhone = (
         getKey: () => (keychain.key === undefined ? {} : { key: keychain.key }),
         setKey: ({ key }) => void (keychain.key = key),
         deleteKey: () => void (keychain.key = undefined),
+        open: ({ url = '' }) => {
+          const { openedLinks, hasOpenGym } = window as unknown as typeof links;
+          if (hasOpenGym) openedLinks.push(url);
+          return { opened: hasOpenGym };
+        },
         historyCount: () => new Promise(() => undefined),
         historyRuns: () => new Promise(() => undefined),
       };
@@ -52,6 +66,7 @@ export const asPhone = (
       const plugins = {
         AppSettings: ['region', 'setLanguage', 'setStatusBar'],
         Filesystem: ['readFile', 'readdir', 'writeFile', 'rename', 'deleteFile'],
+        OpenLink: ['open'],
         ServerConnect: ['getKey', 'setKey', 'deleteKey', 'signIn'],
         ...(health && {
           HealthConnect: ['status', 'connect', 'disconnect', 'addPastRuns', 'allowBackground'],
@@ -60,7 +75,7 @@ export const asPhone = (
           RunImport: ['historyCount', 'historyRuns'],
         }),
       };
-      Object.assign(window, {
+      Object.assign(window, links, {
         keychain,
         files,
         healthConnect,

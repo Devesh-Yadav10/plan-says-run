@@ -1,6 +1,6 @@
 import type { DistanceUnit, IsoDate, PlanRequest } from '@plansays/engine';
 import type { AnswerSource, Text } from '@plansays/text';
-import type { TakeoverPlan } from '@plansays/training';
+import type { StrengthApp, TakeoverPlan } from '@plansays/training';
 import { builtFrom } from '../setup/builtFrom';
 import type { SetupDraft } from '../setup/draft';
 import type { AnswerStep } from '../setup/steps';
@@ -13,7 +13,11 @@ export type TakeoverFact = {
   readonly source: AnswerSource | undefined;
 };
 
-type Context = { readonly unit: DistanceUnit; readonly text: Text };
+type Context = {
+  readonly unit: DistanceUnit;
+  readonly text: Text;
+  readonly strengthApp: StrengthApp | undefined;
+};
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -24,9 +28,10 @@ export function takeoverFacts(
   draft: SetupDraft,
   here: PlanRequest | undefined,
   isAgain: boolean,
-  { unit, text }: Context,
+  { unit, text, strengthApp }: Context,
 ): TakeoverFact[] {
-  const first = takeoverDraft(plan, draft.mode === 'first' ? 'first' : 'new', here, isAgain);
+  const mode = draft.mode === 'first' ? 'first' : 'new';
+  const first = takeoverDraft(plan, mode, here, isAgain, strengthApp);
   const startDate: IsoDate = plan.start;
   const isAsked = draft.you?.injuryHistory === undefined;
   const you = { injuryHistory: false, ...draft.you };

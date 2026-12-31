@@ -11,11 +11,13 @@ import type {
   Session,
   ShapeBar,
 } from '@plansays/engine';
+import { workoutName } from '@plansays/text';
 import type { Mode, Text } from '@plansays/text';
 import { shapeBars } from '@plansays/training';
 import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { dayEffort, mainPaceParts, otherReasons, purposeOf } from '../lib/session';
+import { sessionWorkout } from '../lib/openGym/workouts';
 import { typedName } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -168,14 +170,17 @@ export function useSessionHero(
         ownWords,
         figures: [[{ value: words.tuneUpTarget(session) }]],
       };
-    case 'strength':
+    case 'strength': {
+      const workout = sessionWorkout(ctx.plan, session, ctx.strengthApp, ctx.today);
       return {
         kicker: words.kicker.strength,
-        title: words.strengthTitle[session.type],
-        ownWords,
+        title: workout ? workoutName(workout.id) : words.strengthTitle[session.type],
+        // The name of a workout is the same in every language, so it breaks at no syllable
+        ownWords: workout === undefined,
         sub: words.strengthLength(session),
         figures: [],
       };
+    }
     case 'activity': {
       const done = state === 'done';
       const [why] = otherReasons(session);

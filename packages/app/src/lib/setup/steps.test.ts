@@ -242,6 +242,22 @@ describe('stepValid', () => {
     expect(stepValid({ ...race, strength: omit(checklist, 'equipment') }, 'strength')).toBe(false);
   });
 
+  it('needs the experience beside the answers of the checklist for openGym', () => {
+    const openGym = {
+      mode: 'openGym',
+      experience: 'some',
+      sessionsPerWeek: 2,
+      availableDays: ['wed', 'sat'],
+      legDay: 'withHardRuns',
+      focus: 'running',
+      minutes: 30,
+      equipment: 'gym',
+    } as const;
+    expect(stepValid({ ...race, strength: openGym }, 'strength')).toBe(true);
+    expect(stepValid({ ...race, strength: omit(openGym, 'experience') }, 'strength')).toBe(false);
+    expect(stepValid({ ...race, strength: omit(openGym, 'equipment') }, 'strength')).toBe(false);
+  });
+
   it('needs at least as many strength days as sessions per week', () => {
     const checklist = {
       mode: 'checklist',

@@ -19,7 +19,7 @@ product and its own look. No points, no shop, no marketing.
    asks again before it reads Apple Health. Calendar (ICS) and (later) FIT workout files follow.
 5. **Strength is part of the plan, not an add-on.** The engine places strength days around the
    runs on purpose (see "Strength and running together"). Each strength day is a simple checklist
-   in Plan Says Run, with a link to openGym for real tracking.
+   in Plan Says Run, or a workout in openGym, which guides and tracks it.
 
 ## Feature selection
 
@@ -117,17 +117,24 @@ both.
     and length (20 to 75 min). Exercises change at phase changes and after cutback weeks; when a
     type comes twice in a week, the two days differ (A and B).
   - The plan stores only the slot (type, intensity, length, A or B); the engine derives the list.
-- **openGym link (optional):** the power-user path. Plan Says Run plans the strength slots and openGym
-  picks the exercises (the hand-off is future work). Connect your openGym server with a scoped
-  token.
-  - Plan Says Run proposes a slot ("Lower, heavy, Thu after tempo"), and you map it to an openGym
-    routine, once per slot type.
-  - Today shows "Open in openGym". When openGym logs the session, Plan Says Run reads it back
-    (`list_workouts` / API) and ticks the day off.
-  - Plan Says Run also reads the actual load from openGym (e.g. a heavier-than-planned leg day), so it
-    can soften the next run.
-  - Later, Plan Says Run could hand openGym its weekly strength slots, so openGym's week plan follows
-    the running plan.
+- **openGym (optional):** Plan Says Run plans the strength days and picks the exercises, and openGym
+  guides the workout and keeps track of the weights. Both apps are on the same phone, and no server or
+  account is needed.
+  - The runner chooses it in setup, or on a running plan from the Plan screen, and can go back to the
+    checklist there. Neither changes a session, as the choice belongs to the runner and not to the plan.
+  - **A fixed set for the whole plan,** usually 3 to 6 workouts such as "PSR Legs" and "PSR Upper", with
+    a light version for light weeks and one for race week. No new exercises per phase, so there is
+    little to add and progress stays visible. The names are the same in every language.
+  - The exercises follow focus, equipment, length and lifting experience (new to it, some, regular). A
+    past injury leaves out the jumps. In a light week, a workout without a light version is done with
+    one set less.
+  - **Sent by link:** a tap opens the workout in openGym, where the runner adds it with one more. A
+    phone only, as a browser can't open openGym. Plan Says Run knows what it sent, not whether it was
+    added. A workout that has changed since has to be deleted in openGym by hand.
+  - Today and the workout page name the workout and open openGym, on the screen it was on. The runner
+    picks the workout there.
+  - **Later:** ticking the day off from Apple Health or Health Connect, opening the exact workout,
+    softening the next run after a heavy leg day, and a connection to an openGym server.
 
 ## Treadmill runs with our watch app
 
@@ -316,7 +323,8 @@ also holds restore, export and delete.
    - If another plan overlaps, choose between "replace", "after current plan" and "save as draft".
 6. **Strength and mobility.** Off / checklist / openGym. Sessions per week, available days, and
    leg-day preference ("with my hard runs", the recommended default). Focus (overall / for
-   running), equipment (gym / dumbbells / none) and session length (20 to 75 min).
+   running), equipment (gym / dumbbells / none) and session length (20 to 75 min). With openGym also
+   lifting experience, and after Create the page that adds the workouts there.
 7. **Training style.** Volume (steady / progressive) and difficulty (comfortable / balanced /
    challenging). Prefilled with a recommendation that explains *why*.
 8. **Preview, then create.**
@@ -358,8 +366,8 @@ Plan Says Run's direction:
 ## Decisions
 
 - Name: **Plan Says Run** (openRun until 2026-12-23).
-- Strength: a simple checklist in Plan Says Run plus an optional openGym link. The plan schedules
-  strength around runs ("Strength and running together").
+- Strength: a simple checklist in Plan Says Run, or openGym with workouts that Plan Says Run puts
+  together and sends by link. The plan schedules strength around runs ("Strength and running together").
 - Visual design: see DESIGN.md.
 - Assistants (Claude and others) connect to the runner's own server through the server's sign-in page.
   The runner picks, per category (plan, runs, fitness, profile, strength), nothing, see, or see and

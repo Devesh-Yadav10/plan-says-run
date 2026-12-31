@@ -9,6 +9,7 @@ export type Phone = {
   health: 'apple' | 'connect' | undefined;
   calendar: boolean; // CalendarSync
   watchServices: boolean; // intervals.icu
+  openGym: boolean; // OpenLink, for links to openGym
   runChecks: boolean; // RunChecks
   swipeBack: boolean; // the iOS edge swipe
   welcome: boolean;
@@ -25,6 +26,7 @@ export function phone(): Phone {
     health: iPhone ? 'apple' : android ? 'connect' : undefined,
     calendar: native,
     watchServices: native,
+    openGym: native,
     runChecks: android,
     swipeBack: iPhone,
     welcome: native,

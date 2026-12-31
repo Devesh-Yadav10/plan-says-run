@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { textFor } from '@plansays/text';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { generatePlan, hrSummary, logSession, summarize } from '@plansays/engine';
@@ -918,5 +919,67 @@ describe('Today with start times', () => {
     expect(screen.queryByText(/20:00/)).toBeNull();
     expect(screen.getByRole('button', { name: /^Friday 27 November, .*done/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /20:00/ })).toBeNull();
+  });
+});
+
+describe('Today with strength in openGym', () => {
+  const STRENGTH_DAY = '2026-11-25';
+  const LIGHT_DAY = '2026-12-16';
+  const strengthApp = { app: 'openGym', experience: 'some' } as const;
+  const IMPORT = "Haven't imported it yet?";
+  const actions = () => [
+    screen.queryByRole('button', { name: 'Open openGym' }),
+    screen.queryByRole('link', { name: IMPORT }),
+  ];
+  const strengthOn = (date: IsoDate) => {
+    const session = sessionsOn(benchmark, date).find((s) => s.kind === 'strength');
+    if (session?.kind !== 'strength') throw new Error('expected strength');
+    return session;
+  };
+
+  beforeEach(() => void vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios'));
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('names the workout of a strength day in its panel, with the actions under it', () => {
+    show(STRENGTH_DAY, { strengthApp });
+    const panel = dayPanel().closest('a');
+    expect(dayPanel().textContent).toBe('PSR Upper');
+    expect(panel?.textContent).toContain('Plan says strength');
+    expect(panel?.textContent).toContain('75\u00a0min, moderate');
+    expect(panel?.getAttribute('href')).toBe(workout(strengthOn(STRENGTH_DAY), STRENGTH_DAY));
+    for (const action of actions()) expect(isAfter(action as Node, dayPanel())).toBe(true);
+    expect(screen.queryByText(/one set less/)).toBeNull();
+  });
+
+  it('keeps the run first on a run day, and gives strength a block of its own', () => {
+    show(RUN_DAY, { strengthApp });
+    expect(dayPanel().textContent).toContain(text.runName(cruise.nameId));
+    const row = screen.getByRole('link', { name: /^PSR Legs/ });
+    expect(row.textContent).toContain('Strength, 75\u00a0min');
+    expect(row.getAttribute('href')).toBe(workout(strengthOn(RUN_DAY), RUN_DAY));
+    const block = row.closest('section');
+    for (const action of actions()) expect(block?.contains(action)).toBe(true);
+    expect(block?.contains(screen.getByRole('button', { name: 'Log run' }))).toBe(false);
+  });
+
+  it.each([STRENGTH_DAY, RUN_DAY])('is in openGym from today on, not on the past %s', (date) => {
+    show(date, { strengthApp, today: '2026-11-24' });
+    expect(actions()).not.toContain(null);
+    cleanup();
+    show(date, { strengthApp, today: '2026-11-27' });
+    expect(screen.queryByText(/^PSR /)).toBeNull();
+    expect(screen.getAllByText(/(Upper|Lower) body/).length).toBeGreaterThan(0);
+    expect(actions()).toEqual([null, null]);
+  });
+
+  it('says that a light week has one set less', () => {
+    show(LIGHT_DAY, { strengthApp });
+    expect(screen.getByText('Light week: one set less of each exercise.')).toBeTruthy();
+  });
+
+  it('shows nothing of it with the checklist', () => {
+    show(STRENGTH_DAY);
+    expect(dayPanel().textContent).toBe('Upper body');
+    expect(actions()).toEqual([null, null]);
   });
 });

@@ -67,6 +67,18 @@ describe('takeoverDraft', () => {
     });
   });
 
+  it('takes openGym and the experience when the runner uses it here', () => {
+    const app = { app: 'openGym', experience: 'new' } as const;
+    const strength = { enabled: true, sessionsPerWeek: 2, availableDays: ['mon', 'thu'] } as const;
+    const plan = planOf({ strength });
+    const openGym = { mode: 'openGym', experience: 'new' };
+    expect(takeoverDraft(plan, 'new', undefined, false, app).strength).toMatchObject(openGym);
+    const here = fixturePlans.benchmark.request;
+    expect(takeoverDraft(plan, 'new', here, true, app).strength).toMatchObject(openGym);
+    expect(prefilledDraft(plan, [], 'new', TODAY, app).strength).toMatchObject(openGym);
+    expect(takeoverDraft(planOf(), 'new', undefined, false, app).strength).toEqual({ mode: 'off' });
+  });
+
   it('recommends a style beside a plan here that is not for a race', () => {
     const { request } = fixturePlans.baseOpenEnded;
     expect(takeoverDraft(planOf(), 'new', request).style).toBeUndefined();

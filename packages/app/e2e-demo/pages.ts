@@ -66,6 +66,12 @@ export const PAGES = {
     shows: (page, { plan }) => [page.getByText(plan.changes.none)],
     empty: () => [],
   },
+  // The example has the checklist, so the page offers openGym
+  openGym: {
+    hash: () => '/opengym',
+    shows: (page, { openGym }) => [page.getByRole('button', { name: openGym.offer.use })],
+    empty: (page, { openGym }) => [page.getByText(openGym.none)],
+  },
   insights: {
     hash: () => '/insights',
     shows: (page, { progress }) => [

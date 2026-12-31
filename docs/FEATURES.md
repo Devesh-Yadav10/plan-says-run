@@ -209,6 +209,11 @@ experimental: it hasn't been tried with a real watch yet.
 
 - **Strength sessions.** One to four a week, from 20 to 75 minutes, for the gym, dumbbells at home or
   no equipment. Each is a list of exercises with sets and reps.
+- **Guided by openGym (iPhone or Android).** Do your strength days in
+  [openGym](https://opengym.ch), a free and open-source app that guides you through the workouts. Plan
+  Says Run picks the exercises for your plan, equipment and lifting experience, usually 3 to 6 workouts
+  in all. You add each one to openGym with a tap, and Today names the one to do. Choose it when you set
+  up a plan, or switch on a running one: no session changes.
 - **Leg day in the right place.** With your hard runs or on separate days, as you prefer. You choose
   this when you set up the plan.
 - **Plan another activity.** Add a hike, a ride or a ski day, and a long or hard run next to it moves

@@ -8,6 +8,7 @@ import { closeSetup, goBack, onFirstClick, pushHash, showSetupBack } from '../..
 import { setupHash } from '../../lib/route';
 import type { SetupDraft } from '../../lib/setup/draft';
 import type { SetupStep } from '@plansays/text';
+import type { StrengthApp } from '@plansays/training';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
 import type { Loaded } from '../../lib/planSource';
 import { useText } from '../../lib/text';
@@ -51,9 +52,20 @@ export const SetupFlow: FC<{
   confirmReplace: boolean;
   fixedStart?: IsoDate | undefined;
   follows?: Plan | undefined; // the plan a next plan is lined up behind
+  strengthApp?: StrengthApp | undefined; // where the runner does strength now
   // false when the plan was not taken, which keeps the draft
   onCreate: (loaded: Loaded) => boolean;
-}> = ({ draft, update, clear, step, confirmReplace, fixedStart, follows, onCreate }) => {
+}> = ({
+  draft,
+  update,
+  clear,
+  step,
+  confirmReplace,
+  fixedStart,
+  follows,
+  strengthApp,
+  onCreate,
+}) => {
   const { format, setup, shared } = useText();
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
@@ -124,7 +136,7 @@ export const SetupFlow: FC<{
           <Row title={format.date(fixed, 'long')} />
         </Panel>
       ) : (
-        <Body draft={draft} update={update} />
+        <Body draft={draft} update={update} strengthApp={strengthApp} follows={follows} />
       )}
     </SetupFrame>
   );

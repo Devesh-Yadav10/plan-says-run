@@ -187,6 +187,18 @@ describe('builtFrom', () => {
     expect(text(race, 'fitness', 'mi')).toContain('10K in 52:00');
   });
 
+  it('names openGym and the experience', () => {
+    const strength = { ...race.strength, mode: 'openGym', experience: 'regular' } as const;
+    expect(text({ ...race, strength }, 'strength')).toBe(
+      '2 strength sessions a week on Wed and Thu, with openGym, you lift regularly, 30 min, strength for running, gym, legs with hard runs.',
+    );
+  });
+
+  it('leaves out an experience answered before the checklist was chosen again', () => {
+    const strength = { ...race.strength, experience: 'regular' } as const;
+    expect(text({ ...race, strength }, 'strength')).not.toMatch(/openGym|regularly/);
+  });
+
   it('says when strength is off', () => {
     expect(text({ ...race, strength: { mode: 'off' } }, 'strength')).toBe('No strength training.');
   });

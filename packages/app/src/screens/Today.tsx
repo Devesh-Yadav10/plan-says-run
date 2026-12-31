@@ -10,7 +10,7 @@ import type {
   SessionLog,
 } from '@plansays/engine';
 import { chainEnd, chainPart, logFor } from '@plansays/engine';
-import type { StartTimes } from '@plansays/training';
+import type { StartTimes, StrengthApp } from '@plansays/training';
 import type { SyncedChange } from '@plansays/text';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { ActivitySuggestion } from '../components/ActivitySuggestion';
@@ -19,6 +19,7 @@ import { DayRows, SpeedsRow } from '../components/DayRows';
 import { ImportFailedNotice } from '../components/ImportFailedNotice';
 import type { OnLink } from '../components/LinkSheet';
 import { MissedSuggestion } from '../components/MissedSuggestion';
+import { OpenGymActions } from '../components/OpenGymActions';
 import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RecheckCard } from '../components/RecheckCard';
 import { RaceResultSheet } from '../components/RaceResultSheet';
@@ -35,6 +36,7 @@ import { sessionsOn } from '../lib/dates';
 import { dayTitle, isOutside, mainSession, sessionState, shownRange } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import type { PendingTreadmill } from '../lib/import/importState';
+import { sessionWorkout } from '../lib/openGym/workouts';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
@@ -93,6 +95,7 @@ export const Today: FC<{
   runs: readonly RunSummary[];
   activities: readonly ActivityRecord[];
   startTimes?: StartTimes | undefined;
+  strengthApp?: StrengthApp | undefined;
   hr: LoadHr;
   pendingIds: readonly string[];
   pendingTreadmill: readonly PendingTreadmill[];
@@ -127,6 +130,7 @@ export const Today: FC<{
   runs,
   activities,
   startTimes,
+  strengthApp,
   hr,
   pendingIds,
   pendingTreadmill,
@@ -163,6 +167,7 @@ export const Today: FC<{
     goalResult,
     activities,
     startTimes,
+    strengthApp,
   };
   const { start, end } = shownRange(ctx);
   const text = useText();
@@ -171,6 +176,8 @@ export const Today: FC<{
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
   const main = mainSession(sessionsOn(shown, date));
   const runId = main && logFor(shown, main.id)?.runId;
+  const workout =
+    main?.kind === 'strength' ? sessionWorkout(shown, main, strengthApp, today) : undefined;
   return (
     <div className="today columns">
       <ScreenHeader
@@ -250,8 +257,7 @@ export const Today: FC<{
               date={date}
               run={runs.find((r) => r.id === runId)}
               ask={
-                main?.kind === 'run' &&
-                sessionState(main, ctx) === 'waiting' && (
+                main?.kind === 'run' && sessionState(main, ctx) === 'waiting' ? (
                   <SpeedsRow
                     key={date}
                     plan={plan}
@@ -260,6 +266,15 @@ export const Today: FC<{
                     runIds={runs.map((r) => r.id)}
                     onLog={onLog}
                   />
+                ) : (
+                  workout && (
+                    <OpenGymActions
+                      key={date}
+                      workout={workout}
+                      date={date}
+                      oneSetLess={workout.oneSetLess}
+                    />
+                  )
                 )
               }
               add={

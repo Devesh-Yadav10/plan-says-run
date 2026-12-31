@@ -1,5 +1,9 @@
 import { fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { fixturePlans } from '../../../test/plans';
 import { continueButton, expectHiddenLabel, isDisabled, renderStep } from '../../../test/setupFlow';
+
+const EXPERIENCE = 'How used are you to strength training?';
 
 const press = (name: RegExp | string) => fireEvent.click(screen.getByRole('button', { name }));
 
@@ -17,11 +21,119 @@ describe('StrengthStep', () => {
     expect(isDisabled(continueButton())).toBe(false);
   });
 
-  it('shows openGym as disabled and labelled Later', () => {
+  it('offers openGym with the questions of the checklist and the experience', () => {
+    const { draft } = renderStep('strength', { kind: 'race' });
+    press(/^openGym/);
+    expect(screen.queryByText('Later')).toBeNull();
+    expect(draft().strength).toEqual({
+      mode: 'openGym',
+      experience: 'some',
+      sessionsPerWeek: 2,
+      availableDays: [],
+      legDay: 'withHardRuns',
+      focus: 'running',
+      minutes: 30,
+    });
+    for (const name of [
+      'Focus',
+      'Equipment',
+      'Session length',
+      'Days you can lift',
+      'Leg day goes',
+    ]) {
+      expect(screen.getByRole('group', { name })).toBeTruthy();
+    }
+    const asked = within(screen.getByRole('group', { name: EXPERIENCE }));
+    expect(asked.getAllByRole('button').map((b) => b.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+    press(/^I lift regularly/);
+    press('Tuesday');
+    press('Friday');
+    expect(isDisabled(continueButton())).toBe(true);
+    press(/^Gym/);
+    expect(draft().strength).toMatchObject({ mode: 'openGym', experience: 'regular' });
+    expect(isDisabled(continueButton())).toBe(false);
+  });
+
+  it('asks for the experience only with openGym', () => {
     renderStep('strength', { kind: 'race' });
-    const row = screen.getByRole('button', { name: /^openGym/ }) as HTMLButtonElement;
-    expect(row.disabled).toBe(true);
-    expect(row.textContent).toContain('Later');
+    press(/^Checklist/);
+    expect(screen.queryByRole('group', { name: EXPERIENCE })).toBeNull();
+  });
+
+  it('keeps the answers between the checklist and openGym', () => {
+    const { draft } = renderStep('strength', { kind: 'race' });
+    press(/^openGym/);
+    press(/^New to it/);
+    press(/^Overall strength/);
+    press(/^No equipment/);
+    press('More sessions');
+    press('Tuesday');
+    const given = draft().strength;
+    press(/^Checklist/);
+    expect(draft().strength).toEqual({ ...given, mode: 'checklist' });
+    press(/^openGym/);
+    expect(draft().strength).toEqual(given);
+  });
+
+  it('starts from the experience the runner has with openGym now', () => {
+    const { draft } = renderStep(
+      'strength',
+      { kind: 'race', strength: { mode: 'off' } },
+      { strengthApp: { app: 'openGym', experience: 'regular' } },
+    );
+    press(/^openGym/);
+    expect(draft().strength?.experience).toBe('regular');
+  });
+
+  describe('for a next plan', () => {
+    const note =
+      'This also applies to the plan you follow now, as soon as you create the next one.';
+    const openGym = { app: 'openGym', experience: 'some' } as const;
+    const next = { mode: 'next', kind: 'race' } as const;
+    const { benchmark } = fixturePlans;
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-11T12:00:00') });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('says that openGym also applies to the plan that runs now', () => {
+      renderStep('strength', next, { follows: benchmark });
+      press(/^Checklist/);
+      expect(screen.queryByText(note)).toBeNull();
+      press(/^openGym/);
+      expect(screen.getByText(note)).toBeTruthy();
+      press(/^Off/);
+      expect(screen.queryByText(note)).toBeNull();
+    });
+
+    it('says that the checklist and another experience do too', () => {
+      renderStep('strength', next, { follows: benchmark, strengthApp: openGym });
+      press(/^openGym/);
+      expect(screen.queryByText(note)).toBeNull();
+      press(/^New to it/);
+      expect(screen.getByText(note)).toBeTruthy();
+      press(/^I've done some/);
+      expect(screen.queryByText(note)).toBeNull();
+      press(/^Checklist/);
+      expect(screen.getByText(note)).toBeTruthy();
+    });
+
+    it('says nothing when the plan that runs now has no strength to come', () => {
+      vi.setSystemTime(new Date('2027-01-24T12:00:00'));
+      renderStep('strength', next, { follows: benchmark });
+      press(/^openGym/);
+      expect(screen.queryByText(note)).toBeNull();
+    });
+  });
+
+  it('says nothing about the plan that a new one replaces', () => {
+    renderStep('strength', { mode: 'new', kind: 'race' });
+    press(/^openGym/);
+    expect(screen.queryByText(/This also applies/)).toBeNull();
   });
 
   it('stores the shown defaults when Checklist is chosen', () => {

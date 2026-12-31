@@ -139,7 +139,8 @@ function Activities({
 }
 
 // run: the record behind the day's run, when its log has one; ask: what that run still needs from the
-// runner; add: what lets the runner plan an activity on the day
+// runner, or how to do the day's strength in openGym; add: what lets the runner plan an activity on the
+// day
 export function DayPanel({
   ctx,
   date,

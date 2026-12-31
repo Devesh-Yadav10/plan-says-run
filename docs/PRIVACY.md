@@ -4,7 +4,7 @@ Plan Says Run is an open-source running coach without accounts, ads or tracking.
 receives none of your data: there is no Plan Says Run service that the app reports to. This page says
 what the app keeps, and where it goes when you connect something.
 
-Last changed on 30 December 2026.
+Last changed on 31 December 2026.
 
 ## On your device
 
@@ -47,6 +47,11 @@ Last changed on 30 December 2026.
   events of your own. Uninstalling the app or clearing its storage in Android's settings doesn't, so turn it
   off first. If that is too late, install the app again if needed, turn the calendar on and allow access, then
   turn it off.
+- **openGym, only when you tap a workout there.** If you do your strength days in openGym, a tap on a workout
+  opens it in the openGym app on the same phone: its name, a short note, and the exercises with sets, reps or
+  seconds and rest. Nothing else goes along, and it takes no detour over the internet. The app reads nothing from
+  openGym, and keeps on your phone which workouts you sent and when. openGym is another app with its own privacy
+  policy, and a workout you added there stays until you delete it there.
 
 ## intervals.icu, Garmin, COROS and Suunto
 

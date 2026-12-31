@@ -145,9 +145,13 @@ export const ReviewStep: FC<{
     [takeover, draft, doc, unit, today, waiting, text],
   );
   useLoggedFault(review.kind === 'refused' ? review.fault : undefined);
+  const { chain, strengthApp } = doc;
   const facts = useMemo(
-    () => (review.kind === 'open' ? [] : takeoverFacts(plan, draft, here, isAgain, { unit, text })),
-    [review.kind, plan, draft, here, isAgain, unit, text],
+    () =>
+      review.kind === 'open'
+        ? []
+        : takeoverFacts(plan, draft, here, isAgain, { unit, text, strengthApp }),
+    [review.kind, plan, draft, here, isAgain, unit, text, strengthApp],
   );
   const [confirming, setConfirming] = useState(false);
   // Stays after the answer, so the page does not move under the finger
@@ -156,7 +160,6 @@ export const ReviewStep: FC<{
   const missing = missingAnswers(draft);
   const questions = missing.filter((step) => step !== 'you' || you.level === undefined);
 
-  const { chain } = doc;
   const replaces = chain !== undefined && !chain.fallback && !isAgain;
   const raceDate = draft.race?.date;
   // As the operation does it: a plan that starts after the race stays

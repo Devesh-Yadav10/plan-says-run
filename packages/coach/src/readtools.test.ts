@@ -450,7 +450,7 @@ describe('fitness, profile and strength tools', () => {
           exercises.map((e) => ({ ...e, name: text.openGymExercise(e.openGymId) })),
         );
       }
-      expect(r.text).not.toContain('One set less');
+      expect(r.text).not.toContain('one set less');
     });
 
     it('says one set less in a light week, where the workout has no light version', () => {
@@ -461,8 +461,8 @@ describe('fitness, profile and strength tools', () => {
       ) as Week;
       const lines = call(data, 'strength_week', { week: light.index }).text.split('\n');
       const after = (name: string) => lines[lines.indexOf(`${name} in openGym:`) + 1];
-      expect(after('PSR Upper')).toBe('One set less of each exercise this week.');
-      expect(lines.filter((l) => l.startsWith('One set less'))).toHaveLength(1);
+      expect(after('PSR Upper')).toBe('Light week: one set less of each exercise.');
+      expect(lines.filter((l) => l.startsWith('Light week'))).toHaveLength(1);
     });
   });
 

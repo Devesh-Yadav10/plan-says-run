@@ -16,12 +16,14 @@ import exampleExport from './lib/export/example-export.json';
 import { HR_KEY } from './lib/hrSetting';
 import { ON_KEY, REMOVE_KEY } from './lib/calendar/sync';
 import { BACKFILL_KEY } from './lib/import/backfill';
+import { SENT_KEY } from './lib/openGym/sent';
 import { PLAN_KEY } from './lib/planStore';
 import type { Route } from './lib/route';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
 import { requestToDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { readStorage, readWriteStorage } from './lib/storage';
+import { STRENGTH_APP_KEY } from './lib/strengthAppStore';
 import type { ConnectFlow } from './lib/sync/appSync';
 import type { ConnectResult } from './lib/sync/connect';
 import { SYNC_KEY } from './lib/sync/state';
@@ -74,6 +76,7 @@ vi.mock('@plansays/capacitor-watch', () => ({
       },
     ]),
   ),
+  OpenLink: { open: async () => ({ opened: false }) },
   RunChecks: {
     status: async () => notice.status,
     setOffered: async () => undefined,
@@ -360,6 +363,7 @@ const calendarIs = (key: typeof ON_KEY | typeof REMOVE_KEY, code?: string) => ()
   calendarFails.with = code;
 };
 const noPlan = () => localStorage.clear();
+const withOpenGym = () => store(STRENGTH_APP_KEY, { app: 'openGym', experience: 'some' });
 const firstLaunch = () => {
   localStorage.clear();
   delete window.plansaysSkipWelcome;
@@ -382,6 +386,15 @@ const PAGES: Record<Route['name'], Record<string, Stop>> = {
   plans: { [at('/plans')]: { shows: 'Set up next plan' } },
   paces: { [at('/paces')]: { shows: 'Notes on your plan' } },
   changes: { [at('/changes')]: { shows: 'Changes' } },
+  openGym: {
+    [at('/opengym')]: { shows: 'Use openGym' },
+    [at('/opengym?chosen')]: { seed: withOpenGym, shows: 'Add to my routines' },
+    [at('/opengym?missing')]: {
+      seed: withOpenGym,
+      press: [/^PSR Full Body \d/],
+      shows: 'Get it at opengym.ch',
+    },
+  },
   insights: { [at('/insights')]: { shows: 'Pace check' } },
   activity: { [at('/activity')]: { shows: 'This counts every run since' } },
   activities: { [at('/activities')]: { shows: 'All activities' } },
@@ -675,6 +688,26 @@ const SHEETS: Record<string, Record<string, Stop>> = {
       file: runnaExport,
       afterFile: 'Replace my plan',
       shows: 'It moves to Past plans',
+    },
+  },
+  OpenGymSheets: {
+    [at('/opengym')]: {
+      seed: withOpenGym,
+      press: [/^Lifting experience/],
+      shows: 'No session of your plan changes',
+    },
+    [at('/opengym?checklist')]: {
+      seed: withOpenGym,
+      press: ['Go back to the checklist'],
+      shows: 'The workouts stay in openGym',
+    },
+    [at('/opengym?changed')]: {
+      seed: () => {
+        withOpenGym();
+        store(SENT_KEY, { full: { name: 'PSR Full Body', print: '', date: TODAY } });
+      },
+      press: ['PSR Full Body Changed'],
+      shows: 'Delete the old one in openGym first',
     },
   },
   RestoreSheet: { [at('/settings/data')]: { file: exampleExport, shows: /\d added/ } },

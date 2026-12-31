@@ -26,6 +26,11 @@ function deflater(): CompressionStream | undefined {
   }
 }
 
+// openGym reads its links in the web view we run in too. One older than Chrome 130 finds no host in
+// opengym://r, and there openGym only takes the workout from an address like #/r/
+const linkStart = (): string =>
+  new URL('opengym://r').hostname === 'r' ? 'opengym://r#' : 'opengym://r#/r/';
+
 // A link that opens the workout in openGym, to be added there as a routine: a plan file of format 1.
 // openGym leaves out weights that are missing and picks up the runner's own
 export async function openGymLink(
@@ -43,8 +48,8 @@ export async function openGymLink(
   const json = JSON.stringify({ opengym_plan: 1, name, unit: 'kg', routines: [routine] });
   const stream = deflater();
   if (stream === undefined) {
-    return `opengym://r#1.j.${base64url(new TextEncoder().encode(json))}`;
+    return `${linkStart()}1.j.${base64url(new TextEncoder().encode(json))}`;
   }
   const packed = await new Response(new Blob([json]).stream().pipeThrough(stream)).arrayBuffer();
-  return `opengym://r#1.d.${base64url(new Uint8Array(packed))}`;
+  return `${linkStart()}1.d.${base64url(new Uint8Array(packed))}`;
 }

@@ -2,6 +2,7 @@ import { distanceMetres } from '@plansays/engine';
 import type {
   DistanceUnit,
   IsoDate,
+  LiftingExperience,
   PlanRequest,
   StrengthPrefs,
   Style,
@@ -32,6 +33,12 @@ const EQUIPMENT: Record<StrengthPrefs['equipment'], string> = {
   gym: 'Fitnessstudio',
   dumbbells: 'Kurzhanteln zu Hause',
   none: 'ohne Geräte',
+};
+
+const EXPERIENCE: Record<LiftingExperience, string> = {
+  new: 'du fängst gerade erst mit Krafttraining an',
+  some: 'du hast schon etwas Erfahrung mit Krafttraining',
+  regular: 'du machst regelmäßig Krafttraining',
 };
 
 const LEG_DAY: Record<StrengthPrefs['legDay'], string> = {
@@ -117,7 +124,7 @@ export function builtFromText(f: Format): Text['setup']['builtFrom'] {
           : `du kannst ${f.minutes(minutes)} ohne Pause laufen`,
       ]),
     start: (date) => factLine([`Start am ${f.date(date, 'full')}`]),
-    strength: (s) => {
+    strength: (s, openGym) => {
       if (!s.enabled) return 'Kein Krafttraining.';
       const n = s.sessionsPerWeek;
       const sessions = plural(n, {
@@ -127,6 +134,7 @@ export function builtFromText(f: Format): Text['setup']['builtFrom'] {
       const choice = s.availableDays.length > n;
       return factLine([
         choice ? sessions : `${sessions} am ${days(s.availableDays)}`,
+        ...(openGym === undefined ? [] : ['mit openGym', EXPERIENCE[openGym]]),
         f.minutes(s.minutes),
         FOCUS[s.focus],
         EQUIPMENT[s.equipment],

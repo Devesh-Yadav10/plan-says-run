@@ -153,6 +153,25 @@ describe('the review', () => {
     expect(loadDraft(readStorage)).toBeUndefined();
   });
 
+  it('shows openGym when the runner uses it here, and hands on the answer', async () => {
+    const strength = {
+      enabled: true,
+      sessionsPerWeek: 1,
+      availableDays: ['mon'],
+      equipment: 'gym',
+    } as const;
+    brings(takeoverOf({ strength }));
+    const doc = docWith({ strengthApp: { app: 'openGym', experience: 'regular' } });
+    const { onTakeOver } = renderTakeover({ doc });
+    await chooseFile();
+    const row = screen.getByRole('link', { name: /with openGym, you lift regularly/ });
+    expect(row.textContent).toContain('From Runna');
+    press('No');
+    press('Create plan');
+    await screen.findByText('left to #/today');
+    expect(onTakeOver.mock.calls[0]?.[3]).toMatchObject({ mode: 'openGym', experience: 'regular' });
+  });
+
   it('opens a missing answer and comes back to the review with it', async () => {
     const plan = planWithout(['longRunDay']);
     brings({ ...takeoverOf(), plan });
@@ -441,7 +460,7 @@ describe('a file without a plan to go on with', () => {
     press('Add my runs and set up a plan');
     await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
     expect(onTakeOver.mock.calls[0]?.[1]).toBeUndefined();
-    expect(loadDraft(readStorage)?.week?.runsPerWeek).toBe(4);
+    await waitFor(() => expect(loadDraft(readStorage)?.week?.runsPerWeek).toBe(4));
   });
 
   it('counts a run once that also came in from elsewhere', async () => {
@@ -451,7 +470,9 @@ describe('a file without a plan to go on with', () => {
       await chooseFile();
       press('Add my runs and set up a plan');
       await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
-      const km = loadDraft(readStorage)?.fitness?.weeklyVolumeKm;
+      const volumeKm = () => loadDraft(readStorage)?.fitness?.weeklyVolumeKm;
+      await waitFor(() => expect(volumeKm()).toBeDefined());
+      const km = volumeKm();
       cleanup();
       return km;
     };
@@ -479,7 +500,9 @@ describe('a file without a plan to go on with', () => {
     await chooseFile();
     press('Add my runs and set up a plan');
     await waitFor(() => expect(window.location.hash).toBe('#/setup/you'));
-    expect(loadDraft(readStorage)).toMatchObject({ kind: 'race', startDate: '2027-01-04' });
+    await waitFor(() =>
+      expect(loadDraft(readStorage)).toMatchObject({ kind: 'race', startDate: '2027-01-04' }),
+    );
   });
 
   it('adds only the runs beside a plan here', async () => {

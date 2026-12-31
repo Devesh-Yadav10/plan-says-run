@@ -7,9 +7,9 @@ import type {
   Style,
   TakeoverInput,
 } from '@plansays/engine';
-import type { TakeoverPlan } from '@plansays/training';
+import type { StrengthApp, TakeoverPlan } from '@plansays/training';
 import { addDays } from '../dates';
-import { draftToRequest, emptyDraft, requestToDraft } from '../setup/draft';
+import { draftToRequest, emptyDraft, requestToDraft, strengthMode } from '../setup/draft';
 import type { SetupDraft } from '../setup/draft';
 import { answerGiven } from '../setup/steps';
 import type { AnswerStep } from '../setup/steps';
@@ -19,10 +19,13 @@ type RaceRequest = TakeoverInput['request'];
 const RECENT_DAYS = 28;
 const ANY_STYLE: Style = { volume: 'steady', difficulty: 'comfortable' };
 
-function strengthDraft(strength: TakeoverPlan['strength']): NonNullable<SetupDraft['strength']> {
+function strengthDraft(
+  strength: TakeoverPlan['strength'],
+  strengthApp: StrengthApp | undefined,
+): NonNullable<SetupDraft['strength']> {
   if (strength?.enabled !== true) return { mode: 'off' };
   return {
-    mode: 'checklist',
+    ...strengthMode(strengthApp),
     legDay: 'withHardRuns',
     focus: 'running',
     minutes: 30,
@@ -49,24 +52,29 @@ function fitnessOf({ results, weeklyVolumeKm, longestRunKm }: TakeoverPlan) {
   };
 }
 
-const fromFile = (plan: TakeoverPlan): Partial<SetupDraft> => ({
+const fromFile = (
+  plan: TakeoverPlan,
+  strengthApp: StrengthApp | undefined,
+): Partial<SetupDraft> => ({
   you: plan.level === undefined ? {} : { level: plan.level },
   week: weekOf(plan),
   fitness: fitnessOf(plan),
-  strength: strengthDraft(plan.strength),
+  strength: strengthDraft(plan.strength, strengthApp),
 });
 
 // The answers for a plan taken over from another app. here: the request of the plan in this app; it
-// has what the file lacks. isAgain: that one took over the same plan before, so its answers stay
+// has what the file lacks. isAgain: that one took over the same plan before, so its answers stay.
+// strengthApp: where the runner does strength now
 export function takeoverDraft(
   plan: TakeoverPlan,
   mode: 'first' | 'new',
   here?: PlanRequest,
   isAgain = false,
+  strengthApp?: StrengthApp,
 ): SetupDraft {
   const takeover = { source: plan.sourceId };
   if (here && isAgain && here.kind === 'race') {
-    const { fitness, race, ...rest } = requestToDraft(here);
+    const { fitness, race, ...rest } = requestToDraft(here, strengthApp);
     const result = newest([...plan.results, ...here.fitness.results]);
     return {
       ...rest,
@@ -76,7 +84,7 @@ export function takeoverDraft(
       fitness: { ...fitness, result: result ?? 'none' },
     };
   }
-  const { you, ...file } = fromFile(plan);
+  const { you, ...file } = fromFile(plan, strengthApp);
   const runner = here?.runner;
   return {
     ...emptyDraft(mode),
@@ -160,9 +168,10 @@ export function prefilledDraft(
   runs: TakeoverInput['done'],
   mode: 'first' | 'new',
   today: IsoDate,
+  strengthApp?: StrengthApp,
 ): SetupDraft {
   if (plan === undefined) return emptyDraft(mode);
-  const { fitness, ...file } = fromFile(plan);
+  const { fitness, ...file } = fromFile(plan, strengthApp);
   const since = addDays(today, -RECENT_DAYS);
   const recent = runs.filter((r) => r.date > since && r.date <= today).map((r) => r.distanceM);
   const total = recent.reduce((sum, m) => sum + m, 0);

@@ -404,7 +404,7 @@ export interface OpenLinkPlugin {
   open(options: { url: string }): Promise<{ opened: boolean }>;
 }
 
-// Not on Android yet. A browser can't tell whether another app opened, so there it opens nothing
+// A browser can't tell whether another app opened, so there it opens nothing
 export const OpenLink = registerPlugin<OpenLinkPlugin>('OpenLink', {
   web: { open: () => Promise.resolve({ opened: false }) } satisfies OpenLinkPlugin,
 });
