@@ -7,6 +7,7 @@ import type {
   WorkoutList,
   WorkoutRow,
 } from './openGymLibrary.js';
+import { strengthOf } from './records.js';
 import { STRENGTH_DOWNGRADED_MINUTES, STRENGTH_ITEMS, STRENGTH_TYPES_BY_FOCUS } from './tables.js';
 import type {
   IsoDate,
@@ -119,7 +120,7 @@ const plansCore = ({ focus, sessionsPerWeek }: StrengthPrefs): boolean =>
   sessionsPerWeek !== 0 && STRENGTH_TYPES_BY_FOCUS[focus][sessionsPerWeek].includes('core');
 
 function workoutIdOf(plan: Plan, week: Week, session: StrengthSession): WorkoutId {
-  const prefs = plan.request.strength;
+  const prefs = strengthOf(plan, session);
   const light = session.intensity === 'light';
   switch (session.type) {
     case 'lower':
@@ -139,12 +140,28 @@ function workoutIdOf(plan: Plan, week: Week, session: StrengthSession): WorkoutI
   }
 }
 
-export function strengthWorkoutId(plan: Plan, sessionId: string): WorkoutId {
+function strengthDay(plan: Plan, sessionId: string): { week: Week; session: StrengthSession } {
   for (const week of plan.weeks) {
     const session = week.sessions.find((s) => s.id === sessionId);
-    if (session?.kind === 'strength') return workoutIdOf(plan, week, session);
+    if (session?.kind === 'strength') return { week, session };
   }
   throw new InvalidRequestError('sessionId', 'is not a strength session of the plan');
+}
+
+export function strengthWorkoutId(plan: Plan, sessionId: string): WorkoutId {
+  const { week, session } = strengthDay(plan, sessionId);
+  return workoutIdOf(plan, week, session);
+}
+
+// The workout of a session, by the choices of its week
+export function strengthWorkoutOn(
+  plan: Plan,
+  sessionId: string,
+  experience: LiftingExperience,
+): StrengthWorkout {
+  const { week, session } = strengthDay(plan, sessionId);
+  const id = workoutIdOf(plan, week, session);
+  return strengthWorkout({ ...plan.request, strength: strengthOf(plan, session) }, experience, id);
 }
 
 // In a light week the leg workouts have a light version. These don't, so the runner does less of them
@@ -153,18 +170,21 @@ const WITHOUT_LIGHT: readonly WorkoutId[] = ['upper', 'upperB', 'core'];
 export const hasOneSetLess = (session: StrengthSession, id: WorkoutId): boolean =>
   session.intensity === 'light' && WITHOUT_LIGHT.includes(id);
 
-// The workouts that the plan uses from a day on, in the order of their first use
+// The workouts that the plan uses from a day on, in the order of their first use and as they are at
+// their last one
 export function strengthWorkouts(
   plan: Plan,
   experience: LiftingExperience,
   from?: IsoDate,
 ): readonly StrengthWorkout[] {
-  const ids = plan.weeks.flatMap((week) =>
-    week.sessions.flatMap((s) =>
-      s.kind === 'strength' && (from === undefined || s.date >= from)
-        ? [workoutIdOf(plan, week, s)]
-        : [],
-    ),
+  const last = new Map<WorkoutId, StrengthPrefs>();
+  for (const week of plan.weeks) {
+    for (const s of week.sessions) {
+      if (s.kind !== 'strength' || (from !== undefined && s.date < from)) continue;
+      last.set(workoutIdOf(plan, week, s), strengthOf(plan, s));
+    }
+  }
+  return [...last].map(([id, strength]) =>
+    strengthWorkout({ ...plan.request, strength }, experience, id),
   );
-  return [...new Set(ids)].map((id) => strengthWorkout(plan.request, experience, id));
 }

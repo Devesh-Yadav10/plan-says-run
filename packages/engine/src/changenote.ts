@@ -49,7 +49,7 @@ export type ChangeNote =
       readonly end: IsoDate;
       readonly running: Trip['running'];
     }
-  | { readonly kind: 'days' | 'style'; readonly from: IsoDate }
+  | { readonly kind: 'days' | 'style' | 'strength'; readonly from: IsoDate }
   | { readonly kind: 'unit'; readonly from: IsoDate; readonly unit: DistanceUnit }
   | {
       readonly kind: 'tuneUp';
@@ -103,6 +103,7 @@ const FIELDS: Record<ChangeNote['kind'], readonly string[]> = {
   goAway: ['start', 'end', 'running'],
   days: ['from'],
   style: ['from'],
+  strength: ['from'],
   unit: ['from', 'unit'],
   tuneUp: ['date', 'distanceM', 'name'],
   goalTime: ['timeS'],
@@ -156,6 +157,7 @@ export function checkChangeNote(v: unknown, path: string): ChangeNote {
       return { kind, ...range(), running: oneOf(o.running, at('running'), ['none', 'easy']) };
     case 'days':
     case 'style':
+    case 'strength':
       return { kind, from: day('from') };
     case 'unit':
       return { kind, from: day('from'), unit: distanceUnit(o.unit, at('unit')) };

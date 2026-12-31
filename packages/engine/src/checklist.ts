@@ -1,4 +1,5 @@
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
+import { strengthOf } from './records.js';
 import { exercisesFor, RECIPES, type Exercise, type Movement } from './strengthLibrary.js';
 import { STRENGTH_ITEMS } from './tables.js';
 import type { StrengthIntensity } from './tables.js';
@@ -97,7 +98,7 @@ function checklistFor(
   weekIndex: number,
   block: number,
 ): StrengthItem[] {
-  const { equipment, focus } = plan.request.strength;
+  const { equipment, focus } = strengthOf(plan, session);
   const offset = block + (session.slot === 'B' ? 1 : 0);
   const recipe = RECIPES[focus][session.type].filter(
     (m) =>

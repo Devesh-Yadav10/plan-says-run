@@ -143,8 +143,8 @@ describe('jsonChunks', () => {
     expect(doc.runs[0]).toMatchObject({ ascentM: 120, descentM: 118 });
   });
 
-  it('is version 11', () => {
-    expect(EXPORT_VERSION).toBe(11);
+  it('is version 12', () => {
+    expect(EXPORT_VERSION).toBe(12);
   });
 
   it('writes the start times after the fitness history, and leaves them out when there are none', async () => {

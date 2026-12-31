@@ -6,15 +6,15 @@ import { addDays, mondayOf } from './dates.js';
 import { EngineError, PlanInvariantError } from './errors.js';
 import { carryLogByPlan, runById, runByPlannedId, withEntries } from './log.js';
 import { deepEqual, extendPlan, lastDay, plannedId, sameWorkout } from './operations.js';
-import { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
+import { runDaysOn, sameRunDays, sameStrength, strengthOn, styleOn, unitOn } from './records.js';
 import { isTakenOver } from './takenover.js';
 import { skipsFrom } from './takeoveragain.js';
 import type { IsoDate, Plan, PlanRecord, Session, Week } from './types.js';
 
-type LastingRecord = Extract<PlanRecord, { kind: 'days' | 'style' | 'unit' }>;
+type LastingRecord = Extract<PlanRecord, { kind: 'days' | 'style' | 'unit' | 'strength' }>;
 
 const isLasting = (r: PlanRecord): r is LastingRecord =>
-  r.kind === 'days' || r.kind === 'style' || r.kind === 'unit';
+  r.kind === 'days' || r.kind === 'style' || r.kind === 'unit' || r.kind === 'strength';
 
 // The last day with a done run whose workout `before` does not hold
 function lastAlteredRun(
@@ -39,7 +39,8 @@ function lastAlteredRun(
     .at(-1);
 }
 
-// The days, style and unit of `current` for the weeks before `monday`, those of `before` from it on
+// The days, style, unit and strength choices of `current` for the weeks before `monday`, those of
+// `before` from it on
 function lastingRecords(before: Plan, current: Plan, monday: IsoDate): LastingRecord[] {
   const kept = (current.adjustments ?? []).filter(isLasting).filter((r) => r.from < monday);
   const later = (before.adjustments ?? []).filter(isLasting).filter((r) => r.from > monday);
@@ -48,6 +49,7 @@ function lastingRecords(before: Plan, current: Plan, monday: IsoDate): LastingRe
   const days = runDaysOn(before, monday);
   const style = styleOn(before, monday);
   const unit = unitOn(before, monday);
+  const strength = strengthOn(before, monday);
   return [
     ...kept,
     ...(sameRunDays(days, runDaysOn(plan, monday))
@@ -57,12 +59,15 @@ function lastingRecords(before: Plan, current: Plan, monday: IsoDate): LastingRe
       ? []
       : [{ kind: 'style', from: monday, style } as const]),
     ...(unit === unitOn(plan, monday) ? [] : [{ kind: 'unit', from: monday, unit } as const]),
+    ...(sameStrength(strength, strengthOn(plan, monday))
+      ? []
+      : [{ kind: 'strength', from: monday, strength } as const]),
     ...later,
   ];
 }
 
-// `current` up to and including `day`, `before` after it; the days, style and unit of `before`
-// apply from `monday`
+// `current` up to and including `day`, `before` after it; the days, style, unit and
+// strength choices of `before` apply from `monday`
 function joined(before: Plan, current: Plan, day: IsoDate, monday: IsoDate): Plan {
   const stays = current.weeks.flatMap((w) => w.sessions).filter((s) => s.date <= day);
   // A run moved to a day that stays is not planned a second time on its old day

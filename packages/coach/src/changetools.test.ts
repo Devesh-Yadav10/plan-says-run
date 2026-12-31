@@ -9,6 +9,7 @@ import {
   addTuneUp,
   atAltitude,
   changeDays,
+  changeStrength,
   changeStyle,
   chainEnd,
   goAway,
@@ -24,7 +25,14 @@ import {
   easeBackIn,
   FEET_PER_METRE,
 } from '@plansays/engine';
-import type { ActivityRecord, ChangeNote, Plan, Proposal, RunSession } from '@plansays/engine';
+import type {
+  ActivityRecord,
+  ChangeNote,
+  Plan,
+  PlanRequest,
+  Proposal,
+  RunSession,
+} from '@plansays/engine';
 import { applyOperation, proposalOf as replayProposal } from '@plansays/training';
 import type { Operation, PlanChangeBody } from '@plansays/training';
 import { describe, expect, it } from 'vitest';
@@ -87,6 +95,8 @@ const bigHike: ActivityRecord = {
   ascentM: 900,
 };
 
+const OFF = { enabled: false, sessionsPerWeek: 0, availableDays: [] };
+
 describe('change tools', () => {
   const data = raceData();
   const plan = planOf(data) as Plan;
@@ -148,6 +158,89 @@ describe('change tools', () => {
       toDate: '2026-12-13',
     });
     expect(result.isError, result.text).toBeUndefined();
+  });
+
+  describe('to strength', () => {
+    const strength: Grants = { ...DEFAULT_GRANTS, plan: 'see', strength: 'change' };
+    const noStrength: Grants = { ...DEFAULT_GRANTS, strength: 'see' };
+    const refused = {
+      text: 'Not allowed: strength is not shared with the assistant.',
+      isError: true,
+    };
+
+    it('keep every choice the assistant leaves out, as it is on that Monday', () => {
+      const ctx = context(data, strength);
+      const from = '2026-12-14';
+      call(ctx, 'change_strength', { from, strength: { minutes: 45 } });
+      expect(call(ctx, 'apply_change', { preview_id: 'id-1' }).text).toBe('applied');
+      const later = { ...plan.request.strength, minutes: 45 as const };
+      const changed = changeStrength(plan, { from, strength: later }, TODAY, []).proposed;
+      const next = context(raceData({ plan: changed }), strength);
+      call(next, 'change_strength', { from: '2026-12-21', strength: { equipment: 'none' } });
+      expect(proposalOf(next, 'id-1').proposed.adjustments?.at(-1)).toEqual({
+        kind: 'strength',
+        from: '2026-12-21',
+        strength: { ...later, equipment: 'none' },
+      });
+    });
+
+    it('say all the choices, as other equipment changes no line of the plan', () => {
+      const args = { from: '2026-12-14', strength: { equipment: 'none' } };
+      const { text: said } = call(context(data, strength), 'change_strength', args);
+      expect(said.split('\n').slice(0, 2)).toEqual([
+        'Change strength: from 14 Dec',
+        expect.stringMatching(/^2 strength sessions a week on .*, no equipment, /),
+      ]);
+    });
+
+    it('show no run to an assistant without access to the plan', () => {
+      const ctx = context(data, { ...DEFAULT_GRANTS, plan: 'none', strength: 'change' });
+      const args = { from: '2026-12-14', strength: { enabled: false } };
+      expect(call(ctx, 'change_strength', args).text.split('\n')).toEqual([
+        'Change strength: from 14 Dec',
+        'No strength training.',
+        'Your lined-up plan is rebuilt to follow.',
+        expect.stringMatching(/^Show this to the runner/),
+      ]);
+    });
+
+    it('say what it takes to add strength to a plan that has none', () => {
+      const none = { ...plan.request, strength: { ...plan.request.strength, ...OFF } };
+      const ctx = context(raceData({ plan: generatePlan(none as PlanRequest) }), strength);
+      const add = (over: object) =>
+        call(ctx, 'change_strength', { from: '2026-12-14', strength: over });
+      const week = { sessionsPerWeek: 2, availableDays: ['tue', 'thu'] };
+      for (const some of [{ enabled: true }, week, { minutes: 45 }]) {
+        expect(add(some)).toEqual({
+          text: 'strength: the plan has no strength then; to add it, give enabled true, sessionsPerWeek and availableDays',
+          isError: true,
+        });
+      }
+      expect(add({ enabled: true, ...week }).isError).toBeUndefined();
+    });
+
+    it('need strength shared to change, also to undo one that moves no session', () => {
+      const args = { from: '2026-12-14' as const, strength: { equipment: 'none' } };
+      expect(callTool(CHANGE_TOOLS, context(data, noStrength), 'change_strength', args)).toEqual(
+        refused,
+      );
+      const other = { ...plan.request.strength, equipment: 'none' as const };
+      const changed = raceData({
+        plan: changeStrength(plan, { from: args.from, strength: other }, TODAY, []).proposed,
+        history: [
+          {
+            id: 'h1',
+            note: { kind: 'strength', from: args.from },
+            appliedAt: '2026-12-09T08:00:00.000Z',
+            before: plan,
+          },
+        ],
+      });
+      expect(call(context(changed, noStrength), 'undo_change', { changeId: 'h1' })).toEqual(
+        refused,
+      );
+      expect(call(context(changed), 'undo_change', { changeId: 'h1' }).isError).toBeUndefined();
+    });
   });
 
   it('name a tune-up by its distance when the name is blank, and refuse a name over lines', () => {
@@ -245,6 +338,40 @@ describe('change tools', () => {
           changeStyle(
             plan,
             { from: '2026-12-14', style: { volume: 'steady', difficulty: 'comfortable' } },
+            TODAY,
+            [],
+          ),
+      ],
+      [
+        data,
+        'change_strength',
+        {
+          from: '2026-12-14',
+          strength: {
+            enabled: true,
+            sessionsPerWeek: 2,
+            availableDays: ['tue', 'fri'],
+            legDay: 'withHardRuns',
+            focus: 'running',
+            minutes: 60,
+            equipment: 'dumbbells',
+          },
+        },
+        () =>
+          changeStrength(
+            plan,
+            {
+              from: '2026-12-14',
+              strength: {
+                enabled: true,
+                sessionsPerWeek: 2,
+                availableDays: ['tue', 'fri'],
+                legDay: 'withHardRuns',
+                focus: 'running',
+                minutes: 60,
+                equipment: 'dumbbells',
+              },
+            },
             TODAY,
             [],
           ),
@@ -391,6 +518,22 @@ describe('preview text', () => {
         data,
         'change_style',
         { from: '2026-12-14', style: { volume: 'steady', difficulty: 'comfortable' } },
+      ],
+      [
+        data,
+        'change_strength',
+        {
+          from: '2026-12-14',
+          strength: {
+            enabled: true,
+            sessionsPerWeek: 2,
+            availableDays: ['tue', 'fri'],
+            legDay: 'withHardRuns',
+            focus: 'running',
+            minutes: 60,
+            equipment: 'dumbbells',
+          },
+        },
       ],
       [data, 'add_tune_up', { date: '2026-12-20', distance: 5 }],
       [data, 'set_goal_time', { goalTime: '39:00' }],

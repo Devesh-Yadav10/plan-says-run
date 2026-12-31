@@ -62,6 +62,7 @@ import type {
   Runner,
   RunSession,
   Session,
+  StrengthPrefs,
   Style,
   TakeoverResume,
   TemplateId,
@@ -74,7 +75,7 @@ import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
 // Also raised when an operation gives another result, so an older server asks for its update
-export const ENGINE_VERSION = '0.8.15';
+export const ENGINE_VERSION = '0.8.16';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;
@@ -88,10 +89,15 @@ export interface GenerateOptions {
   readonly ceilingS?: (weekIndex: number) => number | undefined;
   // The role of the Sunday before a week, by week index, in place of the previous week's
   readonly previousSunday?: (weekIndex: number) => Role | undefined;
+  // The first hard day of the week after a week, by week index, where that week isn't the next one
+  // made here
+  readonly nextFirstHard?: (weekIndex: number) => { readonly day: Weekday | undefined } | undefined;
   // The style in effect for a week, by week index; undefined means the request's style
   readonly styleOn?: (weekIndex: number) => Style | undefined;
   // The unit in effect for a week, by week index; undefined means the request's unit
   readonly unitOn?: (weekIndex: number) => DistanceUnit | undefined;
+  // The strength choices in effect for a week, by week index; undefined means the request's
+  readonly strengthOn?: (weekIndex: number) => StrengthPrefs | undefined;
   // Only some of the weeks are kept, so the caller checks the plan it puts them in. The others need
   // not fit them: previousSunday can stand for another week than the one made here
   readonly partial?: boolean;
@@ -203,7 +209,7 @@ export function raceDayRoles(
 }
 
 // Days of the week starting weekStart that fall on or within the rest days after a raced distance
-function recoveryRestRoles(req: RecoveryRequest, weekStart: IsoDate): Partial<Roles> {
+export function recoveryRestRoles(req: RecoveryRequest, weekStart: IsoDate): Partial<Roles> {
   const { date, distance } = req.recoveringFrom;
   const restDays = RECOVERY_REST_DAYS[nearestStandard(distance)];
   const fixed: Partial<Roles> = {};
@@ -808,10 +814,12 @@ function buildWeeks(
     race,
     ceilingM = Infinity,
     previousSunday,
+    nextFirstHard,
     unitOn,
+    strengthOn,
   }: { race?: RaceSession; ceilingM?: number } & Pick<
     GenerateOptions,
-    'previousSunday' | 'unitOn'
+    'previousSunday' | 'nextFirstHard' | 'unitOn' | 'strengthOn'
   > = {},
 ): { weeks: Week[]; runReasons: Reason[]; strengthReasons: Reason[] } {
   const history: History = { quality: [], long: [] };
@@ -836,14 +844,16 @@ function buildWeeks(
   for (const [i, { frame, sessions: runs, roles }] of runWeeks.entries()) {
     // No session at all on the rest days after a race
     const rest = req.kind === 'recovery' ? recoveryRestRoles(req, frame.startDate) : {};
+    const prefs = strengthOn?.(frame.index) ?? req.strength;
+    const next = nextFirstHard?.(frame.index) ?? { day: firstHard(runWeeks[i + 1]?.roles) };
     const strength = placeStrength({
       roles,
       // Week 1 has no previous run week; the lead-in never holds a long run, so nothing precedes it
       prevWeekLastRole: previousSunday?.(frame.index) ?? runWeeks[i - 1]?.roles.sun,
-      nextWeekFirstHard: firstHard(runWeeks[i + 1]?.roles),
+      nextWeekFirstHard: next.day,
       prefs: {
-        ...req.strength,
-        availableDays: req.strength.availableDays.filter((d) => rest[d] === undefined),
+        ...prefs,
+        availableDays: prefs.availableDays.filter((d) => rest[d] === undefined),
       },
       phase: frame.phase,
       isCutback: frame.volume?.isCutback ?? false,

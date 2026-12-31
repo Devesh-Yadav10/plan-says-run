@@ -35,6 +35,7 @@ import type {
   Step,
   StepGoal,
   StepLabel,
+  StrengthPrefs,
   Style,
   TakenWorkout,
   TakeoverInput,
@@ -567,6 +568,30 @@ const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = 
       change: { from: day(c.from, 'args.change.from'), style: style(c.style, 'args.change.style') },
     };
   },
+  changeStrength: (a) => {
+    const c = object(a.change, 'args.change');
+    const s = object(c.strength, 'args.change.strength');
+    const p = (k: string) => `args.change.strength.${k}`;
+    return {
+      change: {
+        from: day(c.from, 'args.change.from'),
+        strength: {
+          enabled: bool(s.enabled, p('enabled')),
+          sessionsPerWeek: num(
+            s.sessionsPerWeek,
+            p('sessionsPerWeek'),
+          ) as StrengthPrefs['sessionsPerWeek'],
+          availableDays: list(s.availableDays, p('availableDays'), (x, at) =>
+            oneOf(x, at, WEEKDAYS),
+          ),
+          legDay: oneOf(s.legDay, p('legDay'), ['withHardRuns', 'separate']),
+          focus: oneOf(s.focus, p('focus'), ['running', 'overall']),
+          minutes: num(s.minutes, p('minutes')) as StrengthPrefs['minutes'],
+          equipment: oneOf(s.equipment, p('equipment'), ['none', 'dumbbells', 'gym']),
+        },
+      },
+    };
+  },
   addTuneUp: (a) => {
     const r = object(a.race, 'args.race');
     return {
@@ -688,6 +713,7 @@ const PLAN_CHANGES: ReadonlySet<Operation['op']> = new Set([
   'goAway',
   'changeDays',
   'changeStyle',
+  'changeStrength',
   'addTuneUp',
   'setGoalTime',
   'easeBackIn',

@@ -1,5 +1,12 @@
 // @vitest-environment node
-import type { IsoDate, LiftingExperience, RunRecord, TrackPoint } from '@plansays/engine';
+import { strengthOn } from '@plansays/engine';
+import type {
+  IsoDate,
+  LiftingExperience,
+  PlanRequest,
+  RunRecord,
+  TrackPoint,
+} from '@plansays/engine';
 import {
   Browser,
   connectDevice,
@@ -72,6 +79,8 @@ const example: TrainingDocument = {
 // Without the app for strength, as before there was a choice
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { strengthApp: _, ...plain } = example;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const { chain: _chain, ...withoutPlan } = plain;
 
 const make = (body: OperationBody): Operation => makeOperation(body, { today, at }, []);
 const goalTime = (goalTimeS: number): Operation =>
@@ -433,6 +442,66 @@ describe('sync against the real server', () => {
     const other = await phoneWith(undefined);
     expect(other.store.doc().startTimes).toEqual(startTimes);
     expect(JSON.parse(other.entries.get(START_TIMES_KEY) ?? '')).toEqual(startTimes);
+  });
+
+  it('other strength in a plan waits for a server that knows it, and then reaches the other phone', async () => {
+    const request: PlanRequest = {
+      kind: 'base',
+      startDate: '2026-12-14',
+      base: { ceilingKm: 25, weeks: 6 },
+      runner: {
+        level: 3,
+        runsPerWeek: 3,
+        availableDays: ['tue', 'thu', 'sun'],
+        longRunDay: 'sun',
+        injuryHistory: false,
+      },
+      fitness: { results: [], weeklyVolumeKm: 20, longestRunKm: 8 },
+      style: { volume: 'steady', difficulty: 'comfortable' },
+      strength: {
+        enabled: true,
+        sessionsPerWeek: 2,
+        availableDays: ['tue', 'fri'],
+        legDay: 'withHardRuns',
+        focus: 'running',
+        minutes: 45,
+        equipment: 'gym',
+      },
+    };
+    const phone = await phoneWith(withoutPlan, exampleTracks);
+    await change(phone, make({ op: 'startPlan', args: { request, id: 'base-1', unit: 'km' } }));
+    await phone.sync.syncNow();
+    const other = await phoneWith(undefined);
+
+    phone.oldServer = '0.12.0';
+    await launch(phone);
+    phone.requests.length = 0;
+    const from = '2026-12-21';
+    const strength = { ...request.strength, minutes: 75 } as const;
+    await change(
+      phone,
+      make({
+        op: 'changeStrength',
+        args: { change: { from, strength } },
+        entry: { id: 's1', note: { kind: 'strength', from } },
+      }),
+    );
+    await phone.sync?.syncNow();
+    expect(phone.sync?.status()).toEqual({ kind: 'updateServer', count: 1 });
+    expect(phone.requests).toEqual([]);
+
+    phone.oldServer = undefined;
+    await phone.sync?.syncNow();
+    expect(phone.sync?.status()).toMatchObject({ kind: 'upToDate' });
+    await other.sync?.syncNow();
+    for (const p of [phone, other]) {
+      const plan = p.store.doc().chain?.current.plan;
+      expect(plan && [strengthOn(plan, '2026-12-14'), strengthOn(plan, from)]).toEqual([
+        request.strength,
+        strength,
+      ]);
+      await expectSame(p);
+    }
   });
 
   describe('the app for strength', () => {

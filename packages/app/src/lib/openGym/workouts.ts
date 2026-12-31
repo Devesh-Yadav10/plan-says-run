@@ -1,9 +1,4 @@
-import {
-  hasOneSetLess,
-  strengthWorkout,
-  strengthWorkoutId,
-  strengthWorkouts,
-} from '@plansays/engine';
+import { hasOneSetLess, strengthWorkoutOn, strengthWorkouts } from '@plansays/engine';
 import type {
   IsoDate,
   LiftingExperience,
@@ -31,9 +26,6 @@ export function sessionWorkout(
   today: IsoDate,
 ): (StrengthWorkout & { oneSetLess: boolean }) | undefined {
   if (strengthApp === undefined || session.date < today) return undefined;
-  const id = strengthWorkoutId(plan, session.id);
-  return {
-    ...strengthWorkout(plan.request, strengthApp.experience, id),
-    oneSetLess: hasOneSetLess(session, id),
-  };
+  const workout = strengthWorkoutOn(plan, session.id, strengthApp.experience);
+  return { ...workout, oneSetLess: hasOneSetLess(session, workout.id) };
 }

@@ -7,6 +7,7 @@ import {
   atAltitude,
   chainEnd,
   changeDays,
+  changeStrength,
   changeStyle,
   changeUnit,
   clearHotDay,
@@ -41,6 +42,7 @@ import type {
   RunRecord,
   SessionLog,
   ShortenTarget,
+  StrengthChange,
   StyleChange,
   TakeoverInput,
   TrackPoint,
@@ -62,6 +64,7 @@ export type PlanChangeBody =
   | { op: 'goAway'; args: { trip: Trip } }
   | { op: 'changeDays'; args: { change: DaysChange } }
   | { op: 'changeStyle'; args: { change: StyleChange } }
+  | { op: 'changeStrength'; args: { change: StrengthChange } }
   | { op: 'addTuneUp'; args: { race: TuneUp } }
   | { op: 'setGoalTime'; args: { goalTimeS?: number } }
   | { op: 'easeBackIn'; args: Record<string, never> }
@@ -207,6 +210,8 @@ function proposed(
       return changeDays(plan, body.args.change, today, waiting);
     case 'changeStyle':
       return changeStyle(plan, body.args.change, today, waiting);
+    case 'changeStrength':
+      return changeStrength(plan, body.args.change, today, waiting);
     case 'addTuneUp':
       return addTuneUp(plan, body.args.race, today, waiting);
     case 'setGoalTime':

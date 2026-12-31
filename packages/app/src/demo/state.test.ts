@@ -9,7 +9,7 @@ const AFTER_RACE = addDays(TODAY, 35);
 const AFTER_RECOVERY = addDays(AFTER_RACE, 60);
 const MARKER = 'plansays-demo';
 const SETTINGS = {
-  'plansays.format': '11',
+  'plansays.format': '12',
   'plansays.theme': 'dark',
   'plansays.language': 'hu',
   'plansays.unit': 'mi',
@@ -121,7 +121,7 @@ describe('demoGroupView', () => {
   });
 
   it('is the own plan when the stored plan cannot be read', async () => {
-    seed({ 'plansays.format': '11', 'plansays.plan': 'nonsense' });
+    seed({ 'plansays.format': '12', 'plansays.plan': 'nonsense' });
     const tab = await openTab();
     expect(tab.demoGroupView(tab.load(TODAY))).toBe('own');
   });

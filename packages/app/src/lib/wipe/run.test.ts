@@ -99,11 +99,11 @@ describe('runWipe in a browser', () => {
 describe('runWipe and the format', () => {
   it('leaves only the format in a browser, so what another tab saves is not called old', async () => {
     const { runWipe } = await launch();
-    localStorage.setItem('plansays.format', '11');
+    localStorage.setItem('plansays.format', '12');
     localStorage.setItem('plansays.plan', '{}');
     localStorage.setItem('plansays.startTimes', '{}');
     expect(await runWipe()).toBe('deleted');
-    expect({ ...localStorage }).toEqual({ 'plansays.format': '11' });
+    expect({ ...localStorage }).toEqual({ 'plansays.format': '12' });
   });
 
   it('takes data without a format away whole', async () => {

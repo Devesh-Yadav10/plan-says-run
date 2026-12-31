@@ -68,7 +68,7 @@ describe('changedCategories', () => {
     (s): s is StrengthSession => s.kind === 'strength' && s.date > '2026-12-14',
   ) as StrengthSession;
   const propose = (body: PlanChangeBody) => proposalOf(data.doc, body, { today: TODAY }, []);
-  const changed = (body: PlanChangeBody) => changedCategories(propose(body));
+  const changed = (body: PlanChangeBody) => changedCategories(plan, propose(body));
 
   it('is the plan for a run move to a free day of a run without strength', () => {
     const alone = futureRuns.find(
@@ -110,7 +110,7 @@ describe('changedCategories', () => {
       args: { sessionId: strength.id, toDate: target.date },
     });
     expect(sessions(proposal.proposed).some((s) => s.id === target.id)).toBe(true);
-    expect(changedCategories(proposal)).toEqual(['strength']);
+    expect(changedCategories(plan, proposal)).toEqual(['strength']);
   });
 
   it('is the plan for a change that touches only runs', () => {

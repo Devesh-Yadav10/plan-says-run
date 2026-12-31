@@ -275,6 +275,27 @@ export const parseFixtures: readonly { op: Operation; doc: TrainingDocument }[] 
   },
   {
     op: make({
+      op: 'changeStrength',
+      args: {
+        change: {
+          from: '2026-12-14',
+          strength: {
+            enabled: true,
+            sessionsPerWeek: 2,
+            availableDays: ['tue', 'fri'],
+            legDay: 'withHardRuns',
+            focus: 'running',
+            minutes: 60,
+            equipment: 'dumbbells',
+          },
+        },
+      },
+      entry,
+    }),
+    doc,
+  },
+  {
+    op: make({
       op: 'addTuneUp',
       args: { race: { date: '2027-01-02', distanceM: 5000, name: 'Parkrun', goalTimeS: 1500 } },
       entry,

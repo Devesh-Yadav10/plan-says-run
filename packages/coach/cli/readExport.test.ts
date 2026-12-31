@@ -77,9 +77,9 @@ describe('readExport', () => {
     }
   });
 
-  it('refuses a version newer than 11', () => {
-    expect(() => readExport({ ...example(), version: 12 }, TODAY)).toThrow(
-      'Export version 12 is newer than this connector reads (11).',
+  it('refuses a version newer than 12', () => {
+    expect(() => readExport({ ...example(), version: 13 }, TODAY)).toThrow(
+      'Export version 13 is newer than this connector reads (12).',
     );
   });
 
@@ -154,6 +154,17 @@ describe('readExport', () => {
       ['w2', 'speed'],
       ['w1', 'speed'],
     ]);
+  });
+
+  it('reads the plan of the export of format 12, whose strength changed, with nothing skipped', () => {
+    const url = new URL('../../training/src/fixtures/format12/export.json', import.meta.url);
+    const file = JSON.parse(readFileSync(url, 'utf8'));
+    const { data, skipped } = readExport(file, '2026-12-31');
+    expect(skipped).toEqual([]);
+    expect(data.doc.chain?.current).toEqual({
+      plan: file.training.plan,
+      history: file.training.history,
+    });
   });
 
   it('reads the app for strength of the export of format 11, and none for the checklist', () => {

@@ -69,7 +69,7 @@ export {
 } from './conditions.js';
 export type { Slowdown } from './conditions.js';
 export { dismissMissedSuggestion, easeBackIn, missedSuggestion } from './missed.js';
-export { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
+export { runDaysOn, sameRunDays, sameStrength, strengthOn, styleOn, unitOn } from './records.js';
 export {
   FEET_PER_METRE,
   MILE_M,
@@ -85,6 +85,8 @@ export { changeDays } from './days.js';
 export type { DaysChange } from './days.js';
 export { changeStyle } from './restyle.js';
 export type { StyleChange } from './restyle.js';
+export { changeStrength } from './restrength.js';
+export type { StrengthChange } from './restrength.js';
 export { adoptUnit, changeUnit, withUnit } from './reunit.js';
 export type { UnitChange } from './reunit.js';
 export { setGoalTime } from './goal.js';
@@ -175,6 +177,7 @@ export {
   hasOneSetLess,
   strengthWorkout,
   strengthWorkoutId,
+  strengthWorkoutOn,
   strengthWorkouts,
 } from './openGymWorkouts.js';
 export type { StrengthWorkout, WorkoutExercise, WorkoutId } from './openGymWorkouts.js';

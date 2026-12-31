@@ -11,6 +11,7 @@ import {
   plannedId,
   trainingWeeks,
 } from './operations.js';
+import { strengthOn } from './records.js';
 import { sessionId } from './steps.js';
 import {
   BASE_EXTEND_WEEKS,
@@ -61,7 +62,8 @@ export function cutPlanAt(plan: Plan, end: IsoDate): Plan | undefined {
   const records = adjustments?.filter((r) => {
     if (r.kind === 'activity') return r.date <= end;
     return (
-      (r.kind !== 'days' && r.kind !== 'style' && r.kind !== 'unit') || r.from <= last.startDate
+      (r.kind !== 'days' && r.kind !== 'style' && r.kind !== 'unit' && r.kind !== 'strength') ||
+      r.from <= last.startDate
     );
   });
   return {
@@ -83,7 +85,8 @@ export function chainPart(plan: Plan, next?: Plan): Plan | undefined {
 }
 
 function openEndedBase(plan: Plan, startDate: IsoDate): PlanRequest {
-  const { runner, fitness, style, strength } = plan.request;
+  const { runner, fitness, style } = plan.request;
+  const strength = strengthOn(plan, lastDay(plan));
   // A recovery plan does not hold the weeks before the race; it was sized from their volume
   const ceilingKm =
     plan.request.kind === 'recovery'

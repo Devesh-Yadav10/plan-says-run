@@ -35,6 +35,8 @@ export function changeText(f: Format) {
         return `Change running days: from ${shortDate(note.from)}`;
       case 'style':
         return `Volume and difficulty: from ${shortDate(note.from)}`;
+      case 'strength':
+        return `Change strength: from ${shortDate(note.from)}`;
       case 'unit':
         return `Plan in ${UNIT_WORDS[note.unit]}: from ${shortDate(note.from)}`;
       case 'tuneUp':

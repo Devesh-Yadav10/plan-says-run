@@ -19,7 +19,7 @@ span several lines; in a real file each run is on one line.
 
 ## Versions
 
-The JSON has `"format": "plansays-export"` and a `"version"`, now `11`. Plan Says Run reads version 5 and newer
+The JSON has `"format": "plansays-export"` and a `"version"`, now `12`. Plan Says Run reads version 5 and newer
 versions up to its own; versions 1 to 4 were test versions.
 
 The rules for versions:
@@ -42,6 +42,7 @@ The rules for versions:
 | `9`     | A [plan taken over](#plans) from another app.                     |
 | `10`    | `distanceFrom` of a [run](#runs).                                 |
 | `11`    | `settings.strengthApp`, and the `missing` kind `strengthApp`.     |
+| `12`    | [Other strength](#plans) from a Monday of a plan on, and its [change](#changes) `strength`. |
 
 ## Conventions
 
@@ -122,6 +123,7 @@ in [`packages/engine/src/changenote.ts`](../packages/engine/src/changenote.ts). 
 | `goAway`            | `start`, `end`, `running` (`"none"` or `"easy"`)                 | A trip.                                            |
 | `days`              | `from`                                                           | Other running days.                                |
 | `style`             | `from`                                                           | Another plan style.                                |
+| `strength`          | `from`                                                           | Other strength sessions, or none.                  |
 | `unit`              | `from`, `unit`                                                   | The plan was rebuilt in the other unit.            |
 | `tuneUp`            | `date`, `distanceM`, optional `name` (typed by the runner)       | A tune-up race was added.                          |
 | `goalTime`          | optional `timeS`                                                 | The goal time was set, or cleared without `timeS`. |
@@ -255,6 +257,10 @@ names the run. Such a session is always done. When no `nameId` of our own fits, 
 `taken-intervals`, `taken-race` or `taken-run`. The weeks of the plan before, and the one in
 which it was taken over, have the `adjustment` `takenOver`. Runs and activities read from that app's file have an `id` that starts with
 `runna-`.
+
+Since version 12 a plan can have other strength from a Monday on. Each change is a record in `adjustments`:
+`{ "kind": "strength", from, strength }`, with the Monday and all the strength choices, as in `request`.
+Those of `request` hold before the first one.
 
 A planned activity also has a record in `adjustments`: `{ "kind": "activity", date, type,
 minutes, effort? }`, the same fields as its session. The plan keeps it from that record when it is

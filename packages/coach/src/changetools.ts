@@ -2,6 +2,7 @@ import {
   ACTIVITY_TYPES,
   FEET_PER_METRE,
   InvalidRequestError,
+  STRENGTH_MINUTES,
   activitySuggestion,
   diffPlans,
   distanceMetres,
@@ -11,6 +12,7 @@ import {
   recalibrate,
   shortenLimits,
   skipSuggestion,
+  strengthOn,
 } from '@plansays/engine';
 import type {
   ActivityType,
@@ -22,6 +24,7 @@ import type {
   Proposal,
   ShortenTarget,
   StandardDistance,
+  StrengthPrefs,
   Style,
   Trip,
   Weekday,
@@ -108,7 +111,7 @@ function previewChange(
   if (base === undefined) throw new NoPlanError();
   const now = { today, at: ctx.now.toISOString() };
   const proposal = proposalFor(doc, plan, body, now, waiting);
-  const categories = [...new Set([...own, ...changedCategories(proposal)])];
+  const categories = [...new Set([...own, ...changedCategories(plan, proposal)])];
   const denied = deniedCategory(categories, grants);
   if (denied) return notAllowed(denied);
   const context = contextOf(data);
@@ -126,7 +129,15 @@ function previewChange(
     operation = makeOperation({ ...body, entry: { id, note } }, now, waiting);
   }
   const after = applyOperation(doc, operation).doc;
-  const summary = previewSummary(text, proposal, data, label, after);
+  const { builtFrom } = text.setup;
+  const heading =
+    body.op === 'changeStrength'
+      ? `${label}\n${builtFrom.strength(body.args.change.strength, doc.strengthApp?.experience)}`
+      : label;
+  // The days also hold runs. Only strength changes, which the heading says
+  const isOnlyStrength = body.op === 'changeStrength' && grants.plan === 'none';
+  const said = isOnlyStrength ? { ...proposal, diff: { days: [] } } : proposal;
+  const summary = previewSummary(text, said, data, heading, after);
   previews.add({
     id,
     summary,
@@ -419,9 +430,11 @@ const change = (
   inputSchema: JsonSchema,
   body: (ctx: CoachContext, args: Record<string, unknown>, plan: Plan) => ChangeBody,
   {
+    category = 'plan',
     alsoFor,
     typed,
   }: {
+    category?: Category;
     alsoFor?: Category;
     // The temperature or elevation as the runner gave it
     typed?: (args: Record<string, unknown>) => number;
@@ -430,7 +443,7 @@ const change = (
   name,
   title,
   description: `${description} Returns a preview; nothing changes until apply_change.`,
-  category: 'plan',
+  category,
   access: 'change',
   annotations: READ_ONLY,
   ...(alsoFor && { alsoFor }),
@@ -438,7 +451,7 @@ const change = (
   // A tool open to two grants needs only the grants of what its change touches
   run: withPlan((ctx, args, plan) =>
     previewChange(ctx, plan, body(ctx, args, plan), {
-      ...(alsoFor && { own: [] }),
+      own: alsoFor ? [] : [category],
       ...(typed && { value: typed(args) }),
     }),
   ),
@@ -578,6 +591,60 @@ export const CHANGE_TOOLS: readonly Tool[] = [
       op: 'changeStyle',
       args: { change: { from: date(args.from, 'from'), style: args.style as Style } },
     }),
+  ),
+  change(
+    'change_strength',
+    'Strength',
+    'Changes the strength sessions from a Monday on: how many, how long, on which days, focus and equipment, or none at all. Runs never change. Leave out every choice that stays as it is; to add strength to a plan without it, give enabled true, sessionsPerWeek and availableDays.',
+    schema(
+      {
+        from: MONDAY,
+        strength: schema({
+          enabled: { type: 'boolean', description: 'false: no strength in the plan' },
+          sessionsPerWeek: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 4,
+            description: 'At most the number of available days',
+          },
+          availableDays: {
+            type: 'array',
+            items: { type: 'string', enum: WEEKDAYS },
+            description: 'Weekdays the runner can do strength',
+          },
+          legDay: {
+            type: 'string',
+            enum: ['withHardRuns', 'separate'],
+            description: 'withHardRuns: legs on hard-run days, so easy days stay easy',
+          },
+          focus: {
+            type: 'string',
+            enum: ['running', 'overall'],
+            description: 'running: legs and core; overall: the whole body',
+          },
+          minutes: {
+            type: 'integer',
+            enum: STRENGTH_MINUTES,
+            description: 'Length of a session',
+          },
+          equipment: { type: 'string', enum: ['none', 'dumbbells', 'gym'] },
+        }),
+      },
+      ['from', 'strength'],
+    ),
+    (_ctx, args, plan) => {
+      const from = date(args.from, 'from');
+      const strength = { ...strengthOn(plan, from), ...(args.strength as Partial<StrengthPrefs>) };
+      const asked = (args.strength as Partial<StrengthPrefs>).enabled !== false;
+      if (asked && !(strength.enabled && strength.sessionsPerWeek > 0)) {
+        throw new InvalidRequestError(
+          'strength',
+          'the plan has no strength then; to add it, give enabled true, sessionsPerWeek and availableDays',
+        );
+      }
+      return { op: 'changeStrength', args: { change: { from, strength } } };
+    },
+    { category: 'strength' },
   ),
   change(
     'add_tune_up',

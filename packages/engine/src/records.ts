@@ -1,4 +1,5 @@
 import { ACTIVITY_TYPES } from './activityrecord.js';
+import { plannedDate } from './acrossweeks.js';
 import { mondayOf, weekdayOf, windowEnd } from './dates.js';
 import { EngineFaultError, InvalidRequestError } from './errors.js';
 import {
@@ -15,12 +16,23 @@ import {
   MISSED_MIN_DAYS_OFF,
   REALIGN_MAX_DAYS_OFF,
 } from './tables.js';
-import type { DistanceUnit, IsoDate, Plan, PlanRecord, PlanKind, RunDays, Style } from './types.js';
-import { date, distanceUnit, int, object, oneOf, runDays, style } from './validate.js';
+import type {
+  DistanceUnit,
+  IsoDate,
+  Plan,
+  PlanRecord,
+  PlanKind,
+  RunDays,
+  StrengthPrefs,
+  StrengthSession,
+  Style,
+} from './types.js';
+import { date, distanceUnit, int, object, oneOf, runDays, strength, style } from './validate.js';
 
 type DaysRecord = Extract<PlanRecord, { kind: 'days' }>;
 type StyleRecord = Extract<PlanRecord, { kind: 'style' }>;
 type UnitRecord = Extract<PlanRecord, { kind: 'unit' }>;
+type StrengthRecord = Extract<PlanRecord, { kind: 'strength' }>;
 type DatedRecord = Extract<PlanRecord, { from: IsoDate }>;
 
 const RECORD_FIELDS = {
@@ -29,6 +41,7 @@ const RECORD_FIELDS = {
   days: ['kind', 'from', 'days'],
   style: ['kind', 'from', 'style'],
   unit: ['kind', 'from', 'unit'],
+  strength: ['kind', 'from', 'strength'],
   realign: ['kind', 'from', 'daysOff'],
   heat: ['kind', 'date', 'celsius'],
   altitude: ['kind', 'window', 'metres'],
@@ -65,6 +78,39 @@ export function unitOn(plan: Plan, date: IsoDate): DistanceUnit {
     ?.filter((a): a is UnitRecord => a.kind === 'unit' && a.from <= monday)
     .at(-1);
   return record?.unit ?? plan.request.unit ?? 'km';
+}
+
+// The strength choices in effect for the week of `date`: the last strength record from that Monday or
+// earlier. Relies on records checked by checkPlan: sorted by `from` per kind
+export function strengthOn(plan: Plan, date: IsoDate): StrengthPrefs {
+  const monday = mondayOf(date);
+  const record = plan.adjustments
+    ?.filter((a): a is StrengthRecord => a.kind === 'strength' && a.from <= monday)
+    .at(-1);
+  return record?.strength ?? plan.request.strength;
+}
+
+// The choices that a session was placed by. One moved over the start of a change keeps those before it
+export const strengthOf = (plan: Plan, s: StrengthSession): StrengthPrefs => {
+  const planned = plannedDate(s);
+  return strengthOn(plan, planned < s.date ? planned : s.date);
+};
+
+const plansStrength = ({ enabled, sessionsPerWeek }: StrengthPrefs): boolean =>
+  enabled && sessionsPerWeek > 0;
+
+// Whether both plan the same strength, whatever the order of the days
+export function sameStrength(a: StrengthPrefs, b: StrengthPrefs): boolean {
+  if (!plansStrength(a) || !plansStrength(b)) return plansStrength(a) === plansStrength(b);
+  return (
+    a.sessionsPerWeek === b.sessionsPerWeek &&
+    a.legDay === b.legDay &&
+    a.focus === b.focus &&
+    a.minutes === b.minutes &&
+    a.equipment === b.equipment &&
+    a.availableDays.length === b.availableDays.length &&
+    a.availableDays.every((d) => b.availableDays.includes(d))
+  );
 }
 
 export function sameRunDays(a: RunDays, b: RunDays): boolean {
@@ -124,7 +170,7 @@ export function checkRecords(plan: Plan): void {
       const window = object(record.window, `${path}.window`, ['start', 'days']);
       date(window.start, `${path}.window.start`);
       int(window.days, `${path}.window.days`, EASE_MIN_DAYS, EASE_MAX_DAYS);
-    } else if (kind === 'days' || kind === 'style' || kind === 'unit') {
+    } else if (kind === 'days' || kind === 'style' || kind === 'unit' || kind === 'strength') {
       date(record.from, `${path}.from`);
       const from = record.from as IsoDate;
       if (weekdayOf(from) !== 'mon') {
@@ -148,6 +194,7 @@ export function checkRecords(plan: Plan): void {
       previousFrom[kind] = from;
       if (kind === 'days') checkRunDays(record.days, plan.request.kind, `${path}.days`);
       else if (kind === 'style') style(record.style, `${path}.style`);
+      else if (kind === 'strength') strength(record.strength, `${path}.strength`);
       else distanceUnit(record.unit, `${path}.unit`);
     } else if (kind === 'realign') {
       date(record.from, `${path}.from`);

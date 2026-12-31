@@ -22,9 +22,10 @@ import { errorName } from './wipe/launch';
 // which an app of format 7 refuses, so it would drop the run. 9: a plan taken over from elsewhere, whose
 // finished workouts have names and a mark that an app of format 8 refuses. 10: where the distance of a
 // treadmill run comes from, which an app of format 9 refuses, so it would drop the run. 11: the app for
-// strength, which an app of format 10 would drop from the document of the server that plansays.sync holds
+// strength, which an app of format 10 would drop from the document of the server that plansays.sync holds. 12:
+// other strength from a Monday of the plan on, whose plan an app of format 11 refuses
 export const FORMAT_KEY = 'plansays.format';
-export const STORED_FORMAT = 11;
+export const STORED_FORMAT = 12;
 // Data from this format on is read by every later version, and only earlier data is old
 const FIRST_STORED_FORMAT = 5;
 const FIRST_ENGINE = '0.3.0'; // the first engine whose plans have this format

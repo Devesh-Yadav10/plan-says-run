@@ -55,6 +55,8 @@ export function changeText(f: Format): ChangeText {
         return `Új futónapok ${from(note.from)}`;
       case 'style':
         return `Új heti táv és nehézség ${from(note.from)}`;
+      case 'strength':
+        return `Új erősítés ${from(note.from)}`;
       case 'unit':
         return `Terv ${UNIT_WORDS[note.unit]} ${from(note.from)}`;
       case 'tuneUp':

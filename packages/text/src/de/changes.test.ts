@@ -62,6 +62,7 @@ const TITLES: [note: ChangeNote, km: string, mi?: string][] = [
   ],
   [{ kind: 'days', from: '2026-12-14' }, 'Lauftage ändern: ab 14. Dez.'],
   [{ kind: 'style', from: '2027-02-01' }, 'Umfang und Schwierigkeit: ab 1. Febr.'],
+  [{ kind: 'strength', from: '2026-12-14' }, 'Krafttraining ändern: ab 14. Dez.'],
   [{ kind: 'unit', unit: 'mi', from: '2026-12-14' }, 'Plan in Meilen: ab 14. Dez.'],
   [{ kind: 'unit', unit: 'km', from: '2026-12-14' }, 'Plan in Kilometern: ab 14. Dez.'],
   [{ kind: 'tuneUp', date: '2027-01-02', distanceM: 5000 }, 'Testwettkampf: 5 km, 2. Jan.'],

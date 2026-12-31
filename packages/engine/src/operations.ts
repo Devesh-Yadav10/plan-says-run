@@ -33,7 +33,7 @@ import { clearForActivity, placeActivity } from './plannedactivity.js';
 import type { ProblemDate } from './problem.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
-import { checkRecords, checkRunDays, runDaysOn, styleOn, unitOn } from './records.js';
+import { checkRecords, checkRunDays, runDaysOn, strengthOn, styleOn, unitOn } from './records.js';
 import { isHardRole } from './skeleton.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
@@ -58,6 +58,7 @@ import type {
   TuneUpSession,
   Week,
   WeekTotals,
+  Weekday,
 } from './types.js';
 import { style as checkStyle, date, distanceUnit, validateRequest } from './validate.js';
 
@@ -220,6 +221,13 @@ function anchoredFitness(before: PlanRequest, changed: Fitness): Fitness {
 const planWide = (plan: Plan): Reason[] =>
   plan.warnings.filter((r) => weekOfReason(r) === undefined);
 
+function firstHardDay(w: Week | undefined): Weekday | undefined {
+  const hard = w?.sessions.find(
+    (s) => s.kind === 'race' || (s.kind === 'run' && isHardRole(getTemplate(s.templateId).role)),
+  );
+  return hard && weekdayOf(hard.date);
+}
+
 // Consecutive weeks that run on the same days
 function byDays(plan: Plan, weeks: readonly Week[]): { days: RunDays; weeks: Week[] }[] {
   const groups: { days: RunDays; weeks: Week[] }[] = [];
@@ -253,6 +261,7 @@ export function continued(
   request: PlanRequest,
   days: RunDays,
   horizon: number | undefined,
+  nextFirstHard?: GenerateOptions['nextFirstHard'],
 ): Plan {
   const last = before.at(-1);
   const groupStart = last ? addDays(mondayOf(last.startDate), 7) : request.startDate;
@@ -269,7 +278,7 @@ export function continued(
   const at = before.length - 1;
   const lastPlanned = (last === plan.weeks[at] ? planned[at] : last) as Week;
   const onDays = { ...request, runner: { ...request.runner, ...days } };
-  // Weeks past the stored plan keep the style and unit of its last week
+  // Weeks past the stored plan keep the style, unit and strength choices of its last week
   const startOf = (index: number): IsoDate =>
     (plan.weeks.find((w) => w.index === index) ?? (plan.weeks.at(-1) as Week)).startDate;
   const options: GenerateOptions = {
@@ -277,6 +286,8 @@ export function continued(
     ...(plan.takeover && { resume: plan.takeover.resume }),
     styleOn: (i) => styleOn(plan, startOf(i)),
     unitOn: (i) => unitOn(plan, startOf(i)),
+    strengthOn: (i) => strengthOn(plan, startOf(i)),
+    ...(nextFirstHard && { nextFirstHard }),
     ...(last && {
       previousSunday: (i) => {
         if (i !== last.index + 1) return undefined;
@@ -485,8 +496,21 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
         };
   // Weeks in a row that share their days come from one plan generated on those days
   let fresh: Plan | undefined;
-  for (const group of byDays(plan, plan.weeks.slice(weeks.length))) {
+  const groups = byDays(plan, plan.weeks.slice(weeks.length));
+  for (const [g, group] of groups.entries()) {
     fresh = continued(plan, weeks, request, group.days, horizon);
+    const following = groups[g + 1];
+    if (following) {
+      // Strength in the group's last week keeps clear of the first hard day after it, which is on other
+      // days than this group's plan has it
+      const end = (group.weeks.at(-1) as Week).index;
+      const known = fresh.weeks.filter((w) => w.index <= end);
+      const after = continued(plan, known, request, following.days, horizon).weeks;
+      const day = firstHardDay(after.find((w) => w.index === end + 1));
+      fresh = continued(plan, weeks, request, group.days, horizon, (i) =>
+        i === end ? { day } : undefined,
+      );
+    }
     // A repeated week lengthens the stored plan beyond what its request regenerates
     if (fresh.weeks.length !== plan.weeks.length) {
       throw new InvalidRequestError('plan.weeks', 'has a repeated week');
@@ -524,7 +548,11 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
       {
         ...replayed,
         ...(replayed.nextPlan && {
-          nextPlan: { ...replayed.nextPlan, style: styleOn(plan, lastDay(plan)) },
+          nextPlan: {
+            ...replayed.nextPlan,
+            style: styleOn(plan, lastDay(plan)),
+            strength: strengthOn(plan, lastDay(plan)),
+          },
         }),
       },
       plan,

@@ -71,6 +71,8 @@ export function changeNote(
       return { kind: 'days', from: body.args.change.from };
     case 'changeStyle':
       return { kind: 'style', from: body.args.change.from };
+    case 'changeStrength':
+      return { kind: 'strength', from: body.args.change.from };
     case 'changeUnit':
       return { kind: 'unit', from: body.args.from, unit: body.args.unit };
     case 'addTuneUp': {

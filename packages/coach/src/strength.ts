@@ -1,9 +1,4 @@
-import {
-  hasOneSetLess,
-  strengthChecklist,
-  strengthWorkout,
-  strengthWorkoutId,
-} from '@plansays/engine';
+import { hasOneSetLess, strengthChecklist, strengthWorkoutOn } from '@plansays/engine';
 import type { Plan, StrengthItem, StrengthSession, WorkoutExercise } from '@plansays/engine';
 import { workoutName } from '@plansays/text';
 import type { Text } from '@plansays/text';
@@ -34,8 +29,7 @@ export function strengthDay(
       items: items.map((i) => ({ ...i, name: text.exercise(i.exerciseId) })),
     };
   }
-  const id = strengthWorkoutId(plan, session.id);
-  const { exercises } = strengthWorkout(plan.request, strengthApp.experience, id);
+  const { id, exercises } = strengthWorkoutOn(plan, session.id, strengthApp.experience);
   const workout = workoutName(id);
   return {
     workout,

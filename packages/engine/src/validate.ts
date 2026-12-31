@@ -327,8 +327,8 @@ export function distanceUnit(v: unknown, path = 'unit'): DistanceUnit {
   return oneOf(v, path, ['km', 'mi']);
 }
 
-function strength(v: unknown): StrengthPrefs {
-  const s = object(v, 'strength', [
+export function strength(v: unknown, path = 'strength'): StrengthPrefs {
+  const s = object(v, path, [
     'enabled',
     'sessionsPerWeek',
     'availableDays',
@@ -337,23 +337,23 @@ function strength(v: unknown): StrengthPrefs {
     'minutes',
     'equipment',
   ]);
-  const enabled = bool(s.enabled, 'strength.enabled');
+  const enabled = bool(s.enabled, `${path}.enabled`);
   const sessionsPerWeek = int(
     s.sessionsPerWeek,
-    'strength.sessionsPerWeek',
+    `${path}.sessionsPerWeek`,
     STRENGTH_SESSIONS_RANGE.min,
     STRENGTH_SESSIONS_RANGE.max,
   ) as StrengthPrefs['sessionsPerWeek'];
-  const availableDays = weekdays(s.availableDays, 'strength.availableDays');
-  const legDay = oneOf(s.legDay, 'strength.legDay', ['withHardRuns', 'separate']);
-  const focus = oneOf(s.focus, 'strength.focus', ['overall', 'running']);
+  const availableDays = weekdays(s.availableDays, `${path}.availableDays`);
+  const legDay = oneOf(s.legDay, `${path}.legDay`, ['withHardRuns', 'separate']);
+  const focus = oneOf(s.focus, `${path}.focus`, ['overall', 'running']);
   if (!STRENGTH_MINUTES.includes(s.minutes as StrengthMinutes)) {
-    fail('strength.minutes', `must be one of ${STRENGTH_MINUTES.join(', ')}`);
+    fail(`${path}.minutes`, `must be one of ${STRENGTH_MINUTES.join(', ')}`);
   }
   const minutes = s.minutes as StrengthMinutes;
-  const equipment = oneOf(s.equipment, 'strength.equipment', ['gym', 'dumbbells', 'none']);
+  const equipment = oneOf(s.equipment, `${path}.equipment`, ['gym', 'dumbbells', 'none']);
   if (enabled && sessionsPerWeek > availableDays.length) {
-    fail('strength.sessionsPerWeek', 'cannot exceed the number of strength days', {
+    fail(`${path}.sessionsPerWeek`, 'cannot exceed the number of strength days', {
       code: 'strength-exceeds-days',
     });
   }

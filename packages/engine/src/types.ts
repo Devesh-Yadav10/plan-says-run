@@ -387,6 +387,7 @@ export type PlanRecord =
   | { readonly kind: 'days'; readonly from: IsoDate; readonly days: RunDays }
   | { readonly kind: 'style'; readonly from: IsoDate; readonly style: Style }
   | { readonly kind: 'unit'; readonly from: IsoDate; readonly unit: DistanceUnit }
+  | { readonly kind: 'strength'; readonly from: IsoDate; readonly strength: StrengthPrefs }
   | { readonly kind: 'realign'; readonly from: IsoDate; readonly daysOff: number }
   | ({ readonly kind: 'heat' } & HotDay)
   | ({ readonly kind: 'altitude' } & AltitudeStay)

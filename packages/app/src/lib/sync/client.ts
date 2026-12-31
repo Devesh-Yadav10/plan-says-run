@@ -109,7 +109,8 @@ const MAX_WAITING = 100;
 
 const CHECK_TIMEOUT_MS = 5000;
 
-// A server before 0.12.0 drops the app for strength from a whole upload, and doesn't know the change of
+// A server before 0.13.0 doesn't know the change of strength in a plan, and refuses a plan that has one.
+// One before 0.12.0 drops the app for strength from a whole upload, and doesn't know the change of
 // it. One before 0.11.0 drops what our watch app says about a treadmill run, so it could log the run on
 // another session, and refuses where its distance comes from. One before 0.10.0 refuses a plan taken over
 // from elsewhere. One before 0.9.0 drops the figures and the better curve a run gets later. One before 0.8.0
@@ -118,7 +119,7 @@ const CHECK_TIMEOUT_MS = 5000;
 // another week. One before 0.4.0 drops the start times of a whole upload. One before 0.2.0 knows only the
 // format of the test versions: it refuses this app's training, or keeps it in a database that a newer server
 // refuses to open
-const MIN_SERVER_VERSION = '0.12.0';
+const MIN_SERVER_VERSION = '0.13.0';
 // How a server names itself, and how one before 0.6.0 did
 const SERVER_NAMES: readonly unknown[] = ['plansays', 'openrun'];
 

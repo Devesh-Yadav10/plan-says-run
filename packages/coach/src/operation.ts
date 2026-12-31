@@ -1,5 +1,5 @@
 import { InvalidRequestError, deepEqual } from '@plansays/engine';
-import type { ChangeNote, Proposal } from '@plansays/engine';
+import type { ChangeNote, Plan, Proposal } from '@plansays/engine';
 import type { ChangeContext, Text } from '@plansays/text';
 import type { HistoryEntry, OperationBody, PlanChangeBody } from '@plansays/training';
 import { unitOf } from './data.js';
@@ -17,13 +17,22 @@ export function historyEntry(history: readonly HistoryEntry[], id: string): Hist
 }
 
 // What the proposal changes decides the grants it needs: a run move can carry its day's
-// strength session along, and a strength swap can leave the run in place
-export function changedCategories(proposal: Proposal): Category[] {
+// strength session along, a strength swap can leave the run in place, and other equipment for strength
+// changes no session
+export function changedCategories(plan: Plan, proposal: Proposal): Category[] {
   const changed = proposal.diff.days.flatMap(({ before, after }) => [
     ...before.filter((s) => !after.some((t) => t.id === s.id && deepEqual(s, t))),
     ...after.filter((s) => !before.some((t) => t.id === s.id && deepEqual(s, t))),
   ]);
-  return [...new Set(changed.map((s): Category => (s.kind === 'strength' ? 'strength' : 'plan')))];
+  const strengthRecords = ({ adjustments }: Plan) =>
+    adjustments?.filter((r) => r.kind === 'strength') ?? [];
+  const categories = new Set(
+    changed.map((s): Category => (s.kind === 'strength' ? 'strength' : 'plan')),
+  );
+  if (!deepEqual(strengthRecords(plan), strengthRecords(proposal.proposed))) {
+    categories.add('strength');
+  }
+  return [...categories];
 }
 
 export const contextOf = (data: CoachData): ChangeContext => ({

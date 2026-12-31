@@ -33,6 +33,7 @@ const PLAN_CHANGES = [
   'goAway',
   'changeDays',
   'changeStyle',
+  'changeStrength',
   'addTuneUp',
   'setGoalTime',
   'easeBackIn',
@@ -65,7 +66,7 @@ describe('parseOperation', () => {
   // call the kind invalid. Change both here together
   it('raises the engine version with every new kind', () => {
     expect({ version: ENGINE_VERSION, kinds: [...OPERATION_KINDS].sort() }).toEqual({
-      version: '0.8.15',
+      version: '0.8.16',
       kinds: [
         'addActivity',
         'addRunDetails',
@@ -73,6 +74,7 @@ describe('parseOperation', () => {
         'advance',
         'atAltitude',
         'changeDays',
+        'changeStrength',
         'changeStyle',
         'changeUnit',
         'clearHotDay',
@@ -498,7 +500,7 @@ describe('needsExpect', () => {
   it('is true for every plan change and for starting or taking over a plan, false otherwise', () => {
     const expecting = parseFixtures.filter((f) => needsExpect(f.op)).map((f) => f.op.op);
     expect(expecting.sort()).toEqual([...PLAN_CHANGES, 'startPlan', 'takeOver'].sort());
-    expect(PLAN_CHANGES).toHaveLength(18);
+    expect(PLAN_CHANGES).toHaveLength(19);
   });
 });
 

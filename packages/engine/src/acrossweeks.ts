@@ -51,7 +51,7 @@ interface Crossing {
 }
 
 // The sessions held by another week than the one they were planned in
-function crossings(plan: Plan): Crossing[] {
+export function crossings(plan: Plan): Crossing[] {
   return plan.weeks.flatMap((held) =>
     held.sessions.flatMap((session) => {
       if (!isMovable(session) || plannedDate(session) === session.date) return [];
@@ -171,7 +171,7 @@ function counterpart(s: Movable, sessions: readonly Session[]): Movable | undefi
 
 // The fresh session that makes room for `s`, planned before the week was made again. Without a
 // counterpart it is the nearest easy one, and the long run only when nothing else is left.
-function madeRoomBy(s: Movable, fresh: readonly Session[]): Movable | undefined {
+export function madeRoomBy(s: Movable, fresh: readonly Session[]): Movable | undefined {
   const isEasy = (x: Movable): boolean =>
     x.kind === 'run' && getTemplate(x.templateId).role === 'easy';
   const rank = (x: Movable): number => (isEasy(x) ? 0 : isLong(x) ? 2 : 1);

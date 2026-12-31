@@ -76,6 +76,7 @@ const TITLES: [note: ChangeNote, km: string, mi?: string][] = [
   ],
   [{ kind: 'days', from: '2026-12-14' }, 'Új futónapok dec. 14-étől'],
   [{ kind: 'style', from: '2027-02-01' }, 'Új heti táv és nehézség febr. 1-jétől'],
+  [{ kind: 'strength', from: '2026-12-14' }, 'Új erősítés dec. 14-étől'],
   [{ kind: 'unit', unit: 'mi', from: '2026-12-14' }, 'Terv mérföldben dec. 14-étől'],
   [{ kind: 'unit', unit: 'km', from: '2026-12-14' }, 'Terv kilométerben dec. 14-étől'],
   [{ kind: 'tuneUp', date: '2027-01-02', distanceM: 5000 }, 'Felkészülési verseny: 5 km, jan. 2.'],

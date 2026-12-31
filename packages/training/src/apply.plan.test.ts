@@ -6,6 +6,7 @@ import {
   atAltitude,
   chainEnd,
   changeDays,
+  changeStrength,
   changeStyle,
   changeUnit,
   clearHotDay,
@@ -117,6 +118,15 @@ const days = {
   runsPerWeek: 4,
 };
 const style = { volume: 'steady', difficulty: 'balanced' } as const;
+const strength = {
+  enabled: true,
+  sessionsPerWeek: 2,
+  availableDays: ['tue', 'fri'],
+  legDay: 'withHardRuns',
+  focus: 'running',
+  minutes: 60,
+  equipment: 'dumbbells',
+} as const;
 
 const changes: [string, PlanChangeBody, TrainingDocument?][] = [
   ['moveSession', { op: 'moveSession', args: { sessionId: run.id, toDate } }],
@@ -128,6 +138,7 @@ const changes: [string, PlanChangeBody, TrainingDocument?][] = [
   ],
   ['changeDays', { op: 'changeDays', args: { change: { from: '2026-12-14', days } } }],
   ['changeStyle', { op: 'changeStyle', args: { change: { from: '2026-12-14', style } } }],
+  ['changeStrength', { op: 'changeStrength', args: { change: { from: '2026-12-14', strength } } }],
   [
     'addTuneUp',
     { op: 'addTuneUp', args: { race: { date: '2027-01-02', distanceM: 5000, name: 'Parkrun' } } },
@@ -423,6 +434,7 @@ describe('proposalOf', () => {
       goAway(p, { start: '2026-12-21', end: '2026-12-23', running: 'easy' }, TODAY, []),
     changeDays: (p) => changeDays(p, { from: '2026-12-14', days }, TODAY, []),
     changeStyle: (p) => changeStyle(p, { from: '2026-12-14', style }, TODAY, []),
+    changeStrength: (p) => changeStrength(p, { from: '2026-12-14', strength }, TODAY, []),
     addTuneUp: (p) =>
       addTuneUp(p, { date: '2027-01-02', distanceM: 5000, name: 'Parkrun' }, TODAY, []),
     setGoalTime: (p) => setGoalTime(p, 3000),

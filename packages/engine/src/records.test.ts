@@ -3,7 +3,7 @@ import { addDays } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { generatePlan } from './generate.js';
 import { benchmarkRequest } from './fixtures/requests.js';
-import { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
+import { runDaysOn, sameRunDays, styleOn, strengthOn, unitOn } from './records.js';
 import type { IsoDate, Plan, PlanRecord, RunDays, Style } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -222,5 +222,54 @@ describe('checkPlan on unit records', () => {
     expect(refuse(record(mondayOfWeek(4)), record(mondayOfWeek(3)))).toContain(
       'adjustments[1].from must come after the previous unit record',
     );
+  });
+});
+
+describe('strengthOn', () => {
+  const wanted = { ...plan.request.strength, minutes: 75 } as const;
+
+  it('returns the choices of the request before the first strength record, and its own from it on', () => {
+    expect(strengthOn(plan, mondayOfWeek(3))).toEqual(plan.request.strength);
+    const p = withRecords({ kind: 'strength', from: mondayOfWeek(3), strength: wanted });
+    expect(strengthOn(p, addDays(mondayOfWeek(3), -1))).toEqual(plan.request.strength);
+    expect(strengthOn(p, mondayOfWeek(3))).toEqual(wanted);
+    expect(strengthOn(p, addDays(mondayOfWeek(5), 4))).toEqual(wanted);
+  });
+});
+
+describe('checkPlan on strength records', () => {
+  const strength = plan.request.strength;
+  const record = (from: IsoDate = mondayOfWeek(3), over: object = {}): PlanRecord => ({
+    kind: 'strength',
+    from,
+    strength: { ...strength, ...over },
+  });
+  const check = (...adjustments: PlanRecord[]) => checkPlan({ ...plan, adjustments });
+
+  it('accepts one, also one that switches strength off', () => {
+    expect(() => check(record(), record(mondayOfWeek(5), { enabled: false }))).not.toThrow();
+  });
+
+  it.each([
+    ['not on a Monday', [record(addDays(mondayOfWeek(3), 1))], 'must be a Monday'],
+    ['outside the plan', [record('2020-01-06')], 'must fall within the plan'],
+    [
+      'on the Monday of the one before',
+      [record(), record()],
+      'must come after the previous strength record',
+    ],
+    [
+      'with an unknown length',
+      [record(undefined, { minutes: 50 })],
+      '[0].strength.minutes must be',
+    ],
+    [
+      'with more sessions than days',
+      [record(undefined, { sessionsPerWeek: 4, availableDays: ['mon'] })],
+      '[0].strength.sessionsPerWeek cannot exceed',
+    ],
+    ['with an unknown choice', [record(undefined, { extra: 1 })], '[0].strength'],
+  ])('refuses one %s', (_, records, want) => {
+    expect(() => check(...records)).toThrow(want);
   });
 });

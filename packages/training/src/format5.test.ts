@@ -30,6 +30,7 @@ const ADJUSTMENT_KINDS: Kinds<PlanRecord['kind']> = {
   days: true,
   style: true,
   unit: true,
+  strength: true,
   realign: true,
   heat: true,
   altitude: true,
@@ -104,14 +105,17 @@ function* objectsIn(v: unknown): Generator<Record<string, unknown>> {
 
 // Added after format 5, so its files can't hold one. Those of format 6 hold the start time ones, those
 // of format 7 the ones for moves to another week, and those of format 8 the details of a run, and those of
-// format 9 a plan taken over from elsewhere (see format6.test.ts to format9.test.ts)
+// format 9 a plan taken over from elsewhere, format 11 the app for strength and format 12 other strength in
+// a plan (see format6.test.ts to format12.test.ts)
 const LATER_OPERATIONS: readonly Operation['op'][] = [
   'setStartTime',
   'addRunDetails',
   'takeOver',
   'setStrengthApp',
+  'changeStrength',
 ];
-const LATER_NOTES: readonly ChangeNote['kind'][] = ['takeOver'];
+const LATER_RECORDS: readonly PlanRecord['kind'][] = ['strength'];
+const LATER_NOTES: readonly ChangeNote['kind'][] = ['takeOver', 'strength'];
 const LATER_PROBLEMS: readonly Problem['code'][] = [
   'start-time-logged',
   'move-race-week',
@@ -196,7 +200,7 @@ describe('the files of format 5 together', () => {
     ['kind of plan', Object.keys(PLAN_KINDS), () => valuesOf('kind', recordsIn('request'))],
     [
       'kind of plan record',
-      Object.keys(ADJUSTMENT_KINDS),
+      Object.keys(ADJUSTMENT_KINDS).filter((kind) => !LATER_RECORDS.some((k) => k === kind)),
       () => valuesOf('kind', listed('adjustments')),
     ],
     [

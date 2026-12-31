@@ -12,6 +12,7 @@ const NOTES: ChangeNote[] = [
   { kind: 'goAway', start: '2026-12-21', end: '2026-12-23', running: 'easy' },
   { kind: 'days', from: '2026-12-14' },
   { kind: 'style', from: '2026-12-14' },
+  { kind: 'strength', from: '2026-12-14' },
   { kind: 'unit', from: '2026-12-14', unit: 'mi' },
   { kind: 'tuneUp', date: '2027-01-02', distanceM: 5000 },
   { kind: 'tuneUp', date: '2027-01-02', distanceM: 5000, name: '<b>x</b>' },

@@ -424,6 +424,7 @@ const CHANGES: { readonly [K in ChangeNote['kind']]: Some<ChangeNote & { readonl
   ],
   days: [{ kind: 'days', from: '2026-12-14' }],
   style: [{ kind: 'style', from: '2026-12-14' }],
+  strength: [{ kind: 'strength', from: '2026-12-14' }],
   unit: [
     { kind: 'unit', from: '2026-12-14', unit: 'km' },
     { kind: 'unit', from: '2026-12-14', unit: 'mi' },

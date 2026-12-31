@@ -5,6 +5,15 @@ import type { NoteExtra, PlanChangeBody } from '@plansays/training';
 import { benchmarkRequest } from '../../../engine/src/fixtures/requests.js';
 import { textFor } from '../text.js';
 
+const STRENGTH = {
+  enabled: true,
+  sessionsPerWeek: 2,
+  availableDays: ['tue', 'fri'],
+  legDay: 'withHardRuns',
+  focus: 'running',
+  minutes: 60,
+  equipment: 'dumbbells',
+} as const;
 const TODAY = '2026-12-09';
 
 const hike = { date: '2026-12-12', type: 'hike' as const, minutes: 90 };
@@ -103,6 +112,11 @@ const LABELS: [body: PlanChangeBody, km: string, mi: string, extra?: NoteExtra][
     },
     'Volume and difficulty: from 14 Dec',
     'Volume and difficulty: from 14 Dec',
+  ],
+  [
+    { op: 'changeStrength', args: { change: { from: '2026-12-14', strength: STRENGTH } } },
+    'Change strength: from 14 Dec',
+    'Change strength: from 14 Dec',
   ],
   [
     { op: 'addTuneUp', args: { race: { date: '2027-01-02', distanceM: 5000 } } },

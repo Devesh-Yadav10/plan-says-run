@@ -1,0 +1,121 @@
+[
+  {
+    "op": "startPlan",
+    "args": {
+      "request": {
+        "kind": "base",
+        "startDate": "2026-12-28",
+        "base": {
+          "ceilingKm": 25,
+          "weeks": 4
+        },
+        "runner": {
+          "level": 3,
+          "runsPerWeek": 3,
+          "availableDays": [
+            "tue",
+            "thu",
+            "sun"
+          ],
+          "longRunDay": "sun",
+          "injuryHistory": false
+        },
+        "fitness": {
+          "results": [
+            {
+              "distanceM": 5000,
+              "timeS": 1500,
+              "date": "2026-11-08"
+            }
+          ],
+          "weeklyVolumeKm": 20,
+          "longestRunKm": 8
+        },
+        "style": {
+          "volume": "steady",
+          "difficulty": "comfortable"
+        },
+        "strength": {
+          "enabled": true,
+          "sessionsPerWeek": 2,
+          "availableDays": [
+            "tue",
+            "fri"
+          ],
+          "legDay": "withHardRuns",
+          "focus": "running",
+          "minutes": 45,
+          "equipment": "gym"
+        }
+      },
+      "id": "base-1",
+      "unit": "km"
+    },
+    "today": "2026-12-31",
+    "at": "2026-12-31T10:00:00.000Z",
+    "waiting": [],
+    "engineVersion": "0.8.16"
+  },
+  {
+    "op": "changeStrength",
+    "args": {
+      "change": {
+        "from": "2027-01-04",
+        "strength": {
+          "enabled": true,
+          "sessionsPerWeek": 2,
+          "availableDays": [
+            "mon",
+            "fri"
+          ],
+          "legDay": "withHardRuns",
+          "focus": "running",
+          "minutes": 75,
+          "equipment": "dumbbells"
+        }
+      }
+    },
+    "entry": {
+      "id": "c1",
+      "note": {
+        "kind": "strength",
+        "from": "2027-01-04"
+      }
+    },
+    "today": "2026-12-31",
+    "at": "2026-12-31T10:01:00.000Z",
+    "waiting": [],
+    "engineVersion": "0.8.16"
+  },
+  {
+    "op": "changeStrength",
+    "args": {
+      "change": {
+        "from": "2027-01-18",
+        "strength": {
+          "enabled": false,
+          "sessionsPerWeek": 2,
+          "availableDays": [
+            "mon",
+            "fri"
+          ],
+          "legDay": "withHardRuns",
+          "focus": "running",
+          "minutes": 75,
+          "equipment": "dumbbells"
+        }
+      }
+    },
+    "entry": {
+      "id": "c2",
+      "note": {
+        "kind": "strength",
+        "from": "2027-01-18"
+      }
+    },
+    "today": "2026-12-31",
+    "at": "2026-12-31T10:02:00.000Z",
+    "waiting": [],
+    "engineVersion": "0.8.16"
+  }
+]

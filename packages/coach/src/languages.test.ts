@@ -485,6 +485,21 @@ describe('the previews, in Hungarian', () => {
     );
   });
 
+  it('change_strength', () => {
+    const strength = {
+      enabled: true,
+      sessionsPerWeek: 2,
+      availableDays: ['tue', 'fri'],
+      legDay: 'withHardRuns',
+      focus: 'running',
+      minutes: 60,
+      equipment: 'dumbbells',
+    };
+    expect(shown('change_strength', { from: '2026-12-14', strength })[0]).toBe(
+      'Új erősítés dec. 14-étől',
+    );
+  });
+
   it('add_tune_up, with the name quoted', () => {
     const race = { date: '2027-01-03', distance: 5, name: 'Park "run"' };
     expect(shown('add_tune_up', race)).toEqual([

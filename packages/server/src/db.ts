@@ -140,6 +140,9 @@ CREATE TABLE calendar_links (
   // The schema stays; from this version on the training can have the app for strength, which an older
   // server would drop
   '',
+  // The schema stays; from this version on a plan can have other strength from a Monday on, which an
+  // older server would refuse
+  '',
 ];
 const FIRST_READABLE_VERSION = 3;
 
